@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,8 +39,10 @@ import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 
 /**
- * The left rail of the top screen. Moving onto an item opens its section right away, no A press needed. D-pad Right
- * goes into the content pane via [onRight].
+ * The left rail of the top screen. D-pad Up/Down on the rail moves to the next item and opens its section right away,
+ * no A press needed. Only those key presses open sections: focus that lands on an item by itself (Android gives the
+ * first item focus when the focused control disappears) must not switch away. D-pad Right goes into the content pane
+ * via [onRight].
  */
 @Composable
 fun Rail(
@@ -49,6 +54,7 @@ fun Rail(
 ) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
+    var focusedIndex by remember { mutableIntStateOf(-1) }
     Column(
         modifier
             .width(spacing.railWidth)
@@ -56,19 +62,32 @@ fun Rail(
             .background(colors.rail)
             .verticalFocusTrap()
             .onKeyEvent { e ->
-                if (e.key != Key.DirectionRight) return@onKeyEvent false
-                if (e.type == KeyEventType.KeyDown) onRight()
+                val step = when (e.key) {
+                    Key.DirectionRight -> {
+                        if (e.type == KeyEventType.KeyDown) onRight()
+                        return@onKeyEvent true
+                    }
+                    Key.DirectionUp -> -1
+                    Key.DirectionDown -> 1
+                    else -> return@onKeyEvent false
+                }
+                val target = TopSection.entries.getOrNull(focusedIndex + step)
+                if (e.type == KeyEventType.KeyDown && focusedIndex >= 0 && target != null) {
+                    runCatching { focusRequesters[target]?.requestFocus() }
+                    onSelect(target)
+                }
                 true
             }
             .padding(spacing.md),
         verticalArrangement = Arrangement.spacedBy(spacing.xs),
     ) {
-        TopSection.entries.forEach { section ->
+        TopSection.entries.forEachIndexed { index, section ->
             RailItem(
                 section = section,
                 selected = section == current,
                 onSelect = { onSelect(section) },
-                modifier = focusRequesters[section]?.let { Modifier.focusRequester(it) } ?: Modifier,
+                modifier = (focusRequesters[section]?.let { Modifier.focusRequester(it) } ?: Modifier)
+                    .onFocusChanged { if (it.isFocused) focusedIndex = index else if (focusedIndex == index) focusedIndex = -1 },
             )
         }
     }
@@ -91,7 +110,6 @@ private fun RailItem(section: TopSection, selected: Boolean, onSelect: () -> Uni
                 color = if (focused.value) colors.focusRing else if (selected) colors.accent else colors.rail,
                 shape = shape,
             )
-            .onFocusChanged { if (it.isFocused) onSelect() }
             .focusControl(focused, onSelect)
             .onTap(onTap = onSelect)
             .padding(horizontal = spacing.md, vertical = spacing.sm),
