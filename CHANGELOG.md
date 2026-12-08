@@ -9,7 +9,7 @@
 
 ### Changed
 - Active opens with the watched apps and the controls for the installed version, before the details.
-- The Watched apps card shows the icons of the first five watched apps next to Choose apps.
+- The Watched apps card shows the icons of the first eight watched apps next to Choose apps.
 - In Tools, Watched apps comes before Report.
 - Uninstall has its own section, last on the rail, with a short note on what it does.
 - Y is full screen in Versions too, like every other section.

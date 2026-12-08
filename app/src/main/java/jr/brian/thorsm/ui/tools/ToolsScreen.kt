@@ -218,7 +218,7 @@ fun WatchedIcons(watched: List<AppEntry>, modifier: Modifier = Modifier) {
     }
 }
 
-private const val WATCHED_PREVIEW = 5
+private const val WATCHED_PREVIEW = 8
 
 @Composable
 fun AppRow(app: AppEntry, checked: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
