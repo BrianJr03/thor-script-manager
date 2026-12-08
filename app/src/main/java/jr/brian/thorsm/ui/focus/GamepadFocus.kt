@@ -189,10 +189,15 @@ fun Modifier.paneDpadNavigation(scroll: ScrollState, onLeaveLeft: () -> Unit): M
 
 /**
  * Keeps D-pad Up/Down inside this group (the rail, or a content pane), so moving past the last control doesn't jump
- * sideways into the other column. Left/Right and focus requests still leave normally.
+ * sideways into the other column. With [trapLeft], Left can't leave either: the content pane hands focus to the rail
+ * itself (to the current section's item), since the rail item that happens to sit level with a control would open
+ * another section. Focus requests still leave normally.
  */
-fun Modifier.verticalFocusTrap(): Modifier = focusProperties {
+fun Modifier.verticalFocusTrap(trapLeft: Boolean = false): Modifier = focusProperties {
     onExit = {
-        if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) cancelFocusChange()
+        val direction = requestedFocusDirection
+        if (direction == FocusDirection.Up || direction == FocusDirection.Down || (trapLeft && direction == FocusDirection.Left)) {
+            cancelFocusChange()
+        }
     }
 }.focusGroup()

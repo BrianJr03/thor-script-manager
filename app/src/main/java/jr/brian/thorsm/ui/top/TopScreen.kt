@@ -186,7 +186,7 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
                     .fillMaxHeight()
                     .onFocusChanged { paneHasFocus = it.hasFocus }
                     .focusRequester(pane)
-                    .verticalFocusTrap(),
+                    .verticalFocusTrap(trapLeft = true),
             ) {
                 CompositionLocalProvider(LocalInContentPane provides true, LocalFullscreen provides fullscreen) {
                     SectionsHost(

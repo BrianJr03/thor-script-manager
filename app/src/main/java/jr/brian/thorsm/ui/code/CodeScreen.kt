@@ -48,6 +48,7 @@ import jr.brian.thorsm.ui.components.ChoiceChip
 import jr.brian.thorsm.ui.components.GamepadHint
 import jr.brian.thorsm.ui.components.GamepadHints
 import jr.brian.thorsm.ui.components.InfoCard
+import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.sectionHints
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
@@ -80,7 +81,7 @@ fun CodeScreen(
             .padding(spacing.xl),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
-        Text(stringResource(R.string.code_title), style = ThorSmTheme.type.display, color = ThorSmTheme.colors.textPrimary)
+        SectionHeader(stringResource(R.string.code_title), subtitle = stringResource(R.string.code_subtitle))
         CodePickers(state, onIntent, onLeaveLeft)
         val local = state.local
         when {
