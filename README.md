@@ -16,6 +16,7 @@ copy.
 | ![Active](docs/screenshots/active.png) | ![Control panel](docs/screenshots/panel.png) |
 | ![Code](docs/screenshots/code.png) | ![What this line does](docs/screenshots/code-explanation.png) |
 | ![Performance](docs/screenshots/performance.png) | ![Watched apps](docs/screenshots/apps.png) |
+| ![Versions](docs/screenshots/versions.png) | ![Uninstall](docs/screenshots/uninstall.png) |
 
 ![Code in full screen](docs/screenshots/code-fullscreen.png)
 
