@@ -46,7 +46,7 @@ menu (see [Root shell](#root-shell-and-the-pserverbinder-fallback)).
 | Versions | Installed version folders, and the GitHub releases with date and notes. Install a release and package, start a version, delete a folder. |
 | Performance | The active script's log split into sessions. Charts over time for free memory, file cache, `psi_full10` and free outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
 | Tools | Report (runs `report`, shows `dropcache_report.txt`, Share) and the watched-apps picker (runs `apps`, edits `APPS=` in `dropcache.conf`, offers a restart). |
-| Code | Any installed version's scripts, a line at a time (the launcher, `dropcache_ctl.sh`, `dropcache_body.sh`, `dropcache_tuning.sh`, `dropcache.conf.example`). The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines; Y switches to full screen. |
+| Code | Any installed version's scripts, a line at a time (the launcher, `dropcache_ctl.sh`, `dropcache_body.sh`, `dropcache_tuning.sh`, `dropcache.conf.example`). The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
 | Settings | Package to install by default, live memory refresh rate, root and storage status, install folder. |
 
 **Bottom screen** (the first non-zero display): a compact control panel with the running state, version and package,
@@ -58,12 +58,12 @@ screens always agree. On a single-screen device the panel sits on the right of t
 
 | Button | Action |
 |---|---|
-| D-pad | Move. Right from the rail enters the pane, Left at the edge of the pane returns to the rail. |
+| D-pad | Move. Moving up or down the rail opens each section as you go. Right from the rail enters the content, Left at its edge returns to the rail (and brings the rail back in full screen). |
 | A | Select / activate |
-| B / Back | Back, from the inside out: closes a dialog or viewer, leaves Code's full screen, returns from the content to the rail, then from any section's rail to Active. On Active's rail it leaves the app. |
+| B / Back | Back, from the inside out: closes a dialog or viewer, leaves full screen, returns from the content to the rail, then from any section's rail to Active. On Active's rail it leaves the app. |
 | L1 / R1 | Previous / next section |
 | L2 / R2 | In Code: up / down 20 lines |
-| Y | On an installed version: Start plus. In Code: full screen (the rail slides away) |
+| Y | Full screen in any section: the rail slides away. On an installed version in Versions, Y is Start plus instead. |
 | X | On an installed version: Delete |
 
 Every control has a visible focus ring. The report viewer scrolls with the D-pad.

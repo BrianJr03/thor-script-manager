@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -34,7 +35,10 @@ import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 
-/** The left rail of the top screen. D-pad Right goes into the content pane via [onRight]. */
+/**
+ * The left rail of the top screen. Moving onto an item opens its section right away, no A press needed. D-pad Right
+ * goes into the content pane via [onRight].
+ */
 @Composable
 fun Rail(
     current: TopSection,
@@ -87,6 +91,7 @@ private fun RailItem(section: TopSection, selected: Boolean, onSelect: () -> Uni
                 color = if (focused.value) colors.focusRing else if (selected) colors.accent else colors.rail,
                 shape = shape,
             )
+            .onFocusChanged { if (it.isFocused) onSelect() }
             .focusControl(focused, onSelect)
             .onTap(onTap = onSelect)
             .padding(horizontal = spacing.md, vertical = spacing.sm),

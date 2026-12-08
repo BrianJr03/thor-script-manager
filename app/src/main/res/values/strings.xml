@@ -230,8 +230,6 @@
 
     <!-- Code -->
     <string name="code_title">Code</string>
-    <string name="code_subtitle">The bottom screen explains the line you\'re on.</string>
-    <string name="code_subtitle_inline">The line you\'re on is explained below the list.</string>
     <string name="code_no_versions">Install a version first.</string>
     <string name="code_loading">Reading the file…</string>
     <string name="code_missing">This version has no %1$s.</string>

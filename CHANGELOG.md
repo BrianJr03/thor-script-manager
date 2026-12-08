@@ -11,5 +11,5 @@
 - Performance charts for free memory, file cache and memory pressure, with each drop and plus pass marked.
 - Pick the apps the script watches by name, then restart it in one step. Apps that aren't installed are left out.
 - Handhelds without the root shell show which file to pick in Run script as Root and update when it runs.
-- Full gamepad control: D-pad, A, B, L1/R1 for sections, Y to start and X to delete a version.
-- Read any installed version's scripts line by line, with each line explained on the bottom screen. Y shows the code full screen.
+- Full gamepad control: D-pad, A, B, L1/R1 for sections, Y for full screen in any section, X to delete a version. Moving along the rail opens each section.
+- Read any installed version's scripts line by line, with each line explained on the bottom screen.

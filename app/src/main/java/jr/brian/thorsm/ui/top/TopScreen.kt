@@ -21,10 +21,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -33,6 +35,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
@@ -47,6 +50,7 @@ import jr.brian.thorsm.ui.ControlViewModel
 import jr.brian.thorsm.ui.active.ActiveScreen
 import jr.brian.thorsm.ui.code.CodeScreen
 import jr.brian.thorsm.ui.code.CodeViewModel
+import jr.brian.thorsm.ui.components.LocalFullscreen
 import jr.brian.thorsm.ui.focus.FocusedBounds
 import jr.brian.thorsm.ui.focus.LocalFocusedBounds
 import jr.brian.thorsm.ui.focus.LocalInContentPane
@@ -64,7 +68,8 @@ import jr.brian.thorsm.ui.versions.VersionsViewModel
 
 /**
  * The top screen: a rail (Active · Versions · Performance · Tools · Code · Settings) and the section's content pane.
- * L1/R1 step through the sections; B / Back in the pane returns to the rail. In Code, Y hides the rail (full screen). On a single-screen device the control panel
+ * L1/R1 step through the sections; B / Back in the pane returns to the rail. Y hides the rail (full screen) in any
+ * section; Left at the content's edge brings it back. On a single-screen device the control panel
  * sits on the right ([singleScreen]).
  */
 @Composable
@@ -77,18 +82,32 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
     val pane = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     var paneHasFocus by remember { mutableStateOf(false) }
-    // Code's full screen mode (Y): the rail slides away so the file gets the whole width.
-    var codeFullscreen by rememberSaveable { mutableStateOf(false) }
+    // Full screen (Y, in any section): the rail slides away and the content gets the whole width. Left at the left
+    // edge of the content brings it back.
+    var fullscreen by rememberSaveable { mutableStateOf(false) }
+    var focusRailWhenShown by remember { mutableStateOf(false) }
+    var focusPaneSoon by remember { mutableIntStateOf(0) }
     val motion = ThorSmTheme.motion
 
     fun go(section: TopSection) {
         if (section == current) return
-        codeFullscreen = false
         tracker.lastInPane = null
         nav.navigateToSection(section)
     }
     fun focusRail() {
         runCatching { railFocus.getValue(current).requestFocus() }
+    }
+    fun focusPane() {
+        if (!tracker.returnToPane()) runCatching { pane.requestFocus() }
+    }
+    fun toggleFullscreen() {
+        fullscreen = !fullscreen
+        // The rail is about to disappear with the focus on it: hand focus to the content.
+        if (fullscreen && !paneHasFocus) focusPaneSoon++
+    }
+    fun showRail() {
+        fullscreen = false
+        focusRailWhenShown = true
     }
 
     // B, from the inside out: the content pane goes to the rail, and the rail of any other section goes to Active.
@@ -99,8 +118,23 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
         runCatching { railFocus.getValue(TopSection.ACTIVE).requestFocus() }
     }
     BackHandler(enabled = paneHasFocus) { focusRail() }
+    // Registered after the two above, so B leaves full screen before anything else.
+    BackHandler(enabled = fullscreen) { fullscreen = false }
     LaunchedEffect(Unit) { focusRail() }
-    LaunchedEffect(current) { if (current != TopSection.CODE) codeFullscreen = false }
+    // The rail's items only exist again once it is composed; focus them a frame later.
+    LaunchedEffect(fullscreen, focusRailWhenShown) {
+        if (!fullscreen && focusRailWhenShown) {
+            withFrameNanos { }
+            focusRail()
+            focusRailWhenShown = false
+        }
+    }
+    LaunchedEffect(focusPaneSoon) {
+        if (focusPaneSoon > 0) {
+            withFrameNanos { }
+            focusPane()
+        }
+    }
 
     CompositionLocalProvider(LocalFocusedBounds provides tracker) {
         Row(
@@ -116,13 +150,20 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
                     }
                     if (e.type == KeyEventType.KeyDown) {
                         go(target)
-                        runCatching { railFocus.getValue(target).requestFocus() }
+                        // With the rail hidden, focus goes into the new section instead.
+                        if (fullscreen) focusPaneSoon++ else runCatching { railFocus.getValue(target).requestFocus() }
                     }
+                    true
+                }
+                // Y after the focused item had its chance (Versions uses Y on a version to start it).
+                .onKeyEvent { e ->
+                    if (e.key != Key.ButtonY) return@onKeyEvent false
+                    if (e.type == KeyEventType.KeyDown) toggleFullscreen()
                     true
                 },
         ) {
             AnimatedVisibility(
-                visible = !codeFullscreen,
+                visible = !fullscreen,
                 enter = expandHorizontally(motion.standard()) + fadeIn(motion.standard()),
                 exit = shrinkHorizontally(motion.standard()) + fadeOut(motion.standard()),
             ) {
@@ -147,14 +188,12 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
                     .focusRequester(pane)
                     .verticalFocusTrap(),
             ) {
-                CompositionLocalProvider(LocalInContentPane provides true) {
+                CompositionLocalProvider(LocalInContentPane provides true, LocalFullscreen provides fullscreen) {
                     SectionsHost(
                         nav,
                         singleScreen = singleScreen,
-                        codeFullscreen = codeFullscreen,
-                        onToggleCodeFullscreen = { codeFullscreen = !codeFullscreen },
-                        // With the rail hidden there is nothing to the left to go to.
-                        onLeaveLeft = { if (!codeFullscreen) focusRail() },
+                        // Left at the content's edge: to the rail, bringing it back first in full screen.
+                        onLeaveLeft = { if (fullscreen) showRail() else focusRail() },
                         onOpenVersions = { go(TopSection.VERSIONS) },
                         onOpenAllFilesSettings = onOpenAllFilesSettings,
                     )
@@ -183,8 +222,6 @@ private fun NavHostController.navigateToSection(section: TopSection) {
 private fun SectionsHost(
     nav: NavHostController,
     singleScreen: Boolean,
-    codeFullscreen: Boolean,
-    onToggleCodeFullscreen: () -> Unit,
     onLeaveLeft: () -> Unit,
     onOpenVersions: () -> Unit,
     onOpenAllFilesSettings: () -> Unit,
@@ -230,8 +267,6 @@ private fun SectionsHost(
                 state = state,
                 onIntent = vm::onIntent,
                 inlineExplanation = singleScreen,
-                fullscreen = codeFullscreen,
-                onToggleFullscreen = onToggleCodeFullscreen,
                 onLeaveLeft = onLeaveLeft,
             )
         }
