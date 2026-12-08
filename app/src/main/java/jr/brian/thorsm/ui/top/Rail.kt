@@ -26,7 +26,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
-import jr.brian.thorsm.R
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
@@ -60,12 +59,6 @@ fun Rail(
             .padding(spacing.md),
         verticalArrangement = Arrangement.spacedBy(spacing.xs),
     ) {
-        Text(
-            stringResource(R.string.app_title),
-            style = ThorSmTheme.type.title,
-            color = colors.ram,
-            modifier = Modifier.padding(horizontal = spacing.sm, vertical = spacing.lg),
-        )
         TopSection.entries.forEach { section ->
             RailItem(
                 section = section,
