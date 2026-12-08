@@ -59,10 +59,7 @@ fun VersionsScreen(
     modifier: Modifier = Modifier,
 ) {
     var actionsFor by remember { mutableStateOf<String?>(null) }
-    val hints = sectionHints(
-        GamepadHint(stringResource(R.string.glyph_y), stringResource(R.string.hint_start_plus)),
-        GamepadHint(stringResource(R.string.glyph_x), stringResource(R.string.hint_delete)),
-    )
+    val hints = sectionHints(GamepadHint(stringResource(R.string.glyph_x), stringResource(R.string.hint_delete)))
     SectionPane(onLeaveLeft, hints, modifier) {
         SectionHeader(stringResource(R.string.versions_title), subtitle = stringResource(R.string.versions_subtitle))
         state.local.message?.let { MessageCard(it.resolve()) { onIntent(VersionsIntent.DismissMessage) } }
@@ -70,7 +67,6 @@ fun VersionsScreen(
         InstalledList(
             snapshot = state.snapshot,
             onActions = { actionsFor = it },
-            onStartPlus = { onControl(ControlIntent.Run(it, ScriptCommand.START_PLUS)) },
             onDelete = { onIntent(VersionsIntent.RequestDelete(it)) },
         )
         ReleasesList(state, onIntent)
@@ -102,7 +98,6 @@ private fun MessageCard(text: String, onDismiss: () -> Unit) {
 private fun InstalledList(
     snapshot: ScriptSnapshot,
     onActions: (String) -> Unit,
-    onStartPlus: (String) -> Unit,
     onDelete: (String) -> Unit,
 ) {
     Text(stringResource(R.string.versions_installed_title), style = ThorSmTheme.type.title, color = ThorSmTheme.colors.textPrimary)
@@ -116,7 +111,7 @@ private fun InstalledList(
             isLastRan = version.folderName == snapshot.active.lastRanFolder,
             running = snapshot.active.running == true && version.folderName == snapshot.active.activeFolder,
             onActivate = { onActions(version.folderName) },
-            modifier = Modifier.gamepadActions(onX = { onDelete(version.folderName) }, onY = { onStartPlus(version.folderName) }),
+            modifier = Modifier.gamepadActions(onX = { onDelete(version.folderName) }),
         )
     }
 }

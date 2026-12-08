@@ -8,10 +8,7 @@ import jr.brian.thorsm.R
 /** True while the top screen is in full screen mode (Y): the rail is hidden. */
 val LocalFullscreen = compositionLocalOf { false }
 
-/**
- * A select, B back, L1/R1 section, Y full screen, plus a section's own hints. A section that gives Y its own meaning
- * (Versions: start plus on the focused version) passes a Y hint, which replaces the full screen one.
- */
+/** A select, B back, L1/R1 section, a section's own hints, then Y full screen (unless the section passes its own Y). */
 @Composable
 fun sectionHints(vararg extra: GamepadHint): List<GamepadHint> {
     val y = stringResource(R.string.glyph_y)

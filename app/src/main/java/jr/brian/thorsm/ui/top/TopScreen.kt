@@ -156,7 +156,7 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
                     }
                     true
                 }
-                // Y after the focused item had its chance (Versions uses Y on a version to start it).
+                // Y after the focused item had its chance, so a screen could still give Y its own meaning.
                 .onKeyEvent { e ->
                     if (e.key != Key.ButtonY) return@onKeyEvent false
                     if (e.type == KeyEventType.KeyDown) toggleFullscreen()

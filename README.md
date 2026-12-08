@@ -58,12 +58,12 @@ screens always agree. On a single-screen device the panel sits on the right of t
 
 | Button | Action |
 |---|---|
-| D-pad | Move. Moving up or down the rail opens each section as you go. Right from the rail enters the content, Left at its edge returns to the rail (and brings the rail back in full screen). |
+| D-pad | Move. Up and Down on the rail open each section as you go. Right from the rail enters the content, Left at its edge returns to the rail (and brings the rail back in full screen). |
 | A | Select / activate |
 | B / Back | Back, from the inside out: closes a dialog or viewer, leaves full screen, returns from the content to the rail, then from any section's rail to Active. On Active's rail it leaves the app. |
 | L1 / R1 | Previous / next section |
 | L2 / R2 | In Code: up / down 20 lines |
-| Y | Full screen in any section: the rail slides away. On an installed version in Versions, Y is Start plus instead. |
+| Y | Full screen in any section: the rail slides away. |
 | X | On an installed version: Delete |
 
 Every control has a visible focus ring. The report viewer scrolls with the D-pad.
