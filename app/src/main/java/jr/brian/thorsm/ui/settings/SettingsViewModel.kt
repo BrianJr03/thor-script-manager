@@ -41,7 +41,10 @@ class SettingsViewModel @Inject constructor(
 
     val state: StateFlow<SettingsUiState> = combine(store.settings, repository.state) { s, snapshot ->
         SettingsUiState(s, snapshot, folders.root.absolutePath, root.lastError)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+        // Start from what is already known, so the first frame doesn't report a missing root shell.
+        SettingsUiState(snapshot = repository.state.value, installRoot = folders.root.absolutePath, rootError = root.lastError),
+    )
 
     fun onIntent(intent: SettingsIntent) {
         viewModelScope.launch {

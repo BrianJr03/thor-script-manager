@@ -66,7 +66,10 @@ class CodeViewModel @Inject constructor(
 
     val state: StateFlow<CodeUiState> = combine(repository.state, local, focusStore.focused) { snapshot, l, f ->
         CodeUiState(snapshot.versions.map { it.folderName }, l, f)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), CodeUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+        // Start from what is already known, so the first frame isn't an empty section.
+        CodeUiState(repository.state.value.versions.map { it.folderName }, local.value, focusStore.focused.value),
+    )
 
     init {
         viewModelScope.launch {

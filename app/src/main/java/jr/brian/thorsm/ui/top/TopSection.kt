@@ -24,8 +24,4 @@ enum class TopSection(val route: String, @param:StringRes val labelRes: Int, val
 
     fun previous(): TopSection = entries[(ordinal - 1 + entries.size) % entries.size]
     fun next(): TopSection = entries[(ordinal + 1) % entries.size]
-
-    companion object {
-        fun fromRoute(route: String?): TopSection? = entries.firstOrNull { it.route == route }
-    }
 }

@@ -76,7 +76,10 @@ class VersionsViewModel @Inject constructor(
 
     val state: StateFlow<VersionsUiState> = combine(scripts.state, releases.state, local) { s, r, l ->
         VersionsUiState(s, r, l)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), VersionsUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+        // Start from what is already known, so the first frame isn't an empty section.
+        VersionsUiState(scripts.state.value, releases.state.value, local.value),
+    )
 
     init {
         viewModelScope.launch {

@@ -53,11 +53,10 @@ class PerformanceViewModel @Inject constructor(
 
     val state: StateFlow<PerformanceUiState> = combine(local, repository.memory, repository.state) { l, m, s ->
         PerformanceUiState(l, m, s.active.activeFolder ?: s.active.lastRanFolder)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), PerformanceUiState())
-
-    init {
-        reload()
-    }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+        // Start from what is already known, so the first frame isn't an empty section.
+        repository.state.value.let { s -> PerformanceUiState(local.value, repository.memory.value, s.active.activeFolder ?: s.active.lastRanFolder) },
+    )
 
     fun onIntent(intent: PerformanceIntent) {
         when (intent) {

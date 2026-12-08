@@ -6,8 +6,6 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -25,6 +23,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -41,11 +40,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import jr.brian.thorsm.ui.ControlViewModel
 import jr.brian.thorsm.ui.active.ActiveScreen
 import jr.brian.thorsm.ui.code.CodeScreen
@@ -56,6 +50,7 @@ import jr.brian.thorsm.ui.focus.LocalFocusedBounds
 import jr.brian.thorsm.ui.focus.LocalInContentPane
 import jr.brian.thorsm.ui.focus.verticalFocusTrap
 import jr.brian.thorsm.ui.panel.ControlPanelRoute
+import jr.brian.thorsm.ui.performance.PerformanceIntent
 import jr.brian.thorsm.ui.performance.PerformanceScreen
 import jr.brian.thorsm.ui.performance.PerformanceViewModel
 import jr.brian.thorsm.ui.settings.SettingsScreen
@@ -69,16 +64,14 @@ import jr.brian.thorsm.ui.versions.VersionsScreen
 import jr.brian.thorsm.ui.versions.VersionsViewModel
 
 /**
- * The top screen: a rail (Active · Code · Performance · Settings · Tools · Versions) and the section's content pane.
+ * The top screen: a rail ([TopSection], A to Z then Uninstall) and the section's content pane.
  * L1/R1 step through the sections; B / Back in the pane returns to the rail. Y hides the rail (full screen) in any
  * section; Left at the content's edge brings it back. On a single-screen device the control panel
  * sits on the right ([singleScreen]).
  */
 @Composable
 fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifier: Modifier = Modifier) {
-    val nav = rememberNavController()
-    val entry by nav.currentBackStackEntryAsState()
-    val current = TopSection.fromRoute(entry?.destination?.route) ?: TopSection.ACTIVE
+    var current by rememberSaveable { mutableStateOf(TopSection.ACTIVE) }
     val railFocus = remember { TopSection.entries.associateWith { FocusRequester() } }
     val tracker = remember { FocusedBounds() }
     val pane = remember { FocusRequester() }
@@ -94,7 +87,7 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
     fun go(section: TopSection) {
         if (section == current) return
         tracker.lastInPane = null
-        nav.navigateToSection(section)
+        current = section
     }
     fun focusRail() {
         runCatching { railFocus.getValue(current).requestFocus() }
@@ -114,7 +107,6 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
 
     // B, from the inside out: the content pane goes to the rail, and the rail of any other section goes to Active.
     // On Active's rail B leaves the app. (Dialogs and Code's full screen register later, so they come first.)
-    // Sections replace each other in the back stack, so NavHost's own back handling never steps in.
     BackHandler(enabled = !paneHasFocus && current != TopSection.ACTIVE) {
         go(TopSection.ACTIVE)
         runCatching { railFocus.getValue(TopSection.ACTIVE).requestFocus() }
@@ -192,7 +184,7 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
             ) {
                 CompositionLocalProvider(LocalInContentPane provides true, LocalFullscreen provides fullscreen) {
                     SectionsHost(
-                        nav,
+                        current,
                         singleScreen = singleScreen,
                         // Left at the content's edge: to the rail, bringing it back first in full screen.
                         onLeaveLeft = { if (fullscreen) showRail() else focusRail() },
@@ -208,98 +200,85 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
     }
 }
 
-private fun NavHostController.navigateToSection(section: TopSection) {
-    navigate(section.route) {
-        // Replace the current section rather than stacking it, so the back stack is always one entry.
-        popUpTo(graph.id) {
-            inclusive = true
-            saveState = true
-        }
-        launchSingleTop = true
-        restoreState = true
-    }
-}
-
 @Composable
 private fun SectionsHost(
-    nav: NavHostController,
+    current: TopSection,
     singleScreen: Boolean,
     onLeaveLeft: () -> Unit,
     onOpenVersions: () -> Unit,
     onOpenAllFilesSettings: () -> Unit,
 ) {
-    // No transitions: a cross-fade keeps the new pane from taking focus until it ends, so D-pad Right right after
-    // L1/R1 did nothing. Switching sections on a gamepad should be instant anyway.
-    NavHost(
-        navController = nav,
-        startDestination = TopSection.ACTIVE.route,
-        enterTransition = { EnterTransition.None },
-        exitTransition = { ExitTransition.None },
-        popEnterTransition = { EnterTransition.None },
-        popExitTransition = { ExitTransition.None },
-    ) {
-        composable(TopSection.ACTIVE.route) {
-            val vm: ControlViewModel = hiltViewModel()
-            val tools: ToolsViewModel = hiltViewModel()
-            val state by vm.state.collectAsStateWithLifecycle()
-            val toolsState by tools.state.collectAsStateWithLifecycle()
-            ActiveScreen(
-                state = state,
-                onIntent = vm::onIntent,
-                tools = toolsState,
-                onToolsIntent = tools::onIntent,
-                onOpenVersions = onOpenVersions,
-                onLeaveLeft = onLeaveLeft,
-            )
-        }
-        composable(TopSection.VERSIONS.route) {
-            val vm: VersionsViewModel = hiltViewModel()
-            val control: ControlViewModel = hiltViewModel()
-            val state by vm.state.collectAsStateWithLifecycle()
-            val controlState by control.state.collectAsStateWithLifecycle()
-            VersionsScreen(state, controlState, vm::onIntent, control::onIntent, onLeaveLeft)
-        }
-        composable(TopSection.PERFORMANCE.route) {
-            val vm: PerformanceViewModel = hiltViewModel()
-            val state by vm.state.collectAsStateWithLifecycle()
-            PerformanceScreen(state, vm::onIntent, onLeaveLeft)
-        }
-        composable(TopSection.TOOLS.route) {
-            val vm: ToolsViewModel = hiltViewModel()
-            val control: ControlViewModel = hiltViewModel()
-            val state by vm.state.collectAsStateWithLifecycle()
-            val controlState by control.state.collectAsStateWithLifecycle()
-            ToolsScreen(state, controlState, vm::onIntent, control::onIntent, vm::reportFile, onLeaveLeft)
-        }
-        composable(TopSection.UNINSTALL.route) {
-            val vm: ControlViewModel = hiltViewModel()
-            val state by vm.state.collectAsStateWithLifecycle()
-            UninstallScreen(state, vm::onIntent, onLeaveLeft)
-        }
-        composable(TopSection.CODE.route) {
-            val vm: CodeViewModel = hiltViewModel()
-            val state by vm.state.collectAsStateWithLifecycle()
-            CodeScreen(
-                state = state,
-                onIntent = vm::onIntent,
-                inlineExplanation = singleScreen,
-                onLeaveLeft = onLeaveLeft,
-            )
-        }
-        composable(TopSection.SETTINGS.route) {
-            val vm: SettingsViewModel = hiltViewModel()
-            val updates: AppUpdateViewModel = hiltViewModel()
-            val state by vm.state.collectAsStateWithLifecycle()
-            val updateState by updates.state.collectAsStateWithLifecycle()
-            SettingsScreen(
-                state = state,
-                onIntent = vm::onIntent,
-                onOpenAllFilesSettings = onOpenAllFilesSettings,
-                updateState = updateState,
-                canInstallUpdates = updates.canInstall,
-                onUpdateIntent = updates::onIntent,
-                onLeaveLeft = onLeaveLeft,
-            )
+    // Only the current section is composed, with no transition: during even a zero-length NavHost transition both
+    // sections drew for a frame, so titles overlapped. The view models belong to the activity, so a section shows its
+    // last state right away instead of an empty one while it loads again. The holder keeps each section's scroll.
+    val holder = rememberSaveableStateHolder()
+    holder.SaveableStateProvider(current.route) {
+        when (current) {
+            TopSection.ACTIVE -> {
+                val vm: ControlViewModel = hiltViewModel()
+                val tools: ToolsViewModel = hiltViewModel()
+                val state by vm.state.collectAsStateWithLifecycle()
+                val toolsState by tools.state.collectAsStateWithLifecycle()
+                ActiveScreen(
+                    state = state,
+                    onIntent = vm::onIntent,
+                    tools = toolsState,
+                    onToolsIntent = tools::onIntent,
+                    onOpenVersions = onOpenVersions,
+                    onLeaveLeft = onLeaveLeft,
+                )
+            }
+            TopSection.VERSIONS -> {
+                val vm: VersionsViewModel = hiltViewModel()
+                val control: ControlViewModel = hiltViewModel()
+                val state by vm.state.collectAsStateWithLifecycle()
+                val controlState by control.state.collectAsStateWithLifecycle()
+                VersionsScreen(state, controlState, vm::onIntent, control::onIntent, onLeaveLeft)
+            }
+            TopSection.PERFORMANCE -> {
+                val vm: PerformanceViewModel = hiltViewModel()
+                val state by vm.state.collectAsStateWithLifecycle()
+                // The log grows while the script runs; read it again each time the section opens.
+                LaunchedEffect(Unit) { vm.onIntent(PerformanceIntent.Reload) }
+                PerformanceScreen(state, vm::onIntent, onLeaveLeft)
+            }
+            TopSection.TOOLS -> {
+                val vm: ToolsViewModel = hiltViewModel()
+                val control: ControlViewModel = hiltViewModel()
+                val state by vm.state.collectAsStateWithLifecycle()
+                val controlState by control.state.collectAsStateWithLifecycle()
+                ToolsScreen(state, controlState, vm::onIntent, control::onIntent, vm::reportFile, onLeaveLeft)
+            }
+            TopSection.UNINSTALL -> {
+                val vm: ControlViewModel = hiltViewModel()
+                val state by vm.state.collectAsStateWithLifecycle()
+                UninstallScreen(state, vm::onIntent, onLeaveLeft)
+            }
+            TopSection.CODE -> {
+                val vm: CodeViewModel = hiltViewModel()
+                val state by vm.state.collectAsStateWithLifecycle()
+                CodeScreen(
+                    state = state,
+                    onIntent = vm::onIntent,
+                    inlineExplanation = singleScreen,
+                    onLeaveLeft = onLeaveLeft,
+                )
+            }
+            TopSection.SETTINGS -> {
+                val vm: SettingsViewModel = hiltViewModel()
+                val updates: AppUpdateViewModel = hiltViewModel()
+                val state by vm.state.collectAsStateWithLifecycle()
+                val updateState by updates.state.collectAsStateWithLifecycle()
+                SettingsScreen(
+                    state = state,
+                    onIntent = vm::onIntent,
+                    onOpenAllFilesSettings = onOpenAllFilesSettings,
+                    updateState = updateState,
+                    canInstallUpdates = updates.canInstall,
+                    onUpdateIntent = updates::onIntent,
+                    onLeaveLeft = onLeaveLeft,
+                )
+            }
         }
     }
 }

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Moving through the rail no longer flickers: the old section's title stays out of the new one, and a section you already opened shows its contents right away instead of a blank state first.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

@@ -1,5 +1,6 @@
 package jr.brian.thorsm.ui.tools
 
+import androidx.collection.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -24,10 +25,14 @@ fun AppIcon(packageName: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val size = ThorSmTheme.spacing.appIcon
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    val icon by produceState<ImageBitmap?>(null, packageName, sizePx) {
+    val key = "$packageName@$sizePx"
+    // Cached, so an icon seen before draws in the first frame instead of popping in when a section opens again.
+    val icon by produceState(iconCache[key], key) {
+        if (value != null) return@produceState
         value = withContext(Dispatchers.IO) {
             runCatching { context.packageManager.getApplicationIcon(packageName).toBitmap(sizePx, sizePx).asImageBitmap() }
                 .getOrNull()
+                ?.also { iconCache.put(key, it) }
         }
     }
     Box(modifier.size(size)) {
@@ -35,6 +40,9 @@ fun AppIcon(packageName: String, modifier: Modifier = Modifier) {
         icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(size)) }
     }
 }
+
+private const val ICON_CACHE_SIZE = 64
+private val iconCache = LruCache<String, ImageBitmap>(ICON_CACHE_SIZE)
 
 @ThemePreviews
 @Composable

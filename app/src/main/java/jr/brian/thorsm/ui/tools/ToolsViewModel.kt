@@ -78,7 +78,10 @@ class ToolsViewModel @Inject constructor(
 
     val state: StateFlow<ToolsUiState> = combine(repository.state, repository.report, local, watched) { s, r, l, w ->
         ToolsUiState(s, r, l, w)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ToolsUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+        // Start from what is already known, so the first frame isn't an empty section.
+        ToolsUiState(repository.state.value, repository.report.value, local.value, watched.value),
+    )
 
     init {
         viewModelScope.launch {
