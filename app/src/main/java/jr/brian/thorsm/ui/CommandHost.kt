@@ -1,0 +1,110 @@
+package jr.brian.thorsm.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import jr.brian.thorsm.R
+import jr.brian.thorsm.core.UiText
+import jr.brian.thorsm.data.CommandOutcome
+import jr.brian.thorsm.data.ManualRun
+import jr.brian.thorsm.data.script.ScriptCommand
+import jr.brian.thorsm.data.script.StatusFile
+import jr.brian.thorsm.ui.components.ButtonKind
+import jr.brian.thorsm.ui.components.ControlsCard
+import jr.brian.thorsm.ui.components.DialogAction
+import jr.brian.thorsm.ui.components.DialogText
+import jr.brian.thorsm.ui.components.ThorButton
+import jr.brian.thorsm.ui.components.ThorDialog
+import jr.brian.thorsm.ui.theme.PreviewSurface
+import jr.brian.thorsm.ui.theme.ThemePreviews
+import jr.brian.thorsm.ui.theme.ThorSmTheme
+
+/** Dialogs that belong to running commands: confirm replacing the running version, and the no-root instructions. */
+@Composable
+fun CommandDialogs(state: ControlUiState, onIntent: (ControlIntent) -> Unit) {
+    state.pendingStart?.let { pending ->
+        ThorDialog(
+            title = stringResource(R.string.replace_title),
+            confirm = DialogAction(stringResource(R.string.replace_confirm, pending.folder), { onIntent(ControlIntent.ConfirmStart) }, ButtonKind.Primary),
+            dismiss = DialogAction(stringResource(R.string.action_cancel), { onIntent(ControlIntent.CancelStart) }),
+            onDismiss = { onIntent(ControlIntent.CancelStart) },
+        ) {
+            DialogText(stringResource(R.string.replace_body, pending.runningFolder, pending.folder))
+        }
+    }
+    state.snapshot.manualRun?.let { run -> ManualRunDialog(run, onCancel = { onIntent(ControlIntent.CancelManualRun) }) }
+}
+
+/** No PServerBinder (e.g. Retroid): which file to pick in the firmware's Run script as Root, while the app waits. */
+@Composable
+fun ManualRunDialog(run: ManualRun, onCancel: () -> Unit) {
+    ThorDialog(
+        title = stringResource(R.string.manual_title),
+        confirm = DialogAction(stringResource(R.string.action_cancel), onCancel),
+        onDismiss = onCancel,
+    ) {
+        DialogText(stringResource(R.string.manual_body))
+        Text(run.launcherPath, style = ThorSmTheme.type.mono, color = ThorSmTheme.colors.ram)
+        DialogText(stringResource(R.string.manual_waiting))
+    }
+}
+
+/** The result of the last command, with a dismiss button. */
+@Composable
+fun OutcomeBanner(outcome: CommandOutcome, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = ThorSmTheme.colors
+    val (title, detail, color) = when (outcome) {
+        is CommandOutcome.Done -> Triple(
+            stringResource(R.string.outcome_done, stringResource(commandLabel(outcome.command)), outcome.folder),
+            outcome.status?.state,
+            colors.success,
+        )
+        is CommandOutcome.Failed -> Triple(
+            stringResource(R.string.outcome_failed, stringResource(commandLabel(outcome.command)), outcome.folder),
+            outcome.message.resolve(),
+            colors.danger,
+        )
+    }
+    ControlsCard(modifier) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
+            Text(title, style = ThorSmTheme.type.subtitle, color = color, modifier = Modifier.weight(1f))
+            ThorButton(stringResource(R.string.action_dismiss), onDismiss)
+        }
+        if (detail != null) Text(detail, style = ThorSmTheme.type.body, color = colors.textSecondary)
+    }
+}
+
+fun commandLabel(command: ScriptCommand): Int = when (command) {
+    ScriptCommand.START_PLUS -> R.string.command_start_plus
+    ScriptCommand.START -> R.string.command_start
+    ScriptCommand.STOP -> R.string.command_stop
+    ScriptCommand.REPORT -> R.string.command_report
+    ScriptCommand.APPS -> R.string.command_apps
+    ScriptCommand.AUTOSTART_ON -> R.string.command_autostart_on
+    ScriptCommand.AUTOSTART_OFF -> R.string.command_autostart_off
+    ScriptCommand.UNINSTALL -> R.string.command_uninstall
+}
+
+@ThemePreviews
+@Composable
+private fun OutcomeBannerPreview() {
+    PreviewSurface {
+        OutcomeBanner(
+            CommandOutcome.Done("8.3-16gb", ScriptCommand.START_PLUS, StatusFile(null, "running (pid 28149), plus", false, "")),
+            onDismiss = {},
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun OutcomeBannerFailedPreview() {
+    PreviewSurface {
+        OutcomeBanner(CommandOutcome.Failed("8.3-16gb", ScriptCommand.STOP, UiText.Raw("stop failed: pid 1 is still there")), onDismiss = {})
+    }
+}

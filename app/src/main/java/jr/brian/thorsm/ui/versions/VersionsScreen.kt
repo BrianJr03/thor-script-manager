@@ -1,0 +1,319 @@
+package jr.brian.thorsm.ui.versions
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import jr.brian.thorsm.R
+import jr.brian.thorsm.data.InstallProgress
+import jr.brian.thorsm.data.ScriptSnapshot
+import jr.brian.thorsm.data.github.Release
+import jr.brian.thorsm.data.install.VersionFolders
+import jr.brian.thorsm.data.script.ScriptCommand
+import jr.brian.thorsm.domain.InstalledVersion
+import jr.brian.thorsm.ui.CommandDialogs
+import jr.brian.thorsm.ui.ControlIntent
+import jr.brian.thorsm.ui.ControlUiState
+import jr.brian.thorsm.ui.OutcomeBanner
+import jr.brian.thorsm.ui.PreviewData
+import jr.brian.thorsm.ui.components.ButtonKind
+import jr.brian.thorsm.ui.components.ControlsCard
+import jr.brian.thorsm.ui.components.ChoiceChip
+import jr.brian.thorsm.ui.components.DialogAction
+import jr.brian.thorsm.ui.components.DialogText
+import jr.brian.thorsm.ui.components.FocusCard
+import jr.brian.thorsm.ui.components.GamepadHint
+import jr.brian.thorsm.ui.components.SectionHeader
+import jr.brian.thorsm.ui.components.StatusPill
+import jr.brian.thorsm.ui.components.ThorButton
+import jr.brian.thorsm.ui.components.ThorDialog
+import jr.brian.thorsm.ui.components.sectionHints
+import jr.brian.thorsm.ui.focus.gamepadActions
+import jr.brian.thorsm.ui.formatDate
+import jr.brian.thorsm.ui.formatDateTime
+import jr.brian.thorsm.ui.theme.PreviewSurface
+import jr.brian.thorsm.ui.theme.ThemePreviews
+import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.top.SectionPane
+
+/** Installed version folders and the GitHub releases to install from. */
+@Composable
+fun VersionsScreen(
+    state: VersionsUiState,
+    control: ControlUiState,
+    onIntent: (VersionsIntent) -> Unit,
+    onControl: (ControlIntent) -> Unit,
+    onLeaveLeft: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var actionsFor by remember { mutableStateOf<String?>(null) }
+    val hints = sectionHints(
+        GamepadHint(stringResource(R.string.glyph_y), stringResource(R.string.hint_start_plus)),
+        GamepadHint(stringResource(R.string.glyph_x), stringResource(R.string.hint_delete)),
+    )
+    SectionPane(onLeaveLeft, hints, modifier) {
+        SectionHeader(stringResource(R.string.versions_title), subtitle = stringResource(R.string.versions_subtitle))
+        state.local.message?.let { MessageCard(it.resolve()) { onIntent(VersionsIntent.DismissMessage) } }
+        control.snapshot.lastOutcome?.let { OutcomeBanner(it, onDismiss = { onControl(ControlIntent.DismissOutcome) }) }
+        InstalledList(
+            snapshot = state.snapshot,
+            onActions = { actionsFor = it },
+            onStartPlus = { onControl(ControlIntent.Run(it, ScriptCommand.START_PLUS)) },
+            onDelete = { onIntent(VersionsIntent.RequestDelete(it)) },
+        )
+        ReleasesList(state, onIntent)
+    }
+    actionsFor?.let { folder ->
+        VersionActionsDialog(
+            folder = folder,
+            replaces = state.snapshot.startReplaces(folder),
+            onStart = { command -> actionsFor = null; onControl(ControlIntent.Run(folder, command)) },
+            onDelete = { actionsFor = null; onIntent(VersionsIntent.RequestDelete(folder)) },
+            onDismiss = { actionsFor = null },
+        )
+    }
+    VersionsDialogs(state, onIntent)
+    CommandDialogs(control, onControl)
+}
+
+@Composable
+private fun MessageCard(text: String, onDismiss: () -> Unit) {
+    ControlsCard {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
+            Text(text, style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textPrimary, modifier = Modifier.weight(1f))
+            ThorButton(stringResource(R.string.action_dismiss), onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun InstalledList(
+    snapshot: ScriptSnapshot,
+    onActions: (String) -> Unit,
+    onStartPlus: (String) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    Text(stringResource(R.string.versions_installed_title), style = ThorSmTheme.type.title, color = ThorSmTheme.colors.textPrimary)
+    if (snapshot.versions.isEmpty()) {
+        Text(stringResource(R.string.versions_installed_empty), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
+    }
+    snapshot.versions.forEach { version ->
+        InstalledVersionCard(
+            version = version,
+            isActive = version.folderName == snapshot.active.activeFolder,
+            isLastRan = version.folderName == snapshot.active.lastRanFolder,
+            running = snapshot.active.running == true && version.folderName == snapshot.active.activeFolder,
+            onActivate = { onActions(version.folderName) },
+            modifier = Modifier.gamepadActions(onX = { onDelete(version.folderName) }, onY = { onStartPlus(version.folderName) }),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun InstalledVersionCard(
+    version: InstalledVersion,
+    isActive: Boolean,
+    isLastRan: Boolean,
+    running: Boolean,
+    onActivate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = ThorSmTheme.colors
+    FocusCard(onActivate, modifier.fillMaxWidth(), highlighted = isActive) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
+            val name = if (version.folderName == VersionFolders.LEGACY_FOLDER) {
+                stringResource(R.string.versions_legacy_name, version.tag)
+            } else {
+                version.folderName
+            }
+            Text(name, style = ThorSmTheme.type.title, color = colors.textPrimary, modifier = Modifier.weight(1f))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xs)) {
+                if (running) StatusPill(stringResource(R.string.state_running), colors.ram)
+                if (isActive) StatusPill(stringResource(R.string.pill_active), colors.accent)
+                if (isLastRan) StatusPill(stringResource(R.string.pill_last_ran), colors.textSecondary)
+                if (version.hasConf) StatusPill(stringResource(R.string.pill_conf), colors.cache)
+            }
+        }
+        val status = version.status
+        Text(
+            text = if (status?.time != null) {
+                stringResource(R.string.versions_status_line, formatDateTime(status.time), status.state)
+            } else {
+                stringResource(R.string.versions_never_run)
+            },
+            style = ThorSmTheme.type.body,
+            color = colors.textSecondary,
+        )
+        Text(version.shellPath, style = ThorSmTheme.type.mono, color = colors.textTertiary)
+    }
+}
+
+@Composable
+private fun ReleasesList(state: VersionsUiState, onIntent: (VersionsIntent) -> Unit) {
+    val releases = state.releases
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.versions_releases_title), style = ThorSmTheme.type.title, color = ThorSmTheme.colors.textPrimary, modifier = Modifier.weight(1f))
+        ThorButton(stringResource(R.string.action_refresh), { onIntent(VersionsIntent.LoadReleases(force = true)) }, enabled = !releases.loading)
+    }
+    when {
+        releases.loading -> Text(stringResource(R.string.versions_releases_loading), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
+        releases.error != null -> Text(stringResource(R.string.versions_releases_error, releases.error), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.danger)
+    }
+    val installed = state.snapshot.versions.map { it.folderName }.toSet()
+    releases.releases.forEachIndexed { index, release ->
+        ReleaseCard(
+            release = release,
+            latest = index == 0,
+            installedPackages = release.assets.keys.filter { "${release.tag}-${it.key}" in installed }.map { stringResource(it.labelRes) },
+            onActivate = { onIntent(VersionsIntent.OpenInstall(release)) },
+        )
+    }
+}
+
+@Composable
+fun ReleaseCard(
+    release: Release,
+    latest: Boolean,
+    installedPackages: List<String>,
+    onActivate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = ThorSmTheme.colors
+    FocusCard(onActivate, modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
+            Text(release.tag, style = ThorSmTheme.type.title, color = colors.textPrimary)
+            release.publishedAt?.let { Text(formatDate(it), style = ThorSmTheme.type.body, color = colors.textSecondary, modifier = Modifier.weight(1f)) }
+            if (latest) StatusPill(stringResource(R.string.pill_latest), colors.ram)
+            if (release.prerelease) StatusPill(stringResource(R.string.pill_prerelease), colors.warning)
+        }
+        if (installedPackages.isNotEmpty()) {
+            Text(stringResource(R.string.versions_installed_packages, installedPackages.joinToString()), style = ThorSmTheme.type.label, color = colors.ram)
+        }
+        if (release.notes.isNotEmpty()) {
+            Text(release.notes, style = ThorSmTheme.type.body, color = colors.textSecondary, maxLines = NOTES_PREVIEW_LINES, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun VersionActionsDialog(
+    folder: String,
+    replaces: Boolean,
+    onStart: (ScriptCommand) -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ThorDialog(
+        title = folder,
+        confirm = DialogAction(stringResource(R.string.command_start_plus), { onStart(ScriptCommand.START_PLUS) }, ButtonKind.Ram),
+        dismiss = DialogAction(stringResource(R.string.action_delete), onDelete, ButtonKind.Danger),
+        extra = DialogAction(stringResource(R.string.command_start), { onStart(ScriptCommand.START) }),
+        onDismiss = onDismiss,
+    ) {
+        DialogText(stringResource(if (replaces) R.string.versions_actions_replaces else R.string.versions_actions_body))
+    }
+}
+
+@Composable
+private fun VersionsDialogs(state: VersionsUiState, onIntent: (VersionsIntent) -> Unit) {
+    state.local.install?.let { InstallDialogView(it, state.releases.install, onIntent) }
+    state.local.copyConf?.let { offer ->
+        ThorDialog(
+            title = stringResource(R.string.copy_conf_title),
+            confirm = DialogAction(stringResource(R.string.copy_conf_confirm), { onIntent(VersionsIntent.AcceptCopyConf) }, ButtonKind.Primary),
+            dismiss = DialogAction(stringResource(R.string.copy_conf_decline), { onIntent(VersionsIntent.DeclineCopyConf) }),
+            onDismiss = { onIntent(VersionsIntent.DeclineCopyConf) },
+        ) {
+            DialogText(stringResource(R.string.copy_conf_body, offer.from, offer.to))
+        }
+    }
+    state.local.deleteFolder?.let { folder ->
+        ThorDialog(
+            title = stringResource(R.string.delete_title, folder),
+            confirm = DialogAction(stringResource(R.string.action_delete), { onIntent(VersionsIntent.ConfirmDelete) }, ButtonKind.Danger),
+            dismiss = DialogAction(stringResource(R.string.action_cancel), { onIntent(VersionsIntent.CancelDelete) }),
+            onDismiss = { onIntent(VersionsIntent.CancelDelete) },
+        ) {
+            DialogText(stringResource(R.string.delete_body))
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun InstallDialogView(dialog: InstallDialog, progress: InstallProgress?, onIntent: (VersionsIntent) -> Unit) {
+    val installing = progress != null
+    ThorDialog(
+        title = stringResource(R.string.install_title, dialog.release.tag),
+        confirm = DialogAction(
+            stringResource(if (installing) R.string.install_working else R.string.install_confirm, stringResource(dialog.selected.labelRes)),
+            { if (!installing) onIntent(VersionsIntent.ConfirmInstall) },
+            ButtonKind.Primary,
+        ),
+        dismiss = DialogAction(stringResource(R.string.action_cancel), { if (!installing) onIntent(VersionsIntent.CancelInstall) }),
+        onDismiss = { if (!installing) onIntent(VersionsIntent.CancelInstall) },
+    ) {
+        DialogText(stringResource(R.string.install_ram_hint, stringResource(dialog.recommended.labelRes)))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
+            dialog.release.assets.keys.sortedBy { it.ordinal }.forEach { pkg ->
+                ChoiceChip(stringResource(pkg.labelRes), selected = pkg == dialog.selected, onClick = { onIntent(VersionsIntent.SelectPackage(pkg)) })
+            }
+        }
+        Text(
+            stringResource(R.string.install_target, dialog.rootName, "${dialog.release.tag}-${dialog.selected.key}"),
+            style = ThorSmTheme.type.mono,
+            color = ThorSmTheme.colors.textTertiary,
+        )
+        if (dialog.release.notes.isNotEmpty()) {
+            Text(dialog.release.notes, style = ThorSmTheme.type.caption, color = ThorSmTheme.colors.textSecondary, maxLines = NOTES_DIALOG_LINES, overflow = TextOverflow.Ellipsis)
+        }
+        progress?.let { InstallProgressBar(it) }
+    }
+}
+
+@Composable
+private fun InstallProgressBar(progress: InstallProgress) {
+    val colors = ThorSmTheme.colors
+    if (progress.total > 0) {
+        LinearProgressIndicator(
+            progress = { progress.bytes.toFloat() / progress.total },
+            modifier = Modifier.fillMaxWidth(),
+            color = colors.ram,
+            trackColor = colors.surfaceHigh,
+        )
+    } else {
+        LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.ram, trackColor = colors.surfaceHigh)
+    }
+}
+
+private const val NOTES_PREVIEW_LINES = 4
+private const val NOTES_DIALOG_LINES = 6
+
+@ThemePreviews
+@Composable
+private fun InstalledVersionCardPreview() {
+    PreviewSurface {
+        InstalledVersionCard(PreviewData.versions[1], isActive = true, isLastRan = true, running = true, onActivate = {})
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun VersionsScreenPreview() {
+    PreviewSurface {
+        VersionsScreen(VersionsUiState(snapshot = PreviewData.snapshot), ControlUiState(PreviewData.snapshot), {}, {}, {})
+    }
+}

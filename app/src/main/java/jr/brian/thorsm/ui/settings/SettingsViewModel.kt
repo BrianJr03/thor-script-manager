@@ -1,0 +1,60 @@
+package jr.brian.thorsm.ui.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import jr.brian.thorsm.data.ScriptRepository
+import jr.brian.thorsm.data.ScriptSnapshot
+import jr.brian.thorsm.data.install.VersionFolders
+import jr.brian.thorsm.data.root.RootShell
+import jr.brian.thorsm.data.settings.AppSettings
+import jr.brian.thorsm.data.settings.DefaultPackage
+import jr.brian.thorsm.data.settings.SettingsStore
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class SettingsUiState(
+    val settings: AppSettings = AppSettings(),
+    val snapshot: ScriptSnapshot = ScriptSnapshot(),
+    val installRoot: String = "",
+    val rootError: String? = null,
+)
+
+sealed interface SettingsIntent {
+    data class SetDefaultPackage(val value: DefaultPackage) : SettingsIntent
+    data class SetLivePoll(val seconds: Int) : SettingsIntent
+    data class GrantStorage(val packageName: String) : SettingsIntent
+    data object Refresh : SettingsIntent
+}
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val store: SettingsStore,
+    private val repository: ScriptRepository,
+    private val folders: VersionFolders,
+    private val root: RootShell,
+) : ViewModel() {
+
+    val state: StateFlow<SettingsUiState> = combine(store.settings, repository.state) { s, snapshot ->
+        SettingsUiState(s, snapshot, folders.root.absolutePath, root.lastError)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
+
+    fun onIntent(intent: SettingsIntent) {
+        viewModelScope.launch {
+            when (intent) {
+                is SettingsIntent.SetDefaultPackage -> store.setDefaultPackage(intent.value)
+                is SettingsIntent.SetLivePoll -> store.setLivePollSeconds(intent.seconds)
+                is SettingsIntent.GrantStorage -> repository.grantStorageWithRoot(intent.packageName)
+                SettingsIntent.Refresh -> repository.refresh()
+            }
+        }
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 5_000L
+    }
+}

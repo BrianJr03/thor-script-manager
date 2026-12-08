@@ -1,0 +1,304 @@
+package jr.brian.thorsm.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import jr.brian.thorsm.ui.focus.focusControl
+import jr.brian.thorsm.ui.focus.focusState
+import jr.brian.thorsm.ui.focus.onTap
+import jr.brian.thorsm.ui.theme.PreviewSurface
+import jr.brian.thorsm.ui.theme.ThemePreviews
+import jr.brian.thorsm.ui.theme.ThorSmTheme
+import kotlinx.coroutines.launch
+
+enum class ButtonKind { Primary, Secondary, Danger, Ram }
+
+/**
+ * The app's button. Focusable for the gamepad (A / center / Enter activates) with a clear focus ring and fill, and
+ * clickable by touch. [big] is the control panel size.
+ */
+@Composable
+fun ThorButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    kind: ButtonKind = ButtonKind.Secondary,
+    enabled: Boolean = true,
+    big: Boolean = false,
+    icon: ImageVector? = null,
+    focusRequester: FocusRequester? = null,
+) {
+    val colors = ThorSmTheme.colors
+    val spacing = ThorSmTheme.spacing
+    val motion = ThorSmTheme.motion
+    val focused = focusState()
+    val isFocused = focused.value && enabled
+    val base = when (kind) {
+        ButtonKind.Primary -> colors.accent
+        ButtonKind.Danger -> colors.danger
+        ButtonKind.Ram -> colors.ram
+        ButtonKind.Secondary -> colors.surfaceHigh
+    }
+    val content = if (kind == ButtonKind.Secondary) colors.textPrimary else colors.onAccent
+    val fill by animateColorAsState(
+        targetValue = when {
+            !enabled -> colors.surfaceHigh.copy(alpha = DISABLED_ALPHA)
+            isFocused && kind == ButtonKind.Secondary -> colors.accentSoft
+            isFocused && kind == ButtonKind.Primary -> colors.accentFocused
+            else -> base
+        },
+        animationSpec = motion.quick(),
+        label = "buttonFill",
+    )
+    val scale by animateFloatAsState(if (isFocused) motion.focusScale else 1f, motion.quick(), label = "buttonScale")
+    val shape = ThorSmTheme.shapes.control
+    Row(
+        modifier = modifier
+            .scale(scale)
+            .defaultMinSize(minHeight = if (big) spacing.bigButton else spacing.touchTarget)
+            .clip(shape)
+            .background(fill)
+            .border(
+                width = if (isFocused) spacing.focusRing else spacing.border,
+                color = if (isFocused) colors.focusRing else colors.border,
+                shape = shape,
+            )
+            .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+            .focusProperties { canFocus = enabled }
+            .focusControl(focused) { if (enabled) onClick() }
+            .onTap(enabled, onClick)
+            .padding(horizontal = spacing.lg, vertical = spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
+    ) {
+        val tint = if (enabled) content else colors.textTertiary
+        if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(spacing.xl))
+        Text(
+            text = text,
+            style = if (big) ThorSmTheme.type.bigButton else ThorSmTheme.type.button,
+            color = tint,
+            maxLines = 2,
+            textAlign = TextAlign.Center,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * A focusable card for list items. Shows a focus ring and lifts when focused; [onActivate] runs on A or a tap.
+ * Extra gamepad keys (X / Y) go in [modifier] via `gamepadActions`.
+ */
+@Composable
+fun FocusCard(
+    onActivate: () -> Unit,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+    content: @Composable ColumnScope.(focused: Boolean) -> Unit,
+) {
+    val colors = ThorSmTheme.colors
+    val spacing = ThorSmTheme.spacing
+    val motion = ThorSmTheme.motion
+    val focused = focusState()
+    val scale by animateFloatAsState(if (focused.value) motion.focusScale else 1f, motion.quick(), label = "cardScale")
+    val shape = ThorSmTheme.shapes.card
+    Column(
+        modifier = modifier
+            .scale(scale)
+            .clip(shape)
+            .background(if (focused.value) colors.surfaceHigh else colors.surface)
+            .border(
+                width = if (focused.value) spacing.focusRing else spacing.border,
+                color = when {
+                    focused.value -> colors.focusRing
+                    highlighted -> colors.ram
+                    else -> colors.border
+                },
+                shape = shape,
+            )
+            .focusControl(focused, onActivate)
+            .onTap(onTap = onActivate)
+            .padding(spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+    ) {
+        content(focused.value)
+    }
+}
+
+/**
+ * A card with no controls inside (information, charts, notes). It takes gamepad focus itself, with the same focus
+ * ring and lift as [FocusCard], so the D-pad can stop on it and scroll it into view. A does nothing.
+ */
+@Composable
+fun InfoCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val colors = ThorSmTheme.colors
+    val spacing = ThorSmTheme.spacing
+    val motion = ThorSmTheme.motion
+    val focused = focusState()
+    val scale by animateFloatAsState(if (focused.value) motion.focusScale else 1f, motion.quick(), label = "infoCardScale")
+    val shape = ThorSmTheme.shapes.card
+    Column(
+        modifier = modifier
+            .scale(scale)
+            .clip(shape)
+            .background(if (focused.value) colors.surfaceHigh else colors.surface)
+            .border(
+                width = if (focused.value) spacing.focusRing else spacing.border,
+                color = if (focused.value) colors.focusRing else colors.border,
+                shape = shape,
+            )
+            .focusControl(focused) {}
+            .padding(spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+        content = content,
+    )
+}
+
+/**
+ * A card that holds controls (buttons, chips). The card itself never takes focus; the D-pad goes straight to the
+ * controls inside, which show their own focus. Coming down into it lands on the first control, not on whichever one
+ * happens to sit nearest; coming up from below keeps the nearest one (the bottom row).
+ */
+@Composable
+fun ControlsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val shape = ThorSmTheme.shapes.card
+    val group = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    Column(
+        modifier = modifier
+            .focusRequester(group)
+            .focusProperties {
+                onEnter = {
+                    if (requestedFocusDirection == FocusDirection.Down) {
+                        cancelFocusChange()
+                        // After this focus change has finished; a request from inside it is dropped.
+                        scope.launch { group.requestFocus(FocusDirection.Enter) }
+                    }
+                }
+            }
+            .focusGroup()
+            .clip(shape)
+            .background(ThorSmTheme.colors.surface)
+            .border(ThorSmTheme.spacing.border, ThorSmTheme.colors.border, shape)
+            .padding(ThorSmTheme.spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm),
+        content = content,
+    )
+}
+
+/** A selectable chip (package picker, session picker, settings choices). */
+@Composable
+fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = ThorSmTheme.colors
+    val spacing = ThorSmTheme.spacing
+    val focused = focusState()
+    val shape = ThorSmTheme.shapes.pill
+    Box(
+        modifier = modifier
+            .heightIn(min = spacing.touchTarget)
+            .clip(shape)
+            .background(if (selected) colors.accent else colors.surfaceHigh)
+            .border(
+                width = if (focused.value) spacing.focusRing else spacing.border,
+                color = if (focused.value) colors.focusRing else colors.border,
+                shape = shape,
+            )
+            .focusControl(focused, onClick)
+            .onTap(onTap = onClick)
+            .padding(horizontal = spacing.lg, vertical = spacing.sm),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = ThorSmTheme.type.label, color = if (selected) colors.onAccent else colors.textPrimary)
+    }
+}
+
+@Composable
+fun SectionHeader(title: String, modifier: Modifier = Modifier, subtitle: String? = null) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xs)) {
+        Text(title, style = ThorSmTheme.type.display, color = ThorSmTheme.colors.textPrimary)
+        if (subtitle != null) Text(subtitle, style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
+    }
+}
+
+@Composable
+fun StatusPill(text: String, color: Color, modifier: Modifier = Modifier) {
+    val spacing = ThorSmTheme.spacing
+    Box(
+        modifier
+            .clip(ThorSmTheme.shapes.pill)
+            .background(color.copy(alpha = PILL_ALPHA))
+            .border(spacing.border, color, ThorSmTheme.shapes.pill)
+            .padding(horizontal = spacing.md, vertical = spacing.xs),
+    ) {
+        Text(text, style = ThorSmTheme.type.label, color = color)
+    }
+}
+
+/** A label/value line in an info card. */
+@Composable
+fun InfoRow(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color = ThorSmTheme.colors.textPrimary) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
+        Text(label, style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary, modifier = Modifier.weight(LABEL_WEIGHT))
+        Text(value, style = ThorSmTheme.type.body, color = valueColor, modifier = Modifier.weight(VALUE_WEIGHT))
+    }
+}
+
+private const val DISABLED_ALPHA = 0.5f
+private const val PILL_ALPHA = 0.15f
+private const val LABEL_WEIGHT = 0.4f
+private const val VALUE_WEIGHT = 0.6f
+
+@ThemePreviews
+@Composable
+private fun ControlsPreview() {
+    PreviewSurface {
+        Column(verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
+            SectionHeader("Versions", subtitle = "Installed in Download/AynRamScript")
+            Row(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
+                ThorButton("Start plus", {}, kind = ButtonKind.Ram, icon = Icons.Filled.PlayArrow)
+                ThorButton("Stop", {}, kind = ButtonKind.Danger)
+                ThorButton("Report", {})
+                ThorButton("Disabled", {}, enabled = false)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
+                ChoiceChip("Auto", selected = true, onClick = {})
+                ChoiceChip("16 GB", selected = false, onClick = {})
+                StatusPill("Running", ThorSmTheme.colors.ram)
+            }
+            InfoCard { InfoRow("Mode", "plus") }
+            ControlsCard { ThorButton("Stop", {}, kind = ButtonKind.Danger) }
+            FocusCard(onActivate = {}, highlighted = true) { Text("8.3-16gb", color = ThorSmTheme.colors.textPrimary) }
+        }
+    }
+}

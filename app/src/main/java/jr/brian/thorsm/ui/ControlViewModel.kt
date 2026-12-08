@@ -1,0 +1,79 @@
+package jr.brian.thorsm.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import jr.brian.thorsm.data.ScriptRepository
+import jr.brian.thorsm.data.ScriptSnapshot
+import jr.brian.thorsm.data.meminfo.MemInfo
+import jr.brian.thorsm.data.script.ScriptCommand
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/** A start that would stop another running version, waiting for the user to confirm. */
+data class PendingStart(val folder: String, val command: ScriptCommand, val runningFolder: String)
+
+data class ControlUiState(
+    val snapshot: ScriptSnapshot = ScriptSnapshot(),
+    val memory: List<MemInfo> = emptyList(),
+    val pendingStart: PendingStart? = null,
+)
+
+sealed interface ControlIntent {
+    data class Run(val folder: String, val command: ScriptCommand) : ControlIntent
+    data object ConfirmStart : ControlIntent
+    data object CancelStart : ControlIntent
+    data object CancelManualRun : ControlIntent
+    data object DismissOutcome : ControlIntent
+    data object Refresh : ControlIntent
+}
+
+/**
+ * Runs script commands for the Active screen, the Versions list and the control panel. Starting a version while a
+ * different one runs asks first, since only one copy can run system-wide and the new start stops the old one.
+ */
+@HiltViewModel
+class ControlViewModel @Inject constructor(private val repository: ScriptRepository) : ViewModel() {
+    private val pending = MutableStateFlow<PendingStart?>(null)
+
+    val state: StateFlow<ControlUiState> = combine(repository.state, repository.memory, pending) { snapshot, memory, start ->
+        ControlUiState(snapshot, memory, start)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ControlUiState())
+
+    fun onIntent(intent: ControlIntent) {
+        when (intent) {
+            is ControlIntent.Run -> run(intent.folder, intent.command)
+            ControlIntent.ConfirmStart -> pending.value?.let {
+                pending.value = null
+                launchRun(it.folder, it.command)
+            }
+            ControlIntent.CancelStart -> pending.value = null
+            ControlIntent.CancelManualRun -> repository.cancelManualRun()
+            ControlIntent.DismissOutcome -> repository.clearOutcome()
+            ControlIntent.Refresh -> viewModelScope.launch { repository.refresh() }
+        }
+    }
+
+    private fun run(folder: String, command: ScriptCommand) {
+        val snapshot = repository.state.value
+        val running = snapshot.active.activeFolder
+        if (command.isStart && snapshot.startReplaces(folder) && running != null) {
+            pending.value = PendingStart(folder, command, running)
+        } else {
+            launchRun(folder, command)
+        }
+    }
+
+    private fun launchRun(folder: String, command: ScriptCommand) {
+        viewModelScope.launch { repository.run(folder, command) }
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 5_000L
+    }
+}

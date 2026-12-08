@@ -1,0 +1,206 @@
+# Thor Script Manager
+
+[![Android CI](https://github.com/BrianJr03/thor-script-manager/actions/workflows/android-ci.yml/badge.svg)](https://github.com/BrianJr03/thor-script-manager/actions/workflows/android-ci.yml)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+
+An installer and manager for [AynRamScript](https://github.com/asa07-salihg/AynRamScript) on AYN Thor dual-screen
+handhelds. Install any release from GitHub, keep several versions side by side, start and stop them, see which one is
+running, and chart what the script does with memory. Built for the gamepad first, on both screens; touch works too.
+
+Thor Script Manager (ThorSM for short) never changes the script itself (`dropcache_body.sh`, `dropcache_ctl.sh`,
+`dropcache_tuning.sh`). The only edit is the path inside the small launcher files, so each version folder runs its own
+copy.
+
+| Top screen | Bottom screen |
+|---|---|
+| ![Active](docs/screenshots/active.png) | ![Control panel](docs/screenshots/panel.png) |
+| ![Performance](docs/screenshots/performance.png) | ![Watched apps](docs/screenshots/apps.png) |
+
+## Install
+
+1. Download `thor-script-manager-<version>.apk` from [Releases](https://github.com/BrianJr03/thor-script-manager/releases)
+   and install it on the handheld.
+2. Open it. On first run it asks for **all files access**, which it needs to install into `Download/AynRamScript`. On
+   the Thor, **Grant with root** turns it on directly; otherwise **Open settings** takes you to the switch.
+3. Go to **Versions**, pick a release and a package (Auto, 16 GB, 12 GB or 8 GB; the dialog shows which one matches
+   your RAM), and install it.
+4. Press **Start plus** (Y on the version, or the big button on the bottom screen).
+
+Start plus is the mode AynRamScript recommends: cache control (drop the file cache when free memory runs low while a
+watched app is open) plus switching on the RAM the Thor's power saving parks, in the zone the GPU can use, and giving
+it back when the app closes. Start is cache control only.
+
+Requires Android 13 or newer. Made for the AYN Thor; other handhelds work through the firmware's Run script as Root
+menu (see [Root shell](#root-shell-and-the-pserverbinder-fallback)).
+
+## Screens
+
+**Top screen** (display 0): a rail with five sections and a content pane.
+
+| Section | What it does |
+|---|---|
+| Active | The active version, the one that ran last, running state, process, mode (plus/basic), autostart, and controls (Start plus, Start, Stop, Autostart on/off, Uninstall). Live memory strip. |
+| Versions | Installed version folders, and the GitHub releases with date and notes. Install a release and package, start a version, delete a folder. |
+| Performance | The active script's log split into sessions. Charts over time for free memory, file cache, `psi_full10` and free outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
+| Tools | Report (runs `report`, shows `dropcache_report.txt`, Share) and the watched-apps picker (runs `apps`, edits `APPS=` in `dropcache.conf`, offers a restart). |
+| Settings | Package to install by default, live memory refresh rate, root and storage status, install folder. |
+
+**Bottom screen** (the first non-zero display): a compact control panel with the running state, version and package,
+mode, a live free/file cache sparkline, and big Start plus / Start / Stop / Report buttons. It runs in its own task
+(`PanelActivity`) and shares state with the top screen through one Hilt singleton (`ScriptRepository`), so both
+screens always agree. On a single-screen device the panel sits on the right of the top screen instead.
+
+## Gamepad
+
+| Button | Action |
+|---|---|
+| D-pad | Move. Right from the rail enters the pane, Left at the edge of the pane returns to the rail. |
+| A | Select / activate |
+| B / Back | Back: closes dialogs and viewers, and returns from the pane to the rail |
+| L1 / R1 | Previous / next section |
+| Y | On an installed version: Start plus |
+| X | On an installed version: Delete |
+
+Every control has a visible focus ring. The report viewer scrolls with the D-pad.
+
+## Folder layout
+
+```
+/sdcard/Download/AynRamScript/
+├── 8.3-16gb/                  one folder per <tag>-<package>
+│   ├── dropcache_ctl.sh        unchanged
+│   ├── dropcache_body.sh       unchanged
+│   ├── dropcache_tuning.sh     unchanged
+│   ├── dropcache_run_plus.sh   launcher, path rewritten to this folder
+│   ├── dropcache_run.sh        "
+│   ├── dropcache_stop.sh       "
+│   ├── ...                     the other launchers
+│   ├── dropcache.conf          your settings (created by the apps picker, copied on upgrade)
+│   ├── dropcache_status.txt    written by the script on every command
+│   └── dropcache_report.txt    written by Report
+└── 8.4-auto/
+```
+
+Install steps: download `AynRamScript-<package>.zip` from the release (8.0 names it `AynRamScript-8.0-<package>.zip`;
+both are recognized), unpack the `AYNRAMSCRIPT/` contents in the app's private cache, rewrite the
+`sh .../dropcache_ctl.sh` path in each launcher to `/sdcard/Download/AynRamScript/<tag>-<package>/dropcache_ctl.sh` and
+strip CRLF, then copy the files into the version folder. A reinstall keeps `dropcache.conf` and the status, report and
+app list files. After installing, ThorSM offers to copy `dropcache.conf` from the active (or last run) version.
+
+The watched-apps picker (Tools) lists installed apps by name, with the ones already watched first. Watched apps that
+are no longer installed are left out and dropped from `APPS=` at the next save.
+
+The active version can't be deleted. Start another version or uninstall first.
+
+**Manual install.** Shared storage is case-insensitive, so an existing manual install at `Download/AYNRAMSCRIPT` is the
+same folder as `Download/AynRamScript`. ThorSM then uses the folder under its name on disk (for example
+`/sdcard/Download/AYNRAMSCRIPT/8.4-16gb/`), shows the manual install as "Manual install", can start and stop it, but
+never deletes it; the version folders are subfolders next to its files.
+
+Nothing is renamed on shared storage: the Thor's MediaProvider refuses directory renames from apps.
+
+The running copy lives where the script puts it: `/data/local/tmp/dropcache_body.sh`, `dropcache_tuning.sh`,
+`dropcache.conf`, `dropcache_log.txt`, `dropcache.mode`, the lock in `dropcache.lock/pid`, and the autostart line in
+`/data/boot_start.sh`. Only one copy runs at a time, system-wide, so starting a different version stops the running
+one first; ThorSM asks before doing that.
+
+## Active and last ran
+
+- **Active**: with root, the version whose `dropcache_body.sh` and `dropcache_tuning.sh` match the copy in
+  `/data/local/tmp` (MD5), else `VERSION=` and `TUNING=` from those files. Without root, the version started most
+  recently.
+- **Last ran**: the newest start, from line 2 of each folder's `dropcache_status.txt` (`running (pid N), plus`) and the
+  app's own run history (DataStore).
+- **Running**: the pid in `/data/local/tmp/dropcache.lock/pid` is alive and its `/proc/<pid>/cmdline` contains
+  `dropcache_body`. Without root this shows as unknown.
+- **Mode**: `/data/local/tmp/dropcache.mode`, else the status line, else the last start in the history.
+- **Autostart**: whether `/data/boot_start.sh` contains `dropcache_body`.
+
+## Permissions
+
+| Permission | Why |
+|---|---|
+| `MANAGE_EXTERNAL_STORAGE` (all files access) | Install into `Download/AynRamScript` (where Run script as Root can pick the files) and read the status and report files there. Requested on first run. With the root shell, "Grant with root" sets the appop in both package and uid mode, like the Settings toggle (MediaProvider checks the package mode). |
+| `INTERNET` | The GitHub releases API (public, no auth, 60 requests an hour) and the release zips. |
+
+## Root shell and the PServerBinder fallback
+
+On the AYN Thor, ThorSM runs commands through the firmware's `PServerBinder` service (ported from Command Panel's
+`VendorRootShell`): service `PServerBinder`, transaction `0`, request `[command, waitFlag]`, reply as UTF-8 bytes. A
+command is `sh '<version folder>/dropcache_ctl.sh' start plus|start|stop|report|apps|autostart on|off|uninstall`.
+
+PServerBinder limits, measured on a Thor (firmware 1.0.0.377): it returns only the first line of stdout, cut at 64 KiB,
+and a command of much more than 256 characters returns nothing. ThorSM keeps each command short, runs longer ones
+from a script in its private files, joins multi-line output into one line (`tr '\n' '\036'`), and reads the log in
+60 KB chunks.
+
+Handhelds without `PServerBinder` (Retroid, for example) fall back to the firmware menu. ThorSM shows the exact file to
+pick, for example:
+
+```
+Settings > Handheld Settings > Run script as Root
+/sdcard/Download/AynRamScript/8.4-auto/dropcache_run_plus.sh
+```
+
+(The menu is called Odin Settings or Thor Settings on some firmware, and sits under Advanced on Retroid.) ThorSM then
+watches that folder's `dropcache_status.txt` every 2 seconds, for up to 10 minutes, and updates both screens and the
+run history as soon as the script writes to it. Without root, Performance reads the last 25 log lines from the status
+file instead of the full log.
+
+## Build
+
+Same stack as Command Panel: Kotlin 2.3.10, AGP 9.0.1, Jetpack Compose + Material 3, Hilt + KSP, coroutines,
+navigation-compose, DataStore. compileSdk/targetSdk 37, minSdk 33, JVM 17.
+
+```sh
+./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk, id jr.brian.thorsm.debug
+./gradlew testDebugUnitTest
+```
+
+The debug build installs next to a release build (`.debug` suffix, "ThorSM Debug").
+
+## Releases and signing
+
+CI mirrors Command Panel:
+
+- **Android CI** (`.github/workflows/android-ci.yml`): on every push and pull request to `main`, runs the unit tests
+  and uploads a debug APK.
+- **Build Release** (`.github/workflows/build-release.yml`): builds a signed release APK.
+  - Push to `main` that changes `versionName` in `app/build.gradle.kts`: an early-access APK as a workflow artifact
+    (90 days). Add `[skip-version-check]` to the commit message to force one.
+  - Run it by hand (Actions, Build Release, Run workflow) with a tag such as `v1.0.0` to create a GitHub release with
+    the APK, using `RELEASE_NOTES.md` as the release text.
+
+Signing uses four repository secrets: `KEYSTORE_BASE64` (the `.jks`, base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and
+`KEY_PASSWORD`. The keystore itself is never in the repo. For a local signed build, copy
+`keystore.properties.example` to `keystore.properties` (git-ignored) and point it at the keystore:
+
+```sh
+./gradlew assembleRelease        # app/build/outputs/apk/release/app-release.apk, id jr.brian.thorsm
+```
+
+To release: bump `versionName` and `versionCode`, move the `[Unreleased]` entries in `CHANGELOG.md` under the new
+version, write `RELEASE_NOTES.md`, push, then run Build Release with the new tag.
+
+## Code map
+
+| Path | What |
+|---|---|
+| `data/log/DropcacheLogParser.kt` | Pure Kotlin parser: log lines to events and sessions. Tested against the real logs from AynRamScript's `research/data` (`app/src/test/resources/logs`). |
+| `data/install/` | Version folders, the installer and the launcher rewrite (tested with the real 8.3 zip). |
+| `data/script/` | Script file names, commands, status file and root probe parsers. |
+| `data/root/` | `VendorRootShell` (PServerBinder) and a suspending wrapper. |
+| `domain/ActiveResolver.kt` | Decides active and last ran. |
+| `data/ScriptRepository.kt` | The shared state both screens show; polls while visible, runs commands, watches the status file. |
+| `ui/focus/GamepadFocus.kt` | `focusControl`, `FocusedBounds`, `paneDpadNavigation` ported from Command Panel. |
+| `ui/top`, `ui/panel` | Top screen (rail + sections) and the bottom control panel. |
+
+## Credits and license
+
+- [AynRamScript](https://github.com/asa07-salihg/AynRamScript) by asa07-salihg (MIT) is the script this app manages.
+  The unit tests use its real logs from `research/data` and its 8.3 `auto` release zip
+  (`app/src/test/resources`), redistributed under its MIT license.
+- The PServerBinder root shell, display topology and gamepad focus helpers are ported from
+  [Command Panel](https://github.com/BrianJr03/command-panel).
+
+Thor Script Manager is licensed under the [GNU General Public License v3.0](LICENSE).

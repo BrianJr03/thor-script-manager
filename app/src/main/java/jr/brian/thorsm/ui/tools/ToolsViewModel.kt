@@ -1,0 +1,167 @@
+package jr.brian.thorsm.ui.tools
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import jr.brian.thorsm.R
+import jr.brian.thorsm.core.UiText
+import jr.brian.thorsm.data.CommandOutcome
+import jr.brian.thorsm.data.ReportText
+import jr.brian.thorsm.data.ScriptRepository
+import jr.brian.thorsm.data.ScriptSnapshot
+import jr.brian.thorsm.data.apps.AppEntry
+import jr.brian.thorsm.data.apps.AppLabels
+import jr.brian.thorsm.data.install.VersionFolders
+import jr.brian.thorsm.data.script.ScriptCommand
+import jr.brian.thorsm.data.script.ScriptFiles
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+import javax.inject.Inject
+
+data class AppsPicker(
+    val folder: String,
+    val loading: Boolean = true,
+    /** Installed apps by name, the watched ones first. */
+    val installed: List<AppEntry> = emptyList(),
+    /** Watched apps that aren't installed: left out of the list and dropped from APPS at the next save. */
+    val notInstalled: List<String> = emptyList(),
+    val selected: Set<String> = emptySet(),
+    /** Saved to dropcache.conf; offer to restart so the script reads it. */
+    val saved: Boolean = false,
+)
+
+data class ToolsLocal(
+    val showReport: Boolean = false,
+    val apps: AppsPicker? = null,
+    val message: UiText? = null,
+)
+
+data class ToolsUiState(
+    val snapshot: ScriptSnapshot = ScriptSnapshot(),
+    val report: ReportText? = null,
+    val local: ToolsLocal = ToolsLocal(),
+) {
+    val folder: String? get() = snapshot.targetFolder
+}
+
+sealed interface ToolsIntent {
+    data object RunReport : ToolsIntent
+    data object OpenReport : ToolsIntent
+    data object CloseReport : ToolsIntent
+    data object OpenApps : ToolsIntent
+    data class ToggleApp(val app: String) : ToolsIntent
+    data object SaveApps : ToolsIntent
+    data object Restart : ToolsIntent
+    data object CloseApps : ToolsIntent
+    data object DismissMessage : ToolsIntent
+}
+
+@HiltViewModel
+class ToolsViewModel @Inject constructor(
+    private val repository: ScriptRepository,
+    private val folders: VersionFolders,
+    private val labels: AppLabels,
+) : ViewModel() {
+    private val local = MutableStateFlow(ToolsLocal())
+
+    val state: StateFlow<ToolsUiState> = combine(repository.state, repository.report, local) { s, r, l ->
+        ToolsUiState(s, r, l)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ToolsUiState())
+
+    init {
+        viewModelScope.launch {
+            repository.state.value.targetFolder?.let { if (repository.report.value == null) repository.loadReport(it) }
+        }
+        // Runs without root finish when the status file changes; react to the outcome either way.
+        viewModelScope.launch {
+            // drop(1): an outcome from before this screen opened is not a new result.
+            repository.state.map { it.lastOutcome }.distinctUntilChanged().drop(1).collect { outcome ->
+                if (outcome is CommandOutcome.Done && outcome.command == ScriptCommand.APPS && local.value.apps != null) {
+                    loadApps(outcome.folder)
+                }
+                if (outcome is CommandOutcome.Done && outcome.command == ScriptCommand.REPORT) {
+                    local.update { it.copy(showReport = true) }
+                }
+            }
+        }
+    }
+
+    /** The report file, for sharing. */
+    fun reportFile(folder: String): File = File(folders.folder(folder), ScriptFiles.REPORT)
+
+    fun onIntent(intent: ToolsIntent) {
+        val folder = repository.state.value.targetFolder
+        when (intent) {
+            ToolsIntent.RunReport -> folder?.let { viewModelScope.launch { repository.run(it, ScriptCommand.REPORT) } }
+            ToolsIntent.OpenReport -> local.update { it.copy(showReport = true) }
+            ToolsIntent.CloseReport -> local.update { it.copy(showReport = false) }
+            ToolsIntent.OpenApps -> folder?.let { openApps(it) }
+            is ToolsIntent.ToggleApp -> local.update { l ->
+                val picker = l.apps ?: return@update l
+                val selected = if (intent.app in picker.selected) picker.selected - intent.app else picker.selected + intent.app
+                l.copy(apps = picker.copy(selected = selected, saved = false))
+            }
+            ToolsIntent.SaveApps -> saveApps()
+            ToolsIntent.Restart -> restart()
+            ToolsIntent.CloseApps -> local.update { it.copy(apps = null) }
+            ToolsIntent.DismissMessage -> local.update { it.copy(message = null) }
+        }
+    }
+
+    private fun openApps(folder: String) {
+        viewModelScope.launch {
+            val current = folders.watchedApps(folder).toSet()
+            local.update { it.copy(apps = AppsPicker(folder, loading = true, selected = current)) }
+            repository.run(folder, ScriptCommand.APPS)
+        }
+    }
+
+    private suspend fun loadApps(folder: String) {
+        val installed = folders.installedApps(folder)
+        val watched = local.value.apps?.selected ?: folders.watchedApps(folder).toSet()
+        // An empty list means the app list couldn't be read: keep every watched app rather than drop them all.
+        val missing = if (installed.isEmpty()) emptyList() else watched.filter { it !in installed }.sorted()
+        val kept = watched - missing.toSet()
+        // Watched apps first (sorted once here, so rows don't jump while ticking), then the rest, each by name.
+        val entries = labels.entries((installed + kept).distinct()).sortedByDescending { it.packageName in kept }
+        local.update { l ->
+            val picker = l.apps?.takeIf { it.folder == folder } ?: AppsPicker(folder)
+            l.copy(apps = picker.copy(loading = false, installed = entries, selected = kept, notInstalled = missing))
+        }
+    }
+
+    private fun saveApps() {
+        val picker = local.value.apps ?: return
+        viewModelScope.launch {
+            folders.writeWatchedApps(picker.folder, picker.selected.sorted())
+                .onSuccess { local.update { l -> l.copy(apps = l.apps?.copy(saved = true, notInstalled = emptyList())) } }
+                .onFailure { e ->
+                    local.update { it.copy(message = UiText.Res(R.string.tools_apps_save_failed, listOf(e.message.orEmpty()))) }
+                }
+            repository.refresh()
+        }
+    }
+
+    /** Starts the version again the way it was last started, so it reads the new APPS line. */
+    private fun restart() {
+        val picker = local.value.apps ?: return
+        val snapshot = repository.state.value
+        val command = if (snapshot.active.mode == MODE_BASIC) ScriptCommand.START else ScriptCommand.START_PLUS
+        local.update { it.copy(apps = null) }
+        viewModelScope.launch { repository.run(picker.folder, command) }
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 5_000L
+        const val MODE_BASIC = "basic"
+    }
+}

@@ -1,0 +1,53 @@
+package jr.brian.thorsm.data.settings
+
+import androidx.annotation.StringRes
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import jr.brian.thorsm.R
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Which package the install dialog selects first. */
+enum class DefaultPackage(@param:StringRes val labelRes: Int) {
+    AUTO(R.string.settings_default_package_auto),
+    MATCH_RAM(R.string.settings_default_package_ram),
+}
+
+data class AppSettings(
+    val defaultPackage: DefaultPackage = DefaultPackage.AUTO,
+    val livePollSeconds: Int = DEFAULT_LIVE_POLL_SECONDS,
+) {
+    companion object {
+        const val DEFAULT_LIVE_POLL_SECONDS = 3
+        val LIVE_POLL_CHOICES = listOf(1, 3, 5, 10)
+    }
+}
+
+@Singleton
+class SettingsStore @Inject constructor(private val store: DataStore<Preferences>) {
+
+    val settings: Flow<AppSettings> = store.data.map { prefs ->
+        AppSettings(
+            defaultPackage = DefaultPackage.entries.firstOrNull { it.name == prefs[DEFAULT_PACKAGE] } ?: DefaultPackage.AUTO,
+            livePollSeconds = prefs[LIVE_POLL] ?: AppSettings.DEFAULT_LIVE_POLL_SECONDS,
+        )
+    }
+
+    suspend fun setDefaultPackage(value: DefaultPackage) {
+        store.edit { it[DEFAULT_PACKAGE] = value.name }
+    }
+
+    suspend fun setLivePollSeconds(seconds: Int) {
+        store.edit { it[LIVE_POLL] = seconds }
+    }
+
+    private companion object {
+        val DEFAULT_PACKAGE = stringPreferencesKey("default_package")
+        val LIVE_POLL = intPreferencesKey("live_poll_seconds")
+    }
+}

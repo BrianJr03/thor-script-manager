@@ -1,0 +1,14 @@
+# Changelog
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-08
+
+### Added
+- Install any AynRamScript release from GitHub, each version in its own folder in Download/AynRamScript.
+- Start plus, Start, Stop, Report, autostart and uninstall from the app, on the top screen or the bottom screen panel.
+- See which version is active, which ran last, and whether it is running.
+- Performance charts for free memory, file cache and memory pressure, with each drop and plus pass marked.
+- Pick the apps the script watches by name, then restart it in one step. Apps that aren't installed are left out.
+- Handhelds without the root shell show which file to pick in Run script as Root and update when it runs.
+- Full gamepad control: D-pad, A, B, L1/R1 for sections, Y to start and X to delete a version.
