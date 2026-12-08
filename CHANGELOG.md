@@ -2,8 +2,16 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-08
+
 ### Added
 - ThorSM checks GitHub for its own updates and installs them in one step (Settings, App updates).
+
+### Changed
+- Y is full screen in Versions too, like every other section.
+
+### Fixed
+- Pressing A on a button that opens another view (View last report, Choose apps) no longer jumps to Active.
 
 ## [1.0.0] - 2026-12-08
 
