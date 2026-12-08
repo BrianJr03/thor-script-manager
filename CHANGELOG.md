@@ -8,6 +8,8 @@
 - ThorSM checks GitHub for its own updates and installs them in one step (Settings, App updates).
 
 ### Changed
+- Active opens with the watched apps and the controls for the installed version, before the details.
+- In Tools, Watched apps comes before Report.
 - Y is full screen in Versions too, like every other section.
 
 ### Fixed

@@ -239,8 +239,17 @@ private fun SectionsHost(
     ) {
         composable(TopSection.ACTIVE.route) {
             val vm: ControlViewModel = hiltViewModel()
+            val tools: ToolsViewModel = hiltViewModel()
             val state by vm.state.collectAsStateWithLifecycle()
-            ActiveScreen(state, vm::onIntent, onOpenVersions, onLeaveLeft)
+            val toolsState by tools.state.collectAsStateWithLifecycle()
+            ActiveScreen(
+                state = state,
+                onIntent = vm::onIntent,
+                tools = toolsState,
+                onToolsIntent = tools::onIntent,
+                onOpenVersions = onOpenVersions,
+                onLeaveLeft = onLeaveLeft,
+            )
         }
         composable(TopSection.VERSIONS.route) {
             val vm: VersionsViewModel = hiltViewModel()

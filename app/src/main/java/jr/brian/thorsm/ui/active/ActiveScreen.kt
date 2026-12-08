@@ -10,12 +10,14 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.ScriptSnapshot
@@ -43,19 +45,43 @@ import jr.brian.thorsm.ui.formatDateTime
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.tools.AppsPickerPane
+import jr.brian.thorsm.ui.tools.ToolsIntent
+import jr.brian.thorsm.ui.tools.ToolsUiState
+import jr.brian.thorsm.ui.tools.WatchedAppsCard
 import jr.brian.thorsm.ui.top.SectionPane
 import java.time.LocalDateTime
 
-/** Which version is active, which ran last, whether it runs, and the controls for it. */
+/**
+ * Which version is active, which ran last, whether it runs, and the controls for it. The watched apps come first,
+ * then the controls; the apps picker replaces the pane, and closing it puts focus back on Choose apps.
+ */
 @Composable
 fun ActiveScreen(
     state: ControlUiState,
     onIntent: (ControlIntent) -> Unit,
+    tools: ToolsUiState,
+    onToolsIntent: (ToolsIntent) -> Unit,
     onOpenVersions: () -> Unit,
     onLeaveLeft: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snapshot = state.snapshot
+    val appsButton = remember { FocusRequester() }
+    var returnFocus by remember { mutableStateOf(false) }
+    val picker = tools.local.apps
+    if (picker != null) {
+        returnFocus = true
+        AppsPickerPane(picker, onToolsIntent, onLeaveLeft, modifier)
+        CommandDialogs(state, onIntent)
+        return
+    }
+    if (returnFocus) {
+        LaunchedEffect(Unit) {
+            runCatching { appsButton.requestFocus() }
+            returnFocus = false
+        }
+    }
     SectionPane(onLeaveLeft, sectionHints(), modifier) {
         SectionHeader(stringResource(R.string.active_title), subtitle = stringResource(R.string.active_subtitle))
         snapshot.lastOutcome?.let { OutcomeBanner(it, onDismiss = { onIntent(ControlIntent.DismissOutcome) }) }
@@ -63,9 +89,12 @@ fun ActiveScreen(
         if (snapshot.loaded && target == null) {
             NothingInstalledCard(onOpenVersions)
         } else {
+            if (target != null) {
+                WatchedAppsCard(enabled = snapshot.busy == null, onOpen = { onToolsIntent(ToolsIntent.OpenApps) }, openButton = appsButton)
+                ActiveControls(target, snapshot, onIntent)
+            }
             ActiveCard(snapshot.active, snapshot.rootAvailable)
             LastRanCard(snapshot.active.lastRanFolder, snapshot.active.lastRanAt)
-            if (target != null) ActiveControls(target, snapshot, onIntent)
         }
         LiveMemoryStrip(state.memory)
     }
@@ -191,6 +220,8 @@ private fun ActiveScreenPreview() {
         ActiveScreen(
             state = ControlUiState(PreviewData.snapshot),
             onIntent = {},
+            tools = ToolsUiState(PreviewData.snapshot),
+            onToolsIntent = {},
             onOpenVersions = {},
             onLeaveLeft = {},
         )
