@@ -31,15 +31,12 @@ import jr.brian.thorsm.ui.OutcomeBanner
 import jr.brian.thorsm.ui.PreviewData
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.ControlsCard
-import jr.brian.thorsm.ui.components.DialogAction
-import jr.brian.thorsm.ui.components.DialogText
 import jr.brian.thorsm.ui.components.InfoCard
 import jr.brian.thorsm.ui.components.InfoRow
 import jr.brian.thorsm.ui.components.LiveMemoryStrip
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.StatusPill
 import jr.brian.thorsm.ui.components.ThorButton
-import jr.brian.thorsm.ui.components.ThorDialog
 import jr.brian.thorsm.ui.components.sectionHints
 import jr.brian.thorsm.ui.formatDateTime
 import jr.brian.thorsm.ui.theme.PreviewSurface
@@ -157,7 +154,6 @@ private fun LastRanCard(folder: String?, at: LocalDateTime?) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ActiveControls(folder: String, snapshot: ScriptSnapshot, onIntent: (ControlIntent) -> Unit) {
-    var confirmUninstall by remember { mutableStateOf(false) }
     val busy = snapshot.busy != null
     fun run(command: ScriptCommand) = onIntent(ControlIntent.Run(folder, command))
     ControlsCard {
@@ -172,20 +168,9 @@ private fun ActiveControls(folder: String, snapshot: ScriptSnapshot, onIntent: (
                 { run(if (autostartOn) ScriptCommand.AUTOSTART_OFF else ScriptCommand.AUTOSTART_ON) },
                 enabled = !busy,
             )
-            ThorButton(stringResource(R.string.command_uninstall), { confirmUninstall = true }, kind = ButtonKind.Danger, enabled = !busy)
         }
         snapshot.busy?.let {
             Text(stringResource(R.string.busy_running, it.folder), style = ThorSmTheme.type.caption, color = ThorSmTheme.colors.textSecondary)
-        }
-    }
-    if (confirmUninstall) {
-        ThorDialog(
-            title = stringResource(R.string.uninstall_title),
-            confirm = DialogAction(stringResource(R.string.command_uninstall), { confirmUninstall = false; run(ScriptCommand.UNINSTALL) }, ButtonKind.Danger),
-            dismiss = DialogAction(stringResource(R.string.action_cancel), { confirmUninstall = false }),
-            onDismiss = { confirmUninstall = false },
-        ) {
-            DialogText(stringResource(R.string.uninstall_body))
         }
     }
 }

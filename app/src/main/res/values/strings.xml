@@ -17,6 +17,7 @@
     <string name="section_tools">Tools</string>
     <string name="section_code">Code</string>
     <string name="section_settings">Settings</string>
+    <string name="section_uninstall">Uninstall</string>
 
     <!-- Common -->
     <string name="action_cancel">Cancel</string>
@@ -107,6 +108,10 @@
     <string name="source_none">Nothing installed in the system</string>
     <string name="last_ran_title">Last ran</string>
     <string name="controls_title">Controls for %1$s</string>
+    <string name="uninstall_subtitle">Remove the script from the system</string>
+    <string name="uninstall_card_title">Uninstall %1$s</string>
+    <string name="uninstall_description">Stops the script, switches off autostart and removes the files it put outside its version folder. Your version folders and their settings stay, so you can start any of them again later.</string>
+    <string name="uninstall_nothing">Nothing is installed in the system.</string>
     <string name="uninstall_title">Uninstall from the system?</string>
     <string name="uninstall_body">This stops the script and removes its files outside the version folder, including autostart. Your version folders stay.</string>
 

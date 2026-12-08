@@ -10,6 +10,7 @@
 ### Changed
 - Active opens with the watched apps and the controls for the installed version, before the details.
 - In Tools, Watched apps comes before Report.
+- Uninstall has its own section, last on the rail, with a short note on what it does.
 - Y is full screen in Versions too, like every other section.
 
 ### Fixed

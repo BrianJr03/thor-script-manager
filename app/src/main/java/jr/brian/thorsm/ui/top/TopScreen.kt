@@ -63,6 +63,7 @@ import jr.brian.thorsm.ui.settings.SettingsViewModel
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.tools.ToolsScreen
 import jr.brian.thorsm.ui.tools.ToolsViewModel
+import jr.brian.thorsm.ui.uninstall.UninstallScreen
 import jr.brian.thorsm.ui.update.AppUpdateViewModel
 import jr.brian.thorsm.ui.versions.VersionsScreen
 import jr.brian.thorsm.ui.versions.VersionsViewModel
@@ -269,6 +270,11 @@ private fun SectionsHost(
             val state by vm.state.collectAsStateWithLifecycle()
             val controlState by control.state.collectAsStateWithLifecycle()
             ToolsScreen(state, controlState, vm::onIntent, control::onIntent, vm::reportFile, onLeaveLeft)
+        }
+        composable(TopSection.UNINSTALL.route) {
+            val vm: ControlViewModel = hiltViewModel()
+            val state by vm.state.collectAsStateWithLifecycle()
+            UninstallScreen(state, vm::onIntent, onLeaveLeft)
         }
         composable(TopSection.CODE.route) {
             val vm: CodeViewModel = hiltViewModel()
