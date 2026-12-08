@@ -4,6 +4,8 @@
 
     <!-- GitHub releases (public API, no auth) and the release zips. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Installing ThorSM's own updates when the Thor's root shell isn't there. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Versions live in /sdcard/Download/AynRamScript, where the firmware's Run script as Root can pick them. -->
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"

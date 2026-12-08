@@ -63,6 +63,7 @@ import jr.brian.thorsm.ui.settings.SettingsViewModel
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.tools.ToolsScreen
 import jr.brian.thorsm.ui.tools.ToolsViewModel
+import jr.brian.thorsm.ui.update.AppUpdateViewModel
 import jr.brian.thorsm.ui.versions.VersionsScreen
 import jr.brian.thorsm.ui.versions.VersionsViewModel
 
@@ -272,8 +273,18 @@ private fun SectionsHost(
         }
         composable(TopSection.SETTINGS.route) {
             val vm: SettingsViewModel = hiltViewModel()
+            val updates: AppUpdateViewModel = hiltViewModel()
             val state by vm.state.collectAsStateWithLifecycle()
-            SettingsScreen(state, vm::onIntent, onOpenAllFilesSettings, onLeaveLeft)
+            val updateState by updates.state.collectAsStateWithLifecycle()
+            SettingsScreen(
+                state = state,
+                onIntent = vm::onIntent,
+                onOpenAllFilesSettings = onOpenAllFilesSettings,
+                updateState = updateState,
+                canInstallUpdates = updates.canInstall,
+                onUpdateIntent = updates::onIntent,
+                onLeaveLeft = onLeaveLeft,
+            )
         }
     }
 }

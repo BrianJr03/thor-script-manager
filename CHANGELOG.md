@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- ThorSM checks GitHub for its own updates and installs them in one step (Settings, App updates).
+
 ## [1.0.0] - 2026-12-08
 
 ### Added

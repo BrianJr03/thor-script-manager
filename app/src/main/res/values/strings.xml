@@ -255,6 +255,27 @@
     <string name="settings_app_version">ThorSM version</string>
     <string name="settings_about_body">Installs and runs AynRamScript by asa07-salihg. ThorSM never changes the script itself, only the path in the launcher files.</string>
 
+    <!-- App updates -->
+    <string name="update_title">Update available</string>
+    <string name="update_body">Thor Script Manager %1$s is out. You have %2$s.</string>
+    <string name="update_install">Update to %1$s</string>
+    <string name="update_later">Later</string>
+    <string name="update_downloading">Downloading…</string>
+    <string name="update_open_installer">Open installer</string>
+    <string name="update_installer_body">Downloaded. Android\'s installer finishes the update.</string>
+    <string name="update_allow">Allow installs</string>
+    <string name="update_allow_body">Downloaded. To install it, allow Thor Script Manager to install apps, then come back and press the button again.</string>
+    <string name="update_failed_title">Update failed</string>
+    <string name="update_failed_body">The update could not be installed: %1$s</string>
+    <string name="update_card_title">App updates</string>
+    <string name="update_status_idle">Not checked yet.</string>
+    <string name="update_status_checking">Checking GitHub…</string>
+    <string name="update_status_latest">You have the latest version.</string>
+    <string name="update_status_available">Version %1$s is available.</string>
+    <string name="update_status_failed">Could not check: %1$s</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_debug_note">This is a debug build. Updates install on the release build from GitHub.</string>
+
     <!-- Storage gate -->
     <string name="storage_title">Allow access to Download</string>
     <string name="storage_body">ThorSM installs AynRamScript into Download/AynRamScript, where Handheld Settings can run it, and reads its status files there. That needs all files access.</string>

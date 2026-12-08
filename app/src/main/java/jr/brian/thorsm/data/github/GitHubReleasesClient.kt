@@ -15,14 +15,19 @@ import javax.inject.Singleton
 @Singleton
 class GitHubReleasesClient @Inject constructor(@param:IoDispatcher private val io: CoroutineDispatcher) {
 
-    suspend fun releases(): Result<List<Release>> = withContext(io) {
+    suspend fun releases(): Result<List<Release>> = getJson(RELEASES_URL).mapCatching(ReleaseJsonParser::parse)
+
+    /** ThorSM's own latest release (not a draft or pre-release). */
+    suspend fun latestAppRelease(): Result<AppRelease> = getJson(APP_LATEST_URL).mapCatching(AppReleaseParser::parse)
+
+    private suspend fun getJson(url: String): Result<String> = withContext(io) {
         runCatching {
-            val connection = open(RELEASES_URL)
+            val connection = open(url)
             connection.setRequestProperty(HEADER_ACCEPT, ACCEPT_GITHUB_JSON)
             try {
                 val code = connection.responseCode
                 if (code != HttpURLConnection.HTTP_OK) throw HttpException(code)
-                ReleaseJsonParser.parse(connection.inputStream.bufferedReader().use { it.readText() })
+                connection.inputStream.bufferedReader().use { it.readText() }
             } finally {
                 connection.disconnect()
             }
@@ -70,6 +75,7 @@ class GitHubReleasesClient @Inject constructor(@param:IoDispatcher private val i
 
     private companion object {
         const val RELEASES_URL = "https://api.github.com/repos/asa07-salihg/AynRamScript/releases?per_page=30"
+        const val APP_LATEST_URL = "https://api.github.com/repos/BrianJr03/thor-script-manager/releases/latest"
         const val HEADER_ACCEPT = "Accept"
         const val HEADER_USER_AGENT = "User-Agent"
         const val ACCEPT_GITHUB_JSON = "application/vnd.github+json"

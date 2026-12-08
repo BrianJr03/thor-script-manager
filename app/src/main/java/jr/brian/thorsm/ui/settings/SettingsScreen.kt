@@ -7,9 +7,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import jr.brian.thorsm.BuildConfig
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.settings.AppSettings
+import jr.brian.thorsm.data.update.AppUpdateState
 import jr.brian.thorsm.data.settings.DefaultPackage
 import jr.brian.thorsm.ui.PreviewData
 import jr.brian.thorsm.ui.components.ButtonKind
@@ -23,6 +23,8 @@ import jr.brian.thorsm.ui.components.sectionHints
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.update.AppUpdateCard
+import jr.brian.thorsm.ui.update.AppUpdateIntent
 import jr.brian.thorsm.ui.top.SectionPane
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -31,6 +33,9 @@ fun SettingsScreen(
     state: SettingsUiState,
     onIntent: (SettingsIntent) -> Unit,
     onOpenAllFilesSettings: () -> Unit,
+    updateState: AppUpdateState,
+    canInstallUpdates: Boolean,
+    onUpdateIntent: (AppUpdateIntent) -> Unit,
     onLeaveLeft: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -82,9 +87,9 @@ fun SettingsScreen(
             InfoRow(stringResource(R.string.settings_install_folder), state.installRoot)
             ThorButton(stringResource(R.string.action_refresh), { onIntent(SettingsIntent.Refresh) })
         }
+        AppUpdateCard(updateState, canInstallUpdates, onUpdateIntent)
         InfoCard {
             Text(stringResource(R.string.settings_about), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
-            InfoRow(stringResource(R.string.settings_app_version), BuildConfig.VERSION_NAME)
             Text(stringResource(R.string.settings_about_body), style = ThorSmTheme.type.body, color = colors.textSecondary)
         }
     }
@@ -94,6 +99,14 @@ fun SettingsScreen(
 @Composable
 private fun SettingsScreenPreview() {
     PreviewSurface {
-        SettingsScreen(SettingsUiState(snapshot = PreviewData.snapshot, installRoot = "/storage/emulated/0/Download/AynRamScript"), {}, {}, {})
+        SettingsScreen(
+            SettingsUiState(snapshot = PreviewData.snapshot, installRoot = "/storage/emulated/0/Download/AynRamScript"),
+            onIntent = {},
+            onOpenAllFilesSettings = {},
+            updateState = AppUpdateState(),
+            canInstallUpdates = true,
+            onUpdateIntent = {},
+            onLeaveLeft = {},
+        )
     }
 }

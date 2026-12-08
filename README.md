@@ -164,6 +164,14 @@ navigation-compose, DataStore. compileSdk/targetSdk 37, minSdk 33, JVM 17.
 
 The debug build installs next to a release build (`.debug` suffix, "ThorSM Debug").
 
+## App updates
+
+The release build checks [ThorSM's latest release](https://github.com/BrianJr03/thor-script-manager/releases/latest)
+on launch, at most every 6 hours, and offers a newer version with its notes. **Update** downloads the APK and, with the
+Thor's root shell, installs it in place (`pm install -r`) and opens the app again. Without the root shell it hands the
+APK to Android's installer, which asks once for permission to install apps. Settings, App updates, checks any time.
+Debug builds don't update themselves (they have another package name).
+
 ## Releases and signing
 
 CI mirrors Command Panel:

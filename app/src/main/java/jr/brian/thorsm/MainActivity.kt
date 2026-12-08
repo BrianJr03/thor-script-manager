@@ -21,6 +21,8 @@ import jr.brian.thorsm.ui.settings.SettingsIntent
 import jr.brian.thorsm.ui.settings.SettingsViewModel
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.top.TopScreen
+import jr.brian.thorsm.ui.update.AppUpdateDialog
+import jr.brian.thorsm.ui.update.AppUpdateViewModel
 
 /**
  * The top screen. Moves itself to display 0 if it was launched elsewhere (like Command Panel's MainActivity), then
@@ -66,6 +68,10 @@ class MainActivity : ComponentActivity() {
                 } else {
                     TopScreen(singleScreen = bottom == null, onOpenAllFilesSettings = ::openAllFilesSettings)
                 }
+                // Checks for a newer ThorSM on launch (release builds, at most every few hours) and offers it.
+                val updates: AppUpdateViewModel = hiltViewModel()
+                val updateState by updates.state.collectAsStateWithLifecycle()
+                AppUpdateDialog(updateState, updates::onIntent)
             }
         }
     }

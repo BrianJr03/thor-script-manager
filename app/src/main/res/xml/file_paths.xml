@@ -3,4 +3,8 @@
     <external-path
         name="versions"
         path="Download/AynRamScript/" />
+    <!-- Downloaded ThorSM updates, handed to the package installer. -->
+    <cache-path
+        name="updates"
+        path="updates/" />
 </paths>
