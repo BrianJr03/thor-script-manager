@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-08
+
 ### Added
 - Start in the watched apps picker scrolls back up to Save.
 - Settings can turn the second display off, leaving the bottom screen to other apps. Everything ThorSM shows there is also on the top screen.
