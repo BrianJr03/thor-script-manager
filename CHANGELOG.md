@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- Start in the watched apps picker scrolls back up to Save.
+- Settings can turn the second display off, leaving the bottom screen to other apps. Everything ThorSM shows there is also on the top screen.
+
 ### Fixed
 - Moving through the rail no longer flickers: the old section's title stays out of the new one, and a section you already opened shows its contents right away instead of a blank state first.
 

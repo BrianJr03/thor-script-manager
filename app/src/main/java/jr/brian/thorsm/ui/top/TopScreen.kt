@@ -70,7 +70,13 @@ import jr.brian.thorsm.ui.versions.VersionsViewModel
  * sits on the right ([singleScreen]).
  */
 @Composable
-fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun TopScreen(
+    singleScreen: Boolean,
+    hasSecondDisplay: Boolean,
+    inlineExplanation: Boolean,
+    onOpenAllFilesSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var current by rememberSaveable { mutableStateOf(TopSection.ACTIVE) }
     val railFocus = remember { TopSection.entries.associateWith { FocusRequester() } }
     val tracker = remember { FocusedBounds() }
@@ -185,7 +191,8 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
                 CompositionLocalProvider(LocalInContentPane provides true, LocalFullscreen provides fullscreen) {
                     SectionsHost(
                         current,
-                        singleScreen = singleScreen,
+                        inlineExplanation = inlineExplanation,
+                        hasSecondDisplay = hasSecondDisplay,
                         // Left at the content's edge: to the rail, bringing it back first in full screen.
                         onLeaveLeft = { if (fullscreen) showRail() else focusRail() },
                         onOpenVersions = { go(TopSection.VERSIONS) },
@@ -203,7 +210,8 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
 @Composable
 private fun SectionsHost(
     current: TopSection,
-    singleScreen: Boolean,
+    inlineExplanation: Boolean,
+    hasSecondDisplay: Boolean,
     onLeaveLeft: () -> Unit,
     onOpenVersions: () -> Unit,
     onOpenAllFilesSettings: () -> Unit,
@@ -260,7 +268,7 @@ private fun SectionsHost(
                 CodeScreen(
                     state = state,
                     onIntent = vm::onIntent,
-                    inlineExplanation = singleScreen,
+                    inlineExplanation = inlineExplanation,
                     onLeaveLeft = onLeaveLeft,
                 )
             }
@@ -273,6 +281,7 @@ private fun SectionsHost(
                     state = state,
                     onIntent = vm::onIntent,
                     onOpenAllFilesSettings = onOpenAllFilesSettings,
+                    hasSecondDisplay = hasSecondDisplay,
                     updateState = updateState,
                     canInstallUpdates = updates.canInstall,
                     onUpdateIntent = updates::onIntent,

@@ -33,6 +33,7 @@ fun SettingsScreen(
     state: SettingsUiState,
     onIntent: (SettingsIntent) -> Unit,
     onOpenAllFilesSettings: () -> Unit,
+    hasSecondDisplay: Boolean,
     updateState: AppUpdateState,
     canInstallUpdates: Boolean,
     onUpdateIntent: (AppUpdateIntent) -> Unit,
@@ -65,6 +66,7 @@ fun SettingsScreen(
                 }
             }
         }
+        if (hasSecondDisplay) SecondDisplayCard(state.settings.useSecondDisplay, { onIntent(SettingsIntent.SetSecondDisplay(it)) })
         ControlsCard {
             Text(stringResource(R.string.settings_access), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
             InfoRow(
@@ -95,6 +97,28 @@ fun SettingsScreen(
     }
 }
 
+/** Turns the bottom display on or off for ThorSM. Off, the bottom screen is left to other apps. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SecondDisplayCard(enabled: Boolean, onSet: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val colors = ThorSmTheme.colors
+    val spacing = ThorSmTheme.spacing
+    ControlsCard(modifier) {
+        Text(stringResource(R.string.settings_second_display), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
+        Text(stringResource(R.string.settings_second_display_body), style = ThorSmTheme.type.body, color = colors.textSecondary)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            ChoiceChip(stringResource(R.string.value_on), enabled, { onSet(true) })
+            ChoiceChip(stringResource(R.string.value_off), !enabled, { onSet(false) })
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun SecondDisplayCardPreview() {
+    PreviewSurface { SecondDisplayCard(enabled = true, onSet = {}) }
+}
+
 @ThemePreviews
 @Composable
 private fun SettingsScreenPreview() {
@@ -103,6 +127,7 @@ private fun SettingsScreenPreview() {
             SettingsUiState(snapshot = PreviewData.snapshot, installRoot = "/storage/emulated/0/Download/AynRamScript"),
             onIntent = {},
             onOpenAllFilesSettings = {},
+            hasSecondDisplay = true,
             updateState = AppUpdateState(),
             canInstallUpdates = true,
             onUpdateIntent = {},

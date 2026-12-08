@@ -67,6 +67,7 @@
     <string name="glyph_shoulders">L1/R1</string>
     <string name="glyph_dpad">D-pad</string>
     <string name="glyph_triggers">L2/R2</string>
+    <string name="glyph_start">Start</string>
     <string name="hint_jump_lines">Jump 20 lines</string>
     <string name="hint_fullscreen">Full screen</string>
     <string name="hint_exit_fullscreen">Exit full screen</string>
@@ -77,6 +78,7 @@
     <string name="hint_scroll">Scroll</string>
     <string name="hint_close">Close</string>
     <string name="hint_move">Move</string>
+    <string name="hint_to_save">Go to Save</string>
 
     <!-- Replace / manual run -->
     <string name="replace_title">Replace the running version?</string>
@@ -252,6 +254,8 @@
     <string name="settings_default_package_ram">Match this device\'s RAM</string>
     <string name="settings_live_poll">Live memory refresh</string>
     <string name="settings_live_poll_value">Every %1$d s</string>
+    <string name="settings_second_display">Second display</string>
+    <string name="settings_second_display_body">Show the control panel and Code\'s line explanations on the bottom screen. Off leaves the bottom screen to other apps. Everything is still on this screen.</string>
     <string name="settings_access">Access</string>
     <string name="settings_root_fallback">Without the root shell, ThorSM shows which file to pick in Run script as Root and watches the status file.</string>
     <string name="settings_storage">All files access</string>

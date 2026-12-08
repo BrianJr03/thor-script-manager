@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
@@ -15,11 +16,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -35,6 +41,7 @@ import jr.brian.thorsm.ui.OutcomeBanner
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.ControlsCard
 import jr.brian.thorsm.ui.components.FocusCard
+import jr.brian.thorsm.ui.components.GamepadHint
 import jr.brian.thorsm.ui.components.InfoCard
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.ThorButton
@@ -44,6 +51,7 @@ import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.top.SectionPane
 import java.io.File
+import kotlinx.coroutines.launch
 
 /** Report and Apps tools for the active (or last run) version. */
 @Composable
@@ -131,16 +139,39 @@ private fun ToolsHome(
 @Composable
 fun AppsPickerPane(picker: AppsPicker, onIntent: (ToolsIntent) -> Unit, onLeaveLeft: () -> Unit, modifier: Modifier = Modifier) {
     val colors = ThorSmTheme.colors
+    val motion = ThorSmTheme.motion
     val closeButton = remember { FocusRequester() }
+    val saveButton = remember { FocusRequester() }
     val firstApp = remember { FocusRequester() }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     BackHandler { onIntent(ToolsIntent.CloseApps) }
     // Focus starts on Close (Save waits for the list), then moves to the first app once the list is in.
     LaunchedEffect(Unit) { runCatching { closeButton.requestFocus() } }
     LaunchedEffect(picker.loading) { if (!picker.loading) runCatching { firstApp.requestFocus() } }
-    SectionPane(onLeaveLeft, sectionHints(), modifier) {
+    // Start: back up to Save from anywhere in a long list.
+    val startToSave = Modifier.onPreviewKeyEvent { e ->
+        if (e.key != Key.ButtonStart || picker.loading) return@onPreviewKeyEvent false
+        if (e.type == KeyEventType.KeyDown) {
+            scope.launch {
+                scroll.animateScrollTo(0, motion.standard())
+                runCatching { saveButton.requestFocus() }
+            }
+        }
+        true
+    }
+    SectionPane(
+        onLeaveLeft,
+        sectionHints(GamepadHint(stringResource(R.string.glyph_start), stringResource(R.string.hint_to_save))),
+        modifier.then(startToSave),
+        scroll = scroll,
+    ) {
         SectionHeader(stringResource(R.string.apps_title), subtitle = stringResource(R.string.apps_subtitle, picker.folder))
         Row(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
-            ThorButton(stringResource(R.string.apps_save), { onIntent(ToolsIntent.SaveApps) }, kind = ButtonKind.Primary, enabled = !picker.loading)
+            ThorButton(
+                stringResource(R.string.apps_save), { onIntent(ToolsIntent.SaveApps) },
+                kind = ButtonKind.Primary, enabled = !picker.loading, focusRequester = saveButton,
+            )
             ThorButton(stringResource(R.string.action_close), { onIntent(ToolsIntent.CloseApps) }, focusRequester = closeButton)
         }
         if (picker.saved) {

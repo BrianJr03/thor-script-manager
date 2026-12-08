@@ -3,6 +3,7 @@ package jr.brian.thorsm.data.settings
 import androidx.annotation.StringRes
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -21,6 +22,8 @@ enum class DefaultPackage(@param:StringRes val labelRes: Int) {
 data class AppSettings(
     val defaultPackage: DefaultPackage = DefaultPackage.AUTO,
     val livePollSeconds: Int = DEFAULT_LIVE_POLL_SECONDS,
+    /** ThorSM uses the bottom display (control panel, Code's explanations). Off: it stays on the top screen only. */
+    val useSecondDisplay: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_LIVE_POLL_SECONDS = 3
@@ -35,6 +38,7 @@ class SettingsStore @Inject constructor(private val store: DataStore<Preferences
         AppSettings(
             defaultPackage = DefaultPackage.entries.firstOrNull { it.name == prefs[DEFAULT_PACKAGE] } ?: DefaultPackage.AUTO,
             livePollSeconds = prefs[LIVE_POLL] ?: AppSettings.DEFAULT_LIVE_POLL_SECONDS,
+            useSecondDisplay = prefs[SECOND_DISPLAY] ?: true,
         )
     }
 
@@ -46,8 +50,13 @@ class SettingsStore @Inject constructor(private val store: DataStore<Preferences
         store.edit { it[LIVE_POLL] = seconds }
     }
 
+    suspend fun setUseSecondDisplay(enabled: Boolean) {
+        store.edit { it[SECOND_DISPLAY] = enabled }
+    }
+
     private companion object {
         val DEFAULT_PACKAGE = stringPreferencesKey("default_package")
         val LIVE_POLL = intPreferencesKey("live_poll_seconds")
+        val SECOND_DISPLAY = booleanPreferencesKey("use_second_display")
     }
 }

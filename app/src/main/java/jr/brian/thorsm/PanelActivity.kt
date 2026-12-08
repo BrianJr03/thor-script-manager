@@ -12,19 +12,27 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import jr.brian.thorsm.core.AppLog
+import jr.brian.thorsm.data.settings.SettingsStore
 import jr.brian.thorsm.system.DisplayTopology
 import jr.brian.thorsm.ui.panel.ControlPanelRoute
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /**
  * The control panel on the bottom display, in its own task. Shares [jr.brian.thorsm.data.ScriptRepository] with the
  * top screen through Hilt, so both show the same state. Started on the top display or on a single-screen device it
- * closes, since the top screen shows the panel itself there.
+ * closes, since the top screen shows the panel itself there. It also closes when the second display is turned off in
+ * Settings.
  */
 @AndroidEntryPoint
 class PanelActivity : ComponentActivity() {
+
+    @Inject lateinit var settings: SettingsStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,6 +42,11 @@ class PanelActivity : ComponentActivity() {
             AppLog.i(TAG) { "panel on display $currentDisplay, bottom=${bottom?.displayId}; closing" }
             finish()
             return
+        }
+        lifecycleScope.launch {
+            settings.settings.first { !it.useSecondDisplay }
+            AppLog.i(TAG) { "second display turned off; closing" }
+            finishAndRemoveTask()
         }
         enableEdgeToEdge()
         // Starting this activity moved input focus to the bottom display. When the top screen opened it, hand focus

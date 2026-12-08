@@ -46,7 +46,7 @@ menu (see [Root shell](#root-shell-and-the-pserverbinder-fallback)).
 | Active | The watched apps (Choose apps), controls for the installed version (Start plus, Start, Stop, Autostart on/off), then the active version, the one that ran last, running state, process, mode (plus/basic) and autostart. Live memory strip. |
 | Code | Any installed version's scripts, a line at a time (the launcher, `dropcache_ctl.sh`, `dropcache_body.sh`, `dropcache_tuning.sh`, `dropcache.conf.example`). The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
 | Performance | The active script's log split into sessions. Charts over time for free memory, file cache, `psi_full10` and free outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
-| Settings | Package to install by default, live memory refresh rate, root and storage status, install folder. |
+| Settings | Package to install by default, live memory refresh rate, second display on/off, root and storage status, install folder. |
 | Tools | The watched-apps picker (runs `apps`, edits `APPS=` in `dropcache.conf`, offers a restart) and Report (runs `report`, shows `dropcache_report.txt`, Share). |
 | Versions | Installed version folders, and the GitHub releases with date and notes. Install a release and package, start a version, delete a folder. |
 | Uninstall | What uninstalling does, and the button for it (runs `uninstall` after a confirmation). Version folders stay. |
@@ -54,7 +54,8 @@ menu (see [Root shell](#root-shell-and-the-pserverbinder-fallback)).
 **Bottom screen** (the first non-zero display): a compact control panel with the running state, version and package,
 mode, a live free/file cache sparkline, and big Start plus / Start / Stop / Report buttons. It runs in its own task
 (`PanelActivity`) and shares state with the top screen through one Hilt singleton (`ScriptRepository`), so both
-screens always agree. On a single-screen device the panel sits on the right of the top screen instead.
+screens always agree. On a single-screen device the panel sits on the right of the top screen instead. With Second
+display off in Settings, ThorSM leaves the bottom screen alone; Code shows its explanations under the code.
 
 ## Gamepad
 
@@ -67,6 +68,7 @@ screens always agree. On a single-screen device the panel sits on the right of t
 | L2 / R2 | In Code: up / down 20 lines |
 | Y | Full screen in any section: the rail slides away. |
 | X | On an installed version: Delete |
+| Start | In the watched-apps picker: scroll back up to Save |
 
 Every control has a visible focus ring. The report viewer scrolls with the D-pad.
 

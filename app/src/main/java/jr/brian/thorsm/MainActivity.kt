@@ -9,6 +9,7 @@ import android.view.Display
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -26,7 +27,8 @@ import jr.brian.thorsm.ui.update.AppUpdateViewModel
 
 /**
  * The top screen. Moves itself to display 0 if it was launched elsewhere (like Command Panel's MainActivity), then
- * opens the control panel on the bottom display. On a single-screen device the panel is part of [TopScreen].
+ * opens the control panel on the bottom display. On a single-screen device the panel is part of [TopScreen]. With the
+ * second display turned off in Settings the bottom screen is left alone: everything the panel shows is on the top screen.
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -49,11 +51,15 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         val bottom = DisplayTopology(this).bottomDisplay
-        if (bottom != null) PanelActivity.launch(this, bottom.displayId)
         setContent {
             ThorSmTheme {
                 val vm: SettingsViewModel = hiltViewModel()
                 val state by vm.state.collectAsStateWithLifecycle()
+                val useSecondDisplay by vm.useSecondDisplay.collectAsStateWithLifecycle()
+                // The panel closes itself when the setting goes off (PanelActivity watches it).
+                LaunchedEffect(useSecondDisplay) {
+                    if (bottom != null && useSecondDisplay == true) PanelActivity.launch(this@MainActivity, bottom.displayId)
+                }
                 LifecycleResumeEffect(Unit) {
                     vm.onIntent(SettingsIntent.Refresh)
                     onPauseOrDispose {}
@@ -66,7 +72,13 @@ class MainActivity : ComponentActivity() {
                         onOpenSettings = ::openAllFilesSettings,
                     )
                 } else {
-                    TopScreen(singleScreen = bottom == null, onOpenAllFilesSettings = ::openAllFilesSettings)
+                    TopScreen(
+                        singleScreen = bottom == null,
+                        hasSecondDisplay = bottom != null,
+                        // Code explains the focused line on the bottom screen; without it, under the code.
+                        inlineExplanation = bottom == null || useSecondDisplay == false,
+                        onOpenAllFilesSettings = ::openAllFilesSettings,
+                    )
                 }
                 // Checks for a newer ThorSM on launch (release builds, at most every few hours) and offers it.
                 val updates: AppUpdateViewModel = hiltViewModel()
