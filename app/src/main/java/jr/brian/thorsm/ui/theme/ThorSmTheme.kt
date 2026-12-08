@@ -47,6 +47,12 @@ data class ThorSmSpacing(
     val markerStroke: Dp = 1.dp,
     val dialogWidth: Dp = 520.dp,
     val appIcon: Dp = 40.dp,
+    val none: Dp = 0.dp,
+    /** A line in the Code viewer: dense enough to read a script, still tappable. */
+    val codeRow: Dp = 30.dp,
+    /** Max height of the line explanation under the code list on a single screen. */
+    val explanationHeight: Dp = 260.dp,
+    val explanationWidth: Dp = 1200.dp,
 )
 
 @Immutable

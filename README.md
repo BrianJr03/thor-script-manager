@@ -35,7 +35,7 @@ menu (see [Root shell](#root-shell-and-the-pserverbinder-fallback)).
 
 ## Screens
 
-**Top screen** (display 0): a rail with five sections and a content pane.
+**Top screen** (display 0): a rail with six sections and a content pane.
 
 | Section | What it does |
 |---|---|
@@ -43,6 +43,7 @@ menu (see [Root shell](#root-shell-and-the-pserverbinder-fallback)).
 | Versions | Installed version folders, and the GitHub releases with date and notes. Install a release and package, start a version, delete a folder. |
 | Performance | The active script's log split into sessions. Charts over time for free memory, file cache, `psi_full10` and free outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
 | Tools | Report (runs `report`, shows `dropcache_report.txt`, Share) and the watched-apps picker (runs `apps`, edits `APPS=` in `dropcache.conf`, offers a restart). |
+| Code | Any installed version's scripts, a line at a time (the launcher, `dropcache_ctl.sh`, `dropcache_body.sh`, `dropcache_tuning.sh`, `dropcache.conf.example`). The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
 | Settings | Package to install by default, live memory refresh rate, root and storage status, install folder. |
 
 **Bottom screen** (the first non-zero display): a compact control panel with the running state, version and package,
@@ -58,6 +59,7 @@ screens always agree. On a single-screen device the panel sits on the right of t
 | A | Select / activate |
 | B / Back | Back: closes dialogs and viewers, and returns from the pane to the rail |
 | L1 / R1 | Previous / next section |
+| L2 / R2 | In Code: up / down 20 lines |
 | Y | On an installed version: Start plus |
 | X | On an installed version: Delete |
 
@@ -193,6 +195,7 @@ version, write `RELEASE_NOTES.md`, push, then run Build Release with the new tag
 | `domain/ActiveResolver.kt` | Decides active and last ran. |
 | `data/ScriptRepository.kt` | The shared state both screens show; polls while visible, runs commands, watches the status file. |
 | `ui/focus/GamepadFocus.kt` | `focusControl`, `FocusedBounds`, `paneDpadNavigation` ported from Command Panel. |
+| `data/code/ShellExplainer.kt` | Explains script lines for any version: shell patterns, what a line touches in the system, and a curated description of each AynRamScript function and setting, falling back to the author's own comment above a function. Tested against the real 8.3 scripts. |
 | `ui/top`, `ui/panel` | Top screen (rail + sections) and the bottom control panel. |
 
 ## Credits and license

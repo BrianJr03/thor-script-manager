@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import jr.brian.thorsm.data.ScriptRepository
 import jr.brian.thorsm.data.ScriptSnapshot
+import jr.brian.thorsm.data.code.CodeFocus
+import jr.brian.thorsm.data.code.CodeFocusStore
 import jr.brian.thorsm.data.meminfo.MemInfo
 import jr.brian.thorsm.data.script.ScriptCommand
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +24,9 @@ data class ControlUiState(
     val snapshot: ScriptSnapshot = ScriptSnapshot(),
     val memory: List<MemInfo> = emptyList(),
     val pendingStart: PendingStart? = null,
+    /** The Code section is open on the top screen: the panel explains its focused line instead. */
+    val codeOpen: Boolean = false,
+    val codeFocus: CodeFocus? = null,
 )
 
 sealed interface ControlIntent {
@@ -38,11 +43,20 @@ sealed interface ControlIntent {
  * different one runs asks first, since only one copy can run system-wide and the new start stops the old one.
  */
 @HiltViewModel
-class ControlViewModel @Inject constructor(private val repository: ScriptRepository) : ViewModel() {
+class ControlViewModel @Inject constructor(
+    private val repository: ScriptRepository,
+    codeFocus: CodeFocusStore,
+) : ViewModel() {
     private val pending = MutableStateFlow<PendingStart?>(null)
 
-    val state: StateFlow<ControlUiState> = combine(repository.state, repository.memory, pending) { snapshot, memory, start ->
-        ControlUiState(snapshot, memory, start)
+    val state: StateFlow<ControlUiState> = combine(
+        repository.state,
+        repository.memory,
+        pending,
+        codeFocus.open,
+        codeFocus.focused,
+    ) { snapshot, memory, start, open, focus ->
+        ControlUiState(snapshot, memory, start, open, focus)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ControlUiState())
 
     fun onIntent(intent: ControlIntent) {

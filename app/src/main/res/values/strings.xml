@@ -15,6 +15,7 @@
     <string name="section_versions">Versions</string>
     <string name="section_performance">Performance</string>
     <string name="section_tools">Tools</string>
+    <string name="section_code">Code</string>
     <string name="section_settings">Settings</string>
 
     <!-- Common -->
@@ -64,6 +65,8 @@
     <string name="glyph_y">Y</string>
     <string name="glyph_shoulders">L1/R1</string>
     <string name="glyph_dpad">D-pad</string>
+    <string name="glyph_triggers">L2/R2</string>
+    <string name="hint_jump_lines">Jump 20 lines</string>
     <string name="hint_select">Select</string>
     <string name="hint_back">Back</string>
     <string name="hint_section">Section</string>
@@ -222,6 +225,18 @@
     </plurals>
     <string name="apps_watched">Watched</string>
     <string name="apps_not_watched">Not watched</string>
+
+    <!-- Code -->
+    <string name="code_title">Code</string>
+    <string name="code_subtitle">The bottom screen explains the line you\'re on.</string>
+    <string name="code_subtitle_inline">The line you\'re on is explained below the list.</string>
+    <string name="code_no_versions">Install a version first.</string>
+    <string name="code_loading">Reading the file…</string>
+    <string name="code_missing">This version has no %1$s.</string>
+    <string name="code_line_heading">Line %1$d of %2$s</string>
+    <string name="code_empty_line">(empty line)</string>
+    <string name="code_panel_title">What this line does</string>
+    <string name="code_panel_empty">Move to a line on the top screen to see what it does.</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>

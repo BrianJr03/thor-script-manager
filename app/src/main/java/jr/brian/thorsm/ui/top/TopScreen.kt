@@ -39,6 +39,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import jr.brian.thorsm.ui.ControlViewModel
 import jr.brian.thorsm.ui.active.ActiveScreen
+import jr.brian.thorsm.ui.code.CodeScreen
+import jr.brian.thorsm.ui.code.CodeViewModel
 import jr.brian.thorsm.ui.focus.FocusedBounds
 import jr.brian.thorsm.ui.focus.LocalFocusedBounds
 import jr.brian.thorsm.ui.focus.LocalInContentPane
@@ -122,11 +124,17 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
                     .verticalFocusTrap(),
             ) {
                 CompositionLocalProvider(LocalInContentPane provides true) {
-                    SectionsHost(nav, onLeaveLeft = ::focusRail, onOpenVersions = { go(TopSection.VERSIONS) }, onOpenAllFilesSettings = onOpenAllFilesSettings)
+                    SectionsHost(
+                        nav,
+                        singleScreen = singleScreen,
+                        onLeaveLeft = ::focusRail,
+                        onOpenVersions = { go(TopSection.VERSIONS) },
+                        onOpenAllFilesSettings = onOpenAllFilesSettings,
+                    )
                 }
             }
             if (singleScreen) {
-                ControlPanelRoute(Modifier.width(ThorSmTheme.spacing.sidePanelWidth).fillMaxHeight())
+                ControlPanelRoute(Modifier.width(ThorSmTheme.spacing.sidePanelWidth).fillMaxHeight(), inline = true)
             }
         }
     }
@@ -143,6 +151,7 @@ private fun NavHostController.navigateToSection(section: TopSection) {
 @Composable
 private fun SectionsHost(
     nav: NavHostController,
+    singleScreen: Boolean,
     onLeaveLeft: () -> Unit,
     onOpenVersions: () -> Unit,
     onOpenAllFilesSettings: () -> Unit,
@@ -180,6 +189,11 @@ private fun SectionsHost(
             val state by vm.state.collectAsStateWithLifecycle()
             val controlState by control.state.collectAsStateWithLifecycle()
             ToolsScreen(state, controlState, vm::onIntent, control::onIntent, vm::reportFile, onLeaveLeft)
+        }
+        composable(TopSection.CODE.route) {
+            val vm: CodeViewModel = hiltViewModel()
+            val state by vm.state.collectAsStateWithLifecycle()
+            CodeScreen(state, vm::onIntent, inlineExplanation = singleScreen, onLeaveLeft = onLeaveLeft)
         }
         composable(TopSection.SETTINGS.route) {
             val vm: SettingsViewModel = hiltViewModel()

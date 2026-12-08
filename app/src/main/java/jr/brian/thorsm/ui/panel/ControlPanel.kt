@@ -42,6 +42,7 @@ import jr.brian.thorsm.ui.PreviewData
 import jr.brian.thorsm.ui.active.RunningPill
 import jr.brian.thorsm.ui.active.autostartLabel
 import jr.brian.thorsm.ui.active.modeLabel
+import jr.brian.thorsm.ui.code.CodePanel
 import jr.brian.thorsm.ui.commandLabel
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.GamepadHint
@@ -57,10 +58,15 @@ import jr.brian.thorsm.ui.theme.ThorSmTheme
 
 /** The control panel with its own [ControlViewModel]: the bottom screen, or a side panel on a single screen. */
 @Composable
-fun ControlPanelRoute(modifier: Modifier = Modifier, requestInitialFocus: Boolean = false) {
+fun ControlPanelRoute(modifier: Modifier = Modifier, requestInitialFocus: Boolean = false, inline: Boolean = false) {
     val vm: ControlViewModel = hiltViewModel()
     val state by vm.state.collectAsStateWithLifecycle()
-    ControlPanel(state, vm::onIntent, modifier, requestInitialFocus)
+    // While the top screen's Code section is open, the bottom screen explains its focused line.
+    if (state.codeOpen && !inline) {
+        CodePanel(state.codeFocus, modifier.background(ThorSmTheme.colors.bg))
+    } else {
+        ControlPanel(state, vm::onIntent, modifier, requestInitialFocus)
+    }
 }
 
 /**
