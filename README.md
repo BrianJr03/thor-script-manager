@@ -43,11 +43,11 @@ menu (see [Root shell](#root-shell-and-the-pserverbinder-fallback)).
 | Section | What it does |
 |---|---|
 | Active | The active version, the one that ran last, running state, process, mode (plus/basic), autostart, and controls (Start plus, Start, Stop, Autostart on/off, Uninstall). Live memory strip. |
-| Versions | Installed version folders, and the GitHub releases with date and notes. Install a release and package, start a version, delete a folder. |
-| Performance | The active script's log split into sessions. Charts over time for free memory, file cache, `psi_full10` and free outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
-| Tools | Report (runs `report`, shows `dropcache_report.txt`, Share) and the watched-apps picker (runs `apps`, edits `APPS=` in `dropcache.conf`, offers a restart). |
 | Code | Any installed version's scripts, a line at a time (the launcher, `dropcache_ctl.sh`, `dropcache_body.sh`, `dropcache_tuning.sh`, `dropcache.conf.example`). The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
+| Performance | The active script's log split into sessions. Charts over time for free memory, file cache, `psi_full10` and free outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
 | Settings | Package to install by default, live memory refresh rate, root and storage status, install folder. |
+| Tools | Report (runs `report`, shows `dropcache_report.txt`, Share) and the watched-apps picker (runs `apps`, edits `APPS=` in `dropcache.conf`, offers a restart). |
+| Versions | Installed version folders, and the GitHub releases with date and notes. Install a release and package, start a version, delete a folder. |
 
 **Bottom screen** (the first non-zero display): a compact control panel with the running state, version and package,
 mode, a live free/file cache sparkline, and big Start plus / Start / Stop / Report buttons. It runs in its own task

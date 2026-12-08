@@ -67,7 +67,7 @@ import jr.brian.thorsm.ui.versions.VersionsScreen
 import jr.brian.thorsm.ui.versions.VersionsViewModel
 
 /**
- * The top screen: a rail (Active · Versions · Performance · Tools · Code · Settings) and the section's content pane.
+ * The top screen: a rail (Active · Code · Performance · Settings · Tools · Versions) and the section's content pane.
  * L1/R1 step through the sections; B / Back in the pane returns to the rail. Y hides the rail (full screen) in any
  * section; Left at the content's edge brings it back. On a single-screen device the control panel
  * sits on the right ([singleScreen]).
