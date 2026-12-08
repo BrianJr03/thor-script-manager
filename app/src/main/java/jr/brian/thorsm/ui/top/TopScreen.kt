@@ -1,6 +1,11 @@
 package jr.brian.thorsm.ui.top
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
@@ -18,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -57,8 +63,8 @@ import jr.brian.thorsm.ui.versions.VersionsScreen
 import jr.brian.thorsm.ui.versions.VersionsViewModel
 
 /**
- * The top screen: a rail (Active · Versions · Performance · Tools · Settings) and the section's content pane. L1/R1
- * step through the sections; B / Back in the pane returns to the rail. On a single-screen device the control panel
+ * The top screen: a rail (Active · Versions · Performance · Tools · Code · Settings) and the section's content pane.
+ * L1/R1 step through the sections; B / Back in the pane returns to the rail. In Code, Y hides the rail (full screen). On a single-screen device the control panel
  * sits on the right ([singleScreen]).
  */
 @Composable
@@ -71,9 +77,13 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
     val pane = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     var paneHasFocus by remember { mutableStateOf(false) }
+    // Code's full screen mode (Y): the rail slides away so the file gets the whole width.
+    var codeFullscreen by rememberSaveable { mutableStateOf(false) }
+    val motion = ThorSmTheme.motion
 
     fun go(section: TopSection) {
         if (section == current) return
+        codeFullscreen = false
         tracker.lastInPane = null
         nav.navigateToSection(section)
     }
@@ -81,8 +91,16 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
         runCatching { railFocus.getValue(current).requestFocus() }
     }
 
+    // B, from the inside out: the content pane goes to the rail, and the rail of any other section goes to Active.
+    // On Active's rail B leaves the app. (Dialogs and Code's full screen register later, so they come first.)
+    // Sections replace each other in the back stack, so NavHost's own back handling never steps in.
+    BackHandler(enabled = !paneHasFocus && current != TopSection.ACTIVE) {
+        go(TopSection.ACTIVE)
+        runCatching { railFocus.getValue(TopSection.ACTIVE).requestFocus() }
+    }
     BackHandler(enabled = paneHasFocus) { focusRail() }
     LaunchedEffect(Unit) { focusRail() }
+    LaunchedEffect(current) { if (current != TopSection.CODE) codeFullscreen = false }
 
     CompositionLocalProvider(LocalFocusedBounds provides tracker) {
         Row(
@@ -103,18 +121,24 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
                     true
                 },
         ) {
-            Rail(
-                current = current,
-                focusRequesters = railFocus,
-                onSelect = ::go,
-                // Back to the control last used in this section, else the pane's first control (top-left). A plain
-                // Right move would pick whatever sits level with the rail item, e.g. Tools' last button.
-                onRight = {
-                    if (!tracker.returnToPane() && runCatching { pane.requestFocus() }.isFailure) {
-                        focusManager.moveFocus(FocusDirection.Right)
-                    }
-                },
-            )
+            AnimatedVisibility(
+                visible = !codeFullscreen,
+                enter = expandHorizontally(motion.standard()) + fadeIn(motion.standard()),
+                exit = shrinkHorizontally(motion.standard()) + fadeOut(motion.standard()),
+            ) {
+                Rail(
+                    current = current,
+                    focusRequesters = railFocus,
+                    onSelect = ::go,
+                    // Back to the control last used in this section, else the pane's first control (top-left). A plain
+                    // Right move would pick whatever sits level with the rail item, e.g. Tools' last button.
+                    onRight = {
+                        if (!tracker.returnToPane() && runCatching { pane.requestFocus() }.isFailure) {
+                            focusManager.moveFocus(FocusDirection.Right)
+                        }
+                    },
+                )
+            }
             Box(
                 Modifier
                     .weight(1f)
@@ -127,7 +151,10 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
                     SectionsHost(
                         nav,
                         singleScreen = singleScreen,
-                        onLeaveLeft = ::focusRail,
+                        codeFullscreen = codeFullscreen,
+                        onToggleCodeFullscreen = { codeFullscreen = !codeFullscreen },
+                        // With the rail hidden there is nothing to the left to go to.
+                        onLeaveLeft = { if (!codeFullscreen) focusRail() },
                         onOpenVersions = { go(TopSection.VERSIONS) },
                         onOpenAllFilesSettings = onOpenAllFilesSettings,
                     )
@@ -142,7 +169,11 @@ fun TopScreen(singleScreen: Boolean, onOpenAllFilesSettings: () -> Unit, modifie
 
 private fun NavHostController.navigateToSection(section: TopSection) {
     navigate(section.route) {
-        popUpTo(TopSection.ACTIVE.route) { saveState = true }
+        // Replace the current section rather than stacking it, so the back stack is always one entry.
+        popUpTo(graph.id) {
+            inclusive = true
+            saveState = true
+        }
         launchSingleTop = true
         restoreState = true
     }
@@ -152,6 +183,8 @@ private fun NavHostController.navigateToSection(section: TopSection) {
 private fun SectionsHost(
     nav: NavHostController,
     singleScreen: Boolean,
+    codeFullscreen: Boolean,
+    onToggleCodeFullscreen: () -> Unit,
     onLeaveLeft: () -> Unit,
     onOpenVersions: () -> Unit,
     onOpenAllFilesSettings: () -> Unit,
@@ -193,7 +226,14 @@ private fun SectionsHost(
         composable(TopSection.CODE.route) {
             val vm: CodeViewModel = hiltViewModel()
             val state by vm.state.collectAsStateWithLifecycle()
-            CodeScreen(state, vm::onIntent, inlineExplanation = singleScreen, onLeaveLeft = onLeaveLeft)
+            CodeScreen(
+                state = state,
+                onIntent = vm::onIntent,
+                inlineExplanation = singleScreen,
+                fullscreen = codeFullscreen,
+                onToggleFullscreen = onToggleCodeFullscreen,
+                onLeaveLeft = onLeaveLeft,
+            )
         }
         composable(TopSection.SETTINGS.route) {
             val vm: SettingsViewModel = hiltViewModel()

@@ -67,6 +67,8 @@
     <string name="glyph_dpad">D-pad</string>
     <string name="glyph_triggers">L2/R2</string>
     <string name="hint_jump_lines">Jump 20 lines</string>
+    <string name="hint_fullscreen">Full screen</string>
+    <string name="hint_exit_fullscreen">Exit full screen</string>
     <string name="hint_select">Select</string>
     <string name="hint_back">Back</string>
     <string name="hint_section">Section</string>

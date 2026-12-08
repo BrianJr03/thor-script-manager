@@ -1,7 +1,7 @@
 package jr.brian.thorsm.ui.theme
 
 import android.provider.Settings
-import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -80,8 +80,8 @@ data class ThorSmType(
 /** Motion tokens. With reduced motion (animator duration scale 0) every spec snaps. */
 @Immutable
 data class ThorSmMotion(val reduced: Boolean = false) {
-    fun <T> quick(): AnimationSpec<T> = if (reduced) snap() else tween(QUICK_MS)
-    fun <T> standard(): AnimationSpec<T> = if (reduced) snap() else tween(STANDARD_MS)
+    fun <T> quick(): FiniteAnimationSpec<T> = if (reduced) snap() else tween(QUICK_MS)
+    fun <T> standard(): FiniteAnimationSpec<T> = if (reduced) snap() else tween(STANDARD_MS)
 
     /** Scale of a focused control. */
     val focusScale: Float get() = if (reduced) 1f else FOCUS_SCALE

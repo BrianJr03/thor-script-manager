@@ -1,5 +1,6 @@
 package jr.brian.thorsm.ui.code
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -59,22 +60,37 @@ import kotlinx.coroutines.launch
 
 /**
  * Read any installed version's scripts a line at a time. The focused line's explanation is on the bottom screen, or
- * under the list on a single-screen device ([inlineExplanation]). L2/R2 jump 20 lines.
+ * under the list on a single-screen device ([inlineExplanation]). L2/R2 jump 20 lines; Y toggles [fullscreen], which
+ * hides the rail.
  */
 @Composable
 fun CodeScreen(
     state: CodeUiState,
     onIntent: (CodeIntent) -> Unit,
     inlineExplanation: Boolean,
+    fullscreen: Boolean,
+    onToggleFullscreen: () -> Unit,
     onLeaveLeft: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = ThorSmTheme.spacing
+    // B leaves full screen first (registered after the section's own back handler, so it wins).
+    BackHandler(enabled = fullscreen, onBack = onToggleFullscreen)
     DisposableEffect(Unit) {
         onIntent(CodeIntent.Open(true))
         onDispose { onIntent(CodeIntent.Open(false)) }
     }
-    Column(modifier.fillMaxSize().padding(spacing.xl), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent { e ->
+                if (e.key != Key.ButtonY) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyDown) onToggleFullscreen()
+                true
+            }
+            .padding(spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(spacing.lg)) {
             Text(stringResource(R.string.code_title), style = ThorSmTheme.type.display, color = ThorSmTheme.colors.textPrimary)
             Text(
@@ -98,7 +114,13 @@ fun CodeScreen(
         }
         if (inlineExplanation) state.focused?.let { CodeExplanation(it, Modifier.fillMaxWidth().heightIn(max = spacing.explanationHeight)) }
         GamepadHints(
-            sectionHints(GamepadHint(stringResource(R.string.glyph_triggers), stringResource(R.string.hint_jump_lines))),
+            sectionHints(
+                GamepadHint(stringResource(R.string.glyph_triggers), stringResource(R.string.hint_jump_lines)),
+                GamepadHint(
+                    stringResource(R.string.glyph_y),
+                    stringResource(if (fullscreen) R.string.hint_exit_fullscreen else R.string.hint_fullscreen),
+                ),
+            ),
         )
     }
 }
@@ -249,7 +271,8 @@ fun CodeExplanation(focus: CodeFocus, modifier: Modifier = Modifier) {
             color = colors.ram,
         )
         Text(
-            focus.line.code.trim().ifEmpty { stringResource(R.string.code_empty_line) },
+            // Long runs of spaces (comments lined up in a column) only make the line wrap oddly here.
+            focus.line.code.trim().replace(SPACE_RUNS, "  ").ifEmpty { stringResource(R.string.code_empty_line) },
             style = ThorSmTheme.type.mono,
             color = colors.textPrimary,
         )
@@ -272,6 +295,7 @@ fun CodePanel(focus: CodeFocus?, modifier: Modifier = Modifier) {
     }
 }
 
+private val SPACE_RUNS = Regex(" {3,}")
 private const val JUMP_LINES = 20
 /** Lines kept above the target after a jump, so it doesn't land on the very top edge. */
 private const val JUMP_CONTEXT = 3

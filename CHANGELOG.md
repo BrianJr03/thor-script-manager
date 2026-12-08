@@ -12,4 +12,4 @@
 - Pick the apps the script watches by name, then restart it in one step. Apps that aren't installed are left out.
 - Handhelds without the root shell show which file to pick in Run script as Root and update when it runs.
 - Full gamepad control: D-pad, A, B, L1/R1 for sections, Y to start and X to delete a version.
-- Read any installed version's scripts line by line, with each line explained on the bottom screen.
+- Read any installed version's scripts line by line, with each line explained on the bottom screen. Y shows the code full screen.
