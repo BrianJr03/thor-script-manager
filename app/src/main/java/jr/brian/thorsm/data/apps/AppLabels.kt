@@ -30,4 +30,14 @@ class AppLabels @Inject constructor(
             AppEntry(pkg, label)
         }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
     }
+
+    /** Like [entries], keeping only the apps installed here (and visible to ThorSM), in the order given. */
+    suspend fun installed(packages: List<String>): List<AppEntry> = withContext(io) {
+        val pm = context.packageManager
+        packages.mapNotNull { pkg ->
+            runCatching { pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0)) }.getOrNull()?.let { info ->
+                AppEntry(pkg, pm.getApplicationLabel(info).toString().ifBlank { pkg })
+            }
+        }
+    }
 }

@@ -49,6 +49,8 @@ data class ToolsUiState(
     val snapshot: ScriptSnapshot = ScriptSnapshot(),
     val report: ReportText? = null,
     val local: ToolsLocal = ToolsLocal(),
+    /** The installed apps in the target version's APPS line, by name: the Watched apps card shows their icons. */
+    val watched: List<AppEntry> = emptyList(),
 ) {
     val folder: String? get() = snapshot.targetFolder
 }
@@ -72,14 +74,20 @@ class ToolsViewModel @Inject constructor(
     private val labels: AppLabels,
 ) : ViewModel() {
     private val local = MutableStateFlow(ToolsLocal())
+    private val watched = MutableStateFlow<List<AppEntry>>(emptyList())
 
-    val state: StateFlow<ToolsUiState> = combine(repository.state, repository.report, local) { s, r, l ->
-        ToolsUiState(s, r, l)
+    val state: StateFlow<ToolsUiState> = combine(repository.state, repository.report, local, watched) { s, r, l, w ->
+        ToolsUiState(s, r, l, w)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ToolsUiState())
 
     init {
         viewModelScope.launch {
             repository.state.value.targetFolder?.let { if (repository.report.value == null) repository.loadReport(it) }
+        }
+        viewModelScope.launch {
+            repository.state.map { it.targetFolder }.distinctUntilChanged().collect { folder ->
+                watched.value = folder?.let { loadWatched(it) }.orEmpty()
+            }
         }
         // Runs without root finish when the status file changes; react to the outcome either way.
         viewModelScope.launch {
@@ -143,13 +151,18 @@ class ToolsViewModel @Inject constructor(
         val picker = local.value.apps ?: return
         viewModelScope.launch {
             folders.writeWatchedApps(picker.folder, picker.selected.sorted())
-                .onSuccess { local.update { l -> l.copy(apps = l.apps?.copy(saved = true, notInstalled = emptyList())) } }
+                .onSuccess {
+                    local.update { l -> l.copy(apps = l.apps?.copy(saved = true, notInstalled = emptyList())) }
+                    watched.value = loadWatched(picker.folder)
+                }
                 .onFailure { e ->
                     local.update { it.copy(message = UiText.Res(R.string.tools_apps_save_failed, listOf(e.message.orEmpty()))) }
                 }
             repository.refresh()
         }
     }
+
+    private suspend fun loadWatched(folder: String): List<AppEntry> = labels.installed(folders.watchedApps(folder))
 
     /** Starts the version again the way it was last started, so it reads the new APPS line. */
     private fun restart() {

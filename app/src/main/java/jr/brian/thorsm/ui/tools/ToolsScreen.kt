@@ -24,6 +24,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.apps.AppEntry
 import jr.brian.thorsm.ui.CommandDialogs
@@ -115,7 +117,7 @@ private fun ToolsHome(
                 ThorButton(stringResource(R.string.action_dismiss), { onIntent(ToolsIntent.DismissMessage) })
             }
         }
-        WatchedAppsCard(enabled = folder != null && !busy, onOpen = { onIntent(ToolsIntent.OpenApps) }, openButton = appsButton)
+        WatchedAppsCard(state.watched, enabled = folder != null && !busy, onOpen = { onIntent(ToolsIntent.OpenApps) }, openButton = appsButton)
         ReportCard(
             enabled = folder != null && !busy,
             hasReport = state.report != null,
@@ -172,19 +174,51 @@ fun AppsPickerPane(picker: AppsPicker, onIntent: (ToolsIntent) -> Unit, onLeaveL
     }
 }
 
-/** Opens the picker for the apps the script watches. Shown in Active and in Tools. */
+/**
+ * Opens the picker for the apps the script watches, with the first few watched apps' icons beside the button. Shown in
+ * Active and in Tools.
+ */
 @Composable
-fun WatchedAppsCard(enabled: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier, openButton: FocusRequester? = null) {
+fun WatchedAppsCard(
+    watched: List<AppEntry>,
+    enabled: Boolean,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+    openButton: FocusRequester? = null,
+) {
     val colors = ThorSmTheme.colors
-    ControlsCard(modifier) {
+    ControlsCard(modifier.fillMaxWidth()) {
         Text(stringResource(R.string.tools_apps_title), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
         Text(stringResource(R.string.tools_apps_body), style = ThorSmTheme.type.body, color = colors.textSecondary)
-        ThorButton(
-            stringResource(R.string.tools_apps_open), onOpen,
-            kind = ButtonKind.Primary, enabled = enabled, focusRequester = openButton,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
+            ThorButton(
+                stringResource(R.string.tools_apps_open), onOpen,
+                kind = ButtonKind.Primary, enabled = enabled, focusRequester = openButton,
+            )
+            WatchedIcons(watched)
+        }
     }
 }
+
+/** Up to [WATCHED_PREVIEW] icons, then "+N" for the rest. Read out as the apps' names. */
+@Composable
+fun WatchedIcons(watched: List<AppEntry>, modifier: Modifier = Modifier) {
+    if (watched.isEmpty()) return
+    val names = watched.joinToString { it.label }
+    Row(
+        modifier.semantics(mergeDescendants = true) { contentDescription = names },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm),
+    ) {
+        watched.take(WATCHED_PREVIEW).forEach { AppIcon(it.packageName) }
+        val more = watched.size - WATCHED_PREVIEW
+        if (more > 0) {
+            Text(stringResource(R.string.apps_more, more), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
+        }
+    }
+}
+
+private const val WATCHED_PREVIEW = 5
 
 @Composable
 fun AppRow(app: AppEntry, checked: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
@@ -210,7 +244,13 @@ fun AppRow(app: AppEntry, checked: Boolean, onToggle: () -> Unit, modifier: Modi
 @ThemePreviews
 @Composable
 private fun WatchedAppsCardPreview() {
-    PreviewSurface { WatchedAppsCard(enabled = true, onOpen = {}) }
+    PreviewSurface {
+        WatchedAppsCard(
+            watched = listOf(AppEntry("com.droiddeck.launcher", "DroidDeck"), AppEntry("com.android.settings", "Settings")),
+            enabled = true,
+            onOpen = {},
+        )
+    }
 }
 
 @ThemePreviews

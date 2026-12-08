@@ -213,6 +213,7 @@
     <string name="tools_report_body">Writes dropcache_report.txt with the state, device, settings and full log. Attach it when you report a problem.</string>
     <string name="tools_report_view">View last report</string>
     <string name="tools_apps_title">Watched apps</string>
+    <string name="apps_more">+%1$d</string>
     <string name="tools_apps_body">The script only acts while one of these apps is open.</string>
     <string name="tools_apps_open">Choose apps</string>
     <string name="tools_apps_save_failed">Could not save dropcache.conf: %1$s</string>

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.PlayArrow
@@ -87,7 +88,7 @@ fun ActiveScreen(
             NothingInstalledCard(onOpenVersions)
         } else {
             if (target != null) {
-                WatchedAppsCard(enabled = snapshot.busy == null, onOpen = { onToolsIntent(ToolsIntent.OpenApps) }, openButton = appsButton)
+                WatchedAppsCard(tools.watched, enabled = snapshot.busy == null, onOpen = { onToolsIntent(ToolsIntent.OpenApps) }, openButton = appsButton)
                 ActiveControls(target, snapshot, onIntent)
             }
             ActiveCard(snapshot.active, snapshot.rootAvailable)
@@ -156,7 +157,7 @@ private fun LastRanCard(folder: String?, at: LocalDateTime?) {
 private fun ActiveControls(folder: String, snapshot: ScriptSnapshot, onIntent: (ControlIntent) -> Unit) {
     val busy = snapshot.busy != null
     fun run(command: ScriptCommand) = onIntent(ControlIntent.Run(folder, command))
-    ControlsCard {
+    ControlsCard(Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.controls_title, folder), style = ThorSmTheme.type.subtitle, color = ThorSmTheme.colors.textPrimary)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
             ThorButton(stringResource(R.string.command_start_plus), { run(ScriptCommand.START_PLUS) }, kind = ButtonKind.Ram, enabled = !busy, icon = Icons.Filled.Bolt)
