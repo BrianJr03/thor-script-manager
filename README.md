@@ -14,9 +14,10 @@ launcher files, so each version folder runs its own copy.
 | Top screen | Bottom screen |
 |---|---|
 | ![Active](docs/screenshots/active.png) | ![Control panel](docs/screenshots/panel.png) |
+| ![Browse](docs/screenshots/browse.png) | ![AynRamScript's page in Browse](docs/screenshots/versions.png) |
 | ![Code](docs/screenshots/code.png) | ![What this line does](docs/screenshots/code-explanation.png) |
 | ![Performance](docs/screenshots/performance.png) | ![Watched apps](docs/screenshots/apps.png) |
-| ![Versions](docs/screenshots/versions.png) | ![Uninstall](docs/screenshots/uninstall.png) |
+| ![Uninstall](docs/screenshots/uninstall.png) | |
 
 ![Code in full screen](docs/screenshots/code-fullscreen.png)
 

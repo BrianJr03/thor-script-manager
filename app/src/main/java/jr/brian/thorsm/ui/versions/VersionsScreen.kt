@@ -250,7 +250,7 @@ private fun VersionsDialogs(state: VersionsUiState, onIntent: (VersionsIntent) -
             dismiss = DialogAction(stringResource(R.string.copy_conf_decline), { onIntent(VersionsIntent.DeclineCopyConf) }),
             onDismiss = { onIntent(VersionsIntent.DeclineCopyConf) },
         ) {
-            DialogText(stringResource(R.string.copy_conf_body, offer.from, offer.to))
+            DialogText(stringResource(R.string.copy_conf_body, offer.from, offer.configFile, offer.to))
         }
     }
     state.local.deleteFolder?.let { folder ->

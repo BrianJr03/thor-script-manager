@@ -38,8 +38,8 @@ data class InstallDialog(
     val rootName: String,
 )
 
-/** After an install: offer to copy dropcache.conf from [from] into [to]. */
-data class CopyConfOffer(val to: String, val from: String)
+/** After an install: offer to copy the settings file [configFile] from [from] into [to]. */
+data class CopyConfOffer(val to: String, val from: String, val configFile: String)
 
 data class VersionsLocal(
     val install: InstallDialog? = null,
@@ -129,7 +129,7 @@ class VersionsViewModel @AssistedInject constructor(
         val dialog = local.value.install ?: return
         if (releases.state.value.install != null) return
         viewModelScope.launch {
-            // The folder to offer dropcache.conf from: the active version, else the last one run, else the newest other.
+            // The folder to offer the settings file from: the active version, else the last one run, else the newest other.
             val before = scripts.state.value
             releases.install(dialog.release, dialog.selected)
                 .onSuccess { folder ->
@@ -139,7 +139,10 @@ class VersionsViewModel @AssistedInject constructor(
                         .plus(before.versions.map { it.folderName })
                         .firstOrNull { it != folder && before.version(it)?.hasConf == true }
                     val targetHasConf = scripts.state.value.version(folder)?.hasConf == true
-                    if (source != null && !targetHasConf) local.update { it.copy(copyConf = CopyConfOffer(folder, source)) }
+                    val configFile = folders.profile.config?.file
+                    if (configFile != null && source != null && !targetHasConf) {
+                        local.update { it.copy(copyConf = CopyConfOffer(folder, source, configFile)) }
+                    }
                 }
                 .onFailure { e ->
                     local.update {
@@ -165,7 +168,7 @@ class VersionsViewModel @AssistedInject constructor(
     private fun requestDelete(folder: String) {
         val snapshot = scripts.state.value
         val blocked = when {
-            folder == folders.profile.legacyFolder -> UiText.Res(R.string.versions_delete_legacy)
+            folder == folders.profile.legacyFolder -> UiText.Res(R.string.versions_delete_legacy, listOf(folder))
             folder == snapshot.active.activeFolder -> UiText.Res(R.string.versions_delete_active, listOf(folder))
             else -> null
         }

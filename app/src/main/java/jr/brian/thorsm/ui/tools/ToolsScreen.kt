@@ -130,8 +130,10 @@ private fun ToolsHome(
         if (capabilities.watchedApps) {
             WatchedAppsCard(state.watched, enabled = folder != null && !busy, onOpen = { onIntent(ToolsIntent.OpenApps) }, openButton = appsButton)
         }
-        if (capabilities.report) {
+        val reportFile = state.snapshot.profile.reportFile
+        if (capabilities.report && reportFile != null) {
             ReportCard(
+                reportFile = reportFile,
                 enabled = folder != null && !busy,
                 hasReport = state.report != null,
                 onReport = { onIntent(ToolsIntent.RunReport) },

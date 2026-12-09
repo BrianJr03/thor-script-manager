@@ -50,9 +50,10 @@ import jr.brian.thorsm.ui.theme.ThorSmTheme
 import kotlinx.coroutines.launch
 import java.io.File
 
-/** Run the script's report, or open the last one. Shown in Active and in Tools. */
+/** Run the script's report, which it writes to [reportFile], or open the last one. Shown in Tools. */
 @Composable
 fun ReportCard(
+    reportFile: String,
     enabled: Boolean,
     hasReport: Boolean,
     onReport: () -> Unit,
@@ -63,7 +64,7 @@ fun ReportCard(
     val colors = ThorSmTheme.colors
     ControlsCard(modifier) {
         Text(stringResource(R.string.tools_report_title), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
-        Text(stringResource(R.string.tools_report_body), style = ThorSmTheme.type.body, color = colors.textSecondary)
+        Text(stringResource(R.string.tools_report_body, reportFile), style = ThorSmTheme.type.body, color = colors.textSecondary)
         Row(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
             ThorButton(
                 stringResource(R.string.command_report), onReport,
@@ -158,5 +159,5 @@ private fun ReportViewerPreview() {
 @ThemePreviews
 @Composable
 private fun ReportCardPreview() {
-    PreviewSurface { ReportCard(enabled = true, hasReport = true, onReport = {}, onView = {}) }
+    PreviewSurface { ReportCard("dropcache_report.txt", enabled = true, hasReport = true, onReport = {}, onView = {}) }
 }

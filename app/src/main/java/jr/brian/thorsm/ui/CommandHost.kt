@@ -41,7 +41,9 @@ fun CommandDialogs(state: ControlUiState, onIntent: (ControlIntent) -> Unit) {
             DialogText(stringResource(R.string.replace_body, pending.runningFolder, pending.folder))
         }
     }
-    state.snapshot.manualRun?.let { run -> ManualRunDialog(run, onCancel = { onIntent(ControlIntent.StopWatching) }) }
+    state.snapshot.manualRun?.let { run ->
+        ManualRunDialog(run, state.snapshot.profile.status.file, onCancel = { onIntent(ControlIntent.StopWatching) })
+    }
     state.snapshot.windowRun?.let { run -> WindowRunDialog(run, onStopWaiting = { onIntent(ControlIntent.StopWatching) }) }
 }
 
@@ -59,17 +61,21 @@ fun WindowRunDialog(run: WindowRun, onStopWaiting: () -> Unit, modifier: Modifie
     }
 }
 
-/** No PServerBinder (e.g. Retroid): which file to pick in the firmware's Run script as Root, while the app waits. */
+/**
+ * No PServerBinder (e.g. Retroid): which file to pick in the firmware's Run script as Root, while the app waits for
+ * [statusFile] to change.
+ */
 @Composable
-fun ManualRunDialog(run: ManualRun, onCancel: () -> Unit) {
+fun ManualRunDialog(run: ManualRun, statusFile: String, onCancel: () -> Unit, modifier: Modifier = Modifier) {
     ThorDialog(
         title = stringResource(R.string.manual_title),
         confirm = DialogAction(stringResource(R.string.action_cancel), onCancel),
         onDismiss = onCancel,
+        modifier = modifier,
     ) {
         DialogText(stringResource(R.string.manual_body))
         Text(run.launcherPath, style = ThorSmTheme.type.mono, color = ThorSmTheme.colors.ram)
-        DialogText(stringResource(R.string.manual_waiting))
+        DialogText(stringResource(R.string.manual_waiting, statusFile))
     }
 }
 
@@ -114,6 +120,18 @@ private fun OutcomeBannerPreview() {
 private fun OutcomeBannerFailedPreview() {
     PreviewSurface {
         OutcomeBanner(CommandOutcome.Failed("8.3-16gb", AynRamScriptCommands.STOP, UiText.Raw("stop failed: pid 1 is still there")), onDismiss = {})
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ManualRunDialogPreview() {
+    PreviewSurface {
+        ManualRunDialog(
+            ManualRun("8.3-16gb", AynRamScriptCommands.STOP, "${PreviewData.versions.last().shellPath}/dropcache_stop.sh", null),
+            statusFile = "dropcache_status.txt",
+            onCancel = {},
+        )
     }
 }
 
