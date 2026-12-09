@@ -12,7 +12,7 @@ import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.data.profile.ScriptProfile
-import jr.brian.thorsm.data.root.RootShell
+import jr.brian.thorsm.data.root.RootCommands
 import jr.brian.thorsm.data.script.CommandLines
 import jr.brian.thorsm.data.script.RuntimeProbe
 import jr.brian.thorsm.data.script.StatusFile
@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Everything both screens show about the script. One instance, so the top and bottom screens stay in sync. */
 data class ScriptSnapshot(
@@ -127,7 +128,7 @@ data class ReportText(val folder: String, val text: String, val timeMillis: Long
  * screens so they stay in sync.
  */
 class ScriptRepository(
-    private val root: RootShell,
+    private val root: RootCommands,
     private val folders: VersionFolders,
     private val history: RunHistoryStore,
     /** Checks a version's files before each command runs them. */
@@ -139,6 +140,9 @@ class ScriptRepository(
     private val runningCommand = RuntimeProbe.runningCommand(folders.profile.runtime)
     private val commandLock = Mutex()
     private val refreshLock = Mutex()
+
+    /** Quiet commands running or waiting for [commandLock] ([runQuietly]). */
+    private val quietRuns = AtomicInteger(0)
     private var watchJob: Job? = null
 
     /** The script this repository runs. */
@@ -204,8 +208,50 @@ class ScriptRepository(
      * First, in every case, [gate] checks that the folder's files are the ones ThorSM installed or the user trusted. A
      * version with no record asks the user when [interactive] (someone pressed a button); work in the background passes
      * false and the command fails instead.
+     *
+     * While a quiet command ([runQuietly]) has the root shell, this one waits its turn, shown as busy from the start so
+     * the press isn't lost, and runs right after it.
      */
-    suspend fun run(folder: String, command: ScriptCommandSpec, interactive: Boolean = true): CommandOutcome? = commandLock.withLock {
+    suspend fun run(folder: String, command: ScriptCommandSpec, interactive: Boolean = true): CommandOutcome? {
+        val waiting = Busy(folder, command).takeIf { quietRuns.get() > 0 }
+        waiting?.let { busy -> _state.update { it.copy(busy = busy, lastOutcome = null) } }
+        try {
+            return runInTurn(folder, command, interactive)
+        } finally {
+            // Waited, then didn't go through the root shell after all (files not trusted, no root by then), or was
+            // cancelled: not busy.
+            if (waiting != null) _state.update { if (it.busy == waiting) it.copy(busy = null) else it }
+        }
+    }
+
+    /**
+     * Runs [command] for the version in [folder] in the background, root only, with nothing on screen: no busy state, no
+     * run history and no result to show (the games list made when the app starts). Commands the user starts meanwhile
+     * wait their turn ([run]) instead of running beside it, since each command reports through the same status file.
+     * [gate] checks the files first, as for [run], but nobody is there to ask: a version with no record, or whose files
+     * changed, doesn't run. Null without root; a failure is logged and returned.
+     */
+    suspend fun runQuietly(folder: String, command: ScriptCommandSpec): CommandOutcome? {
+        if (!root.isAvailable()) return null
+        quietRuns.incrementAndGet()
+        try {
+            return commandLock.withLock {
+                val gateResult = gate.check(folder, interactive = false)
+                if (gateResult is GateResult.Closed) return notRun(folder, command, gateResult, banner = false)
+                root.exec(CommandLines.shellLine(profile, command, folders.shellPath(folder))).fold(
+                    onSuccess = { StatusOutcome.of(folder, command, folders.statusOf(folder)) },
+                    onFailure = { e ->
+                        AppLog.w(TAG, e) { "${command.args} failed for $folder (in the background)" }
+                        CommandOutcome.Failed(folder, command, UiText.Res(R.string.error_root_failed, listOf(e.message.orEmpty())))
+                    },
+                )
+            }
+        } finally {
+            quietRuns.decrementAndGet()
+        }
+    }
+
+    private suspend fun runInTurn(folder: String, command: ScriptCommandSpec, interactive: Boolean): CommandOutcome? = commandLock.withLock {
         val gateResult = gate.check(folder, interactive)
         if (gateResult is GateResult.Closed) return notRun(folder, command, gateResult)
         if (!root.isAvailable()) {
@@ -236,11 +282,19 @@ class ScriptRepository(
         outcome
     }
 
-    /** [command] didn't run because of [closed]; the screens show why unless the user chose it just now. */
-    private fun notRun(folder: String, command: ScriptCommandSpec, closed: GateResult.Closed): CommandOutcome.Failed {
+    /**
+     * [command] didn't run because of [closed]; the screens show why when [banner]: unless the user chose it just now,
+     * or it ran quietly ([runQuietly]).
+     */
+    private fun notRun(
+        folder: String,
+        command: ScriptCommandSpec,
+        closed: GateResult.Closed,
+        banner: Boolean = closed.banner,
+    ): CommandOutcome.Failed {
         AppLog.w(TAG) { "${command.args} not run for $folder: ${closed.why}" }
         val failed = CommandOutcome.Failed(folder, command, closed.message)
-        if (closed.banner) _state.update { it.copy(lastOutcome = failed) }
+        if (banner) _state.update { it.copy(lastOutcome = failed) }
         return failed
     }
 

@@ -23,14 +23,14 @@ import javax.inject.Singleton
 class RootShell @Inject constructor(
     @param:ApplicationContext private val context: Context,
     @param:IoDispatcher private val io: CoroutineDispatcher,
-) {
+) : RootCommands {
 
-    suspend fun isAvailable(): Boolean = withContext(io) { VendorRootShell.isAvailable() }
+    override suspend fun isAvailable(): Boolean = withContext(io) { VendorRootShell.isAvailable() }
 
     val lastError: String? get() = VendorRootShell.lastError
 
     /** Runs [command] as root and returns the first line of its stdout. */
-    suspend fun exec(command: String): Result<String> = withContext(io) {
+    override suspend fun exec(command: String): Result<String> = withContext(io) {
         val line = if (command.length <= MAX_INLINE) command else "sh ${scriptFor(command).absolutePath}"
         VendorRootShell.exec(line, wait = true)?.let { Result.success(it) }
             ?: Result.failure(RootUnavailableException(VendorRootShell.lastError))
@@ -63,7 +63,7 @@ class RootShell @Inject constructor(
         }
 
     /** Reads a whole text file as root, in chunks small enough for one reply each. */
-    suspend fun readFile(path: String): Result<String> {
+    override suspend fun readFile(path: String): Result<String> {
         val quoted = ShellSafe.quote(path)
         val size = exec("wc -c < $quoted 2>/dev/null").getOrElse { return Result.failure(it) }.trim().toLongOrNull()
             ?: return Result.success("")
