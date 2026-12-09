@@ -7,9 +7,11 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Display
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +23,8 @@ import dagger.hilt.android.AndroidEntryPoint
 import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.system.DisplayTopology
 import jr.brian.thorsm.ui.StorageGate
+import jr.brian.thorsm.ui.focus.LocalRightStickScroll
+import jr.brian.thorsm.ui.focus.RightStickScroll
 import jr.brian.thorsm.ui.profileViewModel
 import jr.brian.thorsm.ui.settings.SettingsIntent
 import jr.brian.thorsm.ui.settings.SettingsViewModel
@@ -43,6 +47,9 @@ class MainActivity : ComponentActivity() {
     /** A place to open from outside (a release alert opens its script's page in Browse); cleared once shown. */
     private var request by mutableStateOf<SectionRequest?>(null)
 
+    /** Right-stick scrolling for long text (release notes); fed by [dispatchGenericMotionEvent]. */
+    private val rightStick = RightStickScroll()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val currentDisplay = display?.displayId ?: Display.DEFAULT_DISPLAY
@@ -63,42 +70,44 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val bottom = DisplayTopology(this).bottomDisplay
         setContent {
-            ThorSmTheme {
-                val switcher: ScriptSwitcherViewModel = hiltViewModel()
-                val profile by switcher.activeProfile.collectAsStateWithLifecycle()
-                val vm = profileViewModel<SettingsViewModel, SettingsViewModel.Factory>(profile.id) { factory, id -> factory.create(id) }
-                val state by vm.state.collectAsStateWithLifecycle()
-                val useSecondDisplay by vm.useSecondDisplay.collectAsStateWithLifecycle()
-                // The panel closes itself when the setting goes off (PanelActivity watches it).
-                LaunchedEffect(useSecondDisplay) {
-                    if (bottom != null && useSecondDisplay == true) PanelActivity.launch(this@MainActivity, bottom.displayId)
+            CompositionLocalProvider(LocalRightStickScroll provides rightStick) {
+                ThorSmTheme {
+                    val switcher: ScriptSwitcherViewModel = hiltViewModel()
+                    val profile by switcher.activeProfile.collectAsStateWithLifecycle()
+                    val vm = profileViewModel<SettingsViewModel, SettingsViewModel.Factory>(profile.id) { factory, id -> factory.create(id) }
+                    val state by vm.state.collectAsStateWithLifecycle()
+                    val useSecondDisplay by vm.useSecondDisplay.collectAsStateWithLifecycle()
+                    // The panel closes itself when the setting goes off (PanelActivity watches it).
+                    LaunchedEffect(useSecondDisplay) {
+                        if (bottom != null && useSecondDisplay == true) PanelActivity.launch(this@MainActivity, bottom.displayId)
+                    }
+                    LifecycleResumeEffect(Unit) {
+                        vm.onIntent(SettingsIntent.Refresh)
+                        onPauseOrDispose {}
+                    }
+                    val snapshot = state.snapshot
+                    if (snapshot.loaded && !snapshot.storageGranted) {
+                        StorageGate(
+                            rootAvailable = snapshot.rootAvailable == true,
+                            onGrantWithRoot = { vm.onIntent(SettingsIntent.GrantStorage(packageName)) },
+                            onOpenSettings = ::openAllFilesSettings,
+                        )
+                    } else {
+                        TopScreen(
+                            singleScreen = bottom == null,
+                            hasSecondDisplay = bottom != null,
+                            // Code explains the focused line on the bottom screen; without it, under the code.
+                            inlineExplanation = bottom == null || useSecondDisplay == false,
+                            onOpenAllFilesSettings = ::openAllFilesSettings,
+                            request = request,
+                            onRequestHandled = { request = null },
+                        )
+                    }
+                    // Checks for a newer ThorSM on launch (release builds, at most every few hours) and offers it.
+                    val updates: AppUpdateViewModel = hiltViewModel()
+                    val updateState by updates.state.collectAsStateWithLifecycle()
+                    AppUpdateDialog(updateState, updates::onIntent)
                 }
-                LifecycleResumeEffect(Unit) {
-                    vm.onIntent(SettingsIntent.Refresh)
-                    onPauseOrDispose {}
-                }
-                val snapshot = state.snapshot
-                if (snapshot.loaded && !snapshot.storageGranted) {
-                    StorageGate(
-                        rootAvailable = snapshot.rootAvailable == true,
-                        onGrantWithRoot = { vm.onIntent(SettingsIntent.GrantStorage(packageName)) },
-                        onOpenSettings = ::openAllFilesSettings,
-                    )
-                } else {
-                    TopScreen(
-                        singleScreen = bottom == null,
-                        hasSecondDisplay = bottom != null,
-                        // Code explains the focused line on the bottom screen; without it, under the code.
-                        inlineExplanation = bottom == null || useSecondDisplay == false,
-                        onOpenAllFilesSettings = ::openAllFilesSettings,
-                        request = request,
-                        onRequestHandled = { request = null },
-                    )
-                }
-                // Checks for a newer ThorSM on launch (release builds, at most every few hours) and offers it.
-                val updates: AppUpdateViewModel = hiltViewModel()
-                val updateState by updates.state.collectAsStateWithLifecycle()
-                AppUpdateDialog(updateState, updates::onIntent)
             }
         }
     }
@@ -106,6 +115,18 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openRequested(intent)
+    }
+
+    // Reads the right stick for scrolling, then lets the event through so the left stick and D-pad still move focus.
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        rightStick.feed(ev, window.decorView)
+        return super.dispatchGenericMotionEvent(ev)
+    }
+
+    // A dialog or another app took the input, so the stick's release won't reach this window.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) rightStick.release()
     }
 
     /** Opens the section [intent] names, if any. A release alert names Browse and its script; it never switches scripts. */
