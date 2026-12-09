@@ -17,14 +17,18 @@ data class StatusFile(
     /** The last command was a start that came up (`running (pid N), plus|basic`). */
     val isRunningState: Boolean get() = state.startsWith(RUNNING_PREFIX)
 
-    /** `plus` or `basic` from a running state, else null. */
-    val mode: String? get() = if (isRunningState) state.substringAfterLast(", ", "").ifEmpty { null } else null
+    /**
+     * `plus` or `basic` from a running state, else null: the word after `), `, up to the next `.` or `,`. AynRamScript
+     * 8.5 and later go on after it (`running (pid N), plus. Watching <apps>, autostart on`).
+     */
+    val mode: String? get() = if (isRunningState) MODE.find(state)?.groupValues?.get(1) else null
 
     companion object {
         private const val RUNNING_PREFIX = "running"
         private const val LOG_MARKER = "Last lines of the log:"
         private const val AUTOSTART_PREFIX = "autostart:"
         private val FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+        private val MODE = Regex("""^running \([^)]*\), ([^.,\s]+)""")
         private val LINE_2 = Regex("""^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+(.*)$""")
 
         fun parse(text: String): StatusFile? {

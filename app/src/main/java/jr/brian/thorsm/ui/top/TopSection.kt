@@ -52,3 +52,15 @@ private fun TopSection.stepIn(sections: List<TopSection>, step: Int): TopSection
     if (index < 0) return sections.first()
     return sections[(index + step + sections.size) % sections.size]
 }
+
+/**
+ * What a tap or D-pad press on a rail item runs: [open] the section, unless it is the [shown] one already. [shown] is
+ * read on every call, never kept. The rail holds on to the first handler it gets, since Compose sees later ones as
+ * equal (references to a local function compare equal whatever values they captured), so a handler that kept the
+ * section shown when it was made ignored taps on that section once another one was open.
+ */
+class SectionSelect(private val shown: () -> TopSection, private val open: (TopSection) -> Unit) {
+    fun select(section: TopSection) {
+        if (section != shown()) open(section)
+    }
+}
