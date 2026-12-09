@@ -1,5 +1,6 @@
 package jr.brian.thorsm.data
 
+import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.script.StatusFile
@@ -53,5 +54,14 @@ class StatusOutcomeTest {
             CommandOutcome.Failed(folder, AynRamScriptCommands.START_PLUS, UiText.Raw(state)),
             StatusOutcome.after(folder, AynRamScriptCommands.START_PLUS, before, status(later, state)),
         )
+    }
+
+    @Test
+    fun `the script's text is its status line, never ThorSM's own message`() {
+        val state = "running (pid 4242), plus. Watching com.droiddeck.launcher"
+        assertEquals(state, CommandOutcome.Done(folder, AynRamScriptCommands.START_PLUS, status(later, state)).scriptText)
+        assertNull(CommandOutcome.Done(folder, AynRamScriptCommands.START_PLUS, null).scriptText)
+        assertEquals("stop failed", CommandOutcome.Failed(folder, AynRamScriptCommands.STOP, UiText.Raw("stop failed")).scriptText)
+        assertNull(CommandOutcome.Failed(folder, AynRamScriptCommands.STOP, UiText.Res(R.string.error_no_launcher)).scriptText)
     }
 }

@@ -104,7 +104,7 @@ fun ActiveScreen(
     }
     SectionPane(onLeaveLeft, sectionHints(), modifier) {
         SectionHeader(stringResource(R.string.active_title), subtitle = stringResource(R.string.active_subtitle))
-        snapshot.lastOutcome?.let { OutcomeBanner(it, onDismiss = { onIntent(ControlIntent.DismissOutcome) }) }
+        snapshot.lastOutcome?.let { OutcomeBanner(it, state.appNames, onDismiss = { onIntent(ControlIntent.DismissOutcome) }) }
         if (snapshot.active.stoppedUnexpectedly) {
             StoppedUnexpectedlyCard(onStartAgain = { onIntent(ControlIntent.StartAgain) }, enabled = snapshot.busy == null)
         }

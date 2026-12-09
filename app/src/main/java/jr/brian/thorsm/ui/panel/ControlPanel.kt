@@ -46,6 +46,7 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.meminfo.MemInfo
+import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
@@ -78,6 +79,7 @@ import jr.brian.thorsm.ui.tools.GamesPanelViewModel
 import jr.brian.thorsm.ui.top.ScriptSwitcherIntent
 import jr.brian.thorsm.ui.top.ScriptSwitcherUiState
 import jr.brian.thorsm.ui.top.ScriptSwitcherViewModel
+import jr.brian.thorsm.ui.withAppNames
 
 /**
  * The control panel with its own [ControlViewModel]: the bottom screen, or a side panel on a single screen. It shows the
@@ -156,7 +158,7 @@ fun ControlPanel(
                                 val columns = if (wide) WIDE_COLUMNS else NARROW_COLUMNS
                                 PanelButtons(folder, snapshot.profile, snapshot.busy != null, onIntent, startFocus, columns)
                             }
-                            PanelOutcome(snapshot.lastOutcome, snapshot.busy?.command)
+                            PanelOutcome(snapshot.lastOutcome, snapshot.busy?.command, state.appNames)
                         }
                     }
                 }
@@ -239,14 +241,16 @@ private fun PanelMetric(label: String, value: String?, color: Color, modifier: M
     }
 }
 
+/** The running command, or the last one's result: in the script's own words (apps by [appNames]) when it wrote some. */
 @Composable
-private fun PanelOutcome(outcome: CommandOutcome?, busy: ScriptCommandSpec?) {
+private fun PanelOutcome(outcome: CommandOutcome?, busy: ScriptCommandSpec?, appNames: Map<String, String>) {
     val colors = ThorSmTheme.colors
+    val scriptText = outcome?.scriptText?.let { withAppNames(it, appNames) }
     val text = when {
         busy != null -> stringResource(R.string.panel_busy, commandLabel(busy).resolve())
         outcome is CommandOutcome.Done && outcome.command.kind == CommandKind.REPORT -> stringResource(R.string.panel_report_ready)
-        outcome is CommandOutcome.Done -> outcome.status?.state ?: stringResource(R.string.outcome_done, commandLabel(outcome.command).resolve(), outcome.folder)
-        outcome is CommandOutcome.Failed -> outcome.message.resolve()
+        outcome is CommandOutcome.Done -> scriptText ?: stringResource(R.string.outcome_done, commandLabel(outcome.command).resolve(), outcome.folder)
+        outcome is CommandOutcome.Failed -> scriptText ?: outcome.message.resolve()
         else -> null
     } ?: return
     Text(
@@ -350,6 +354,20 @@ private val PREVIEW_SAVE_SNAPSHOT = PreviewData.snapshot.copy(
 private fun ControlPanelPreview() {
     PreviewSurface {
         ControlPanel(ControlUiState(PreviewData.snapshot, PREVIEW_MEMORY), {}, ScriptSwitcherUiState("aynramscript", PREVIEW_SCRIPTS), {})
+    }
+}
+
+@BottomScreenPreviews
+@Composable
+private fun ControlPanelAppNamesPreview() {
+    PreviewSurface {
+        val outcome = CommandOutcome.Done("8.3-16gb", AynRamScriptCommands.START_PLUS, PreviewData.watchingStatus)
+        ControlPanel(
+            ControlUiState(PreviewData.snapshot.copy(lastOutcome = outcome), PREVIEW_MEMORY, appNames = PreviewData.appNames),
+            {},
+            ScriptSwitcherUiState("aynramscript", PREVIEW_SCRIPTS),
+            {},
+        )
     }
 }
 

@@ -79,19 +79,20 @@ fun ManualRunDialog(run: ManualRun, statusFile: String, onCancel: () -> Unit, mo
     }
 }
 
-/** The result of the last command, with a dismiss button. */
+/** The result of the last command, with a dismiss button. The script's own words name apps by [appNames]. */
 @Composable
-fun OutcomeBanner(outcome: CommandOutcome, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun OutcomeBanner(outcome: CommandOutcome, appNames: Map<String, String>, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val colors = ThorSmTheme.colors
+    val scriptText = outcome.scriptText?.let { withAppNames(it, appNames) }
     val (title, detail, color) = when (outcome) {
         is CommandOutcome.Done -> Triple(
             stringResource(R.string.outcome_done, commandLabel(outcome.command).resolve(), outcome.folder),
-            outcome.status?.state,
+            scriptText,
             colors.success,
         )
         is CommandOutcome.Failed -> Triple(
             stringResource(R.string.outcome_failed, commandLabel(outcome.command).resolve(), outcome.folder),
-            outcome.message.resolve(),
+            scriptText ?: outcome.message.resolve(),
             colors.danger,
         )
     }
@@ -110,6 +111,19 @@ private fun OutcomeBannerPreview() {
     PreviewSurface {
         OutcomeBanner(
             CommandOutcome.Done("8.3-16gb", AynRamScriptCommands.START_PLUS, StatusFile(null, "running (pid 28149), plus", false, "")),
+            appNames = emptyMap(),
+            onDismiss = {},
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun OutcomeBannerAppNamesPreview() {
+    PreviewSurface {
+        OutcomeBanner(
+            CommandOutcome.Done("8.6-auto", AynRamScriptCommands.START_PLUS, PreviewData.watchingStatus),
+            appNames = PreviewData.appNames,
             onDismiss = {},
         )
     }
@@ -119,7 +133,11 @@ private fun OutcomeBannerPreview() {
 @Composable
 private fun OutcomeBannerFailedPreview() {
     PreviewSurface {
-        OutcomeBanner(CommandOutcome.Failed("8.3-16gb", AynRamScriptCommands.STOP, UiText.Raw("stop failed: pid 1 is still there")), onDismiss = {})
+        OutcomeBanner(
+            CommandOutcome.Failed("8.3-16gb", AynRamScriptCommands.STOP, UiText.Raw("stop failed: pid 1 is still there")),
+            appNames = emptyMap(),
+            onDismiss = {},
+        )
     }
 }
 
