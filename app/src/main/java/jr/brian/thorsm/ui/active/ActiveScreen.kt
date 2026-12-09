@@ -45,15 +45,18 @@ import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.tools.AppsPickerPane
+import jr.brian.thorsm.ui.tools.EmulatorsPickerPane
 import jr.brian.thorsm.ui.tools.ToolsIntent
 import jr.brian.thorsm.ui.tools.ToolsUiState
 import jr.brian.thorsm.ui.tools.WatchedAppsCard
+import jr.brian.thorsm.ui.tools.WatchedEmulatorsCard
 import jr.brian.thorsm.ui.top.SectionPane
 import java.time.LocalDateTime
 
 /**
  * Which version is active, which ran last, whether it runs, and the controls for it. The watched apps come first,
- * then the controls; the apps picker replaces the pane, and closing it puts focus back on Choose apps.
+ * then the controls, then the watched emulators (a longer card, so it doesn't push the controls down). A picker
+ * replaces the pane, and closing it puts focus back on the button that opened it.
  */
 @Composable
 fun ActiveScreen(
@@ -68,18 +71,26 @@ fun ActiveScreen(
     val snapshot = state.snapshot
     val capabilities = snapshot.profile.capabilities
     val appsButton = remember { FocusRequester() }
-    var returnFocus by remember { mutableStateOf(false) }
-    val picker = tools.local.apps
-    if (picker != null) {
-        returnFocus = true
-        AppsPickerPane(picker, onToolsIntent, onLeaveLeft, modifier)
+    val emulatorsButton = remember { FocusRequester() }
+    var returnFocus by remember { mutableStateOf<FocusRequester?>(null) }
+    val appsPicker = tools.local.apps
+    val emulatorsPicker = tools.local.emulators
+    if (appsPicker != null) {
+        returnFocus = appsButton
+        AppsPickerPane(appsPicker, onToolsIntent, onLeaveLeft, modifier)
         CommandDialogs(state, onIntent)
         return
     }
-    if (returnFocus) {
-        LaunchedEffect(Unit) {
-            runCatching { appsButton.requestFocus() }
-            returnFocus = false
+    if (emulatorsPicker != null) {
+        returnFocus = emulatorsButton
+        EmulatorsPickerPane(emulatorsPicker, onToolsIntent, onLeaveLeft, modifier)
+        CommandDialogs(state, onIntent)
+        return
+    }
+    returnFocus?.let { target ->
+        LaunchedEffect(target) {
+            runCatching { target.requestFocus() }
+            returnFocus = null
         }
     }
     SectionPane(onLeaveLeft, sectionHints(), modifier) {
@@ -97,6 +108,16 @@ fun ActiveScreen(
                     WatchedAppsCard(tools.watched, enabled = snapshot.busy == null, onOpen = { onToolsIntent(ToolsIntent.OpenApps) }, openButton = appsButton)
                 }
                 ActiveControls(target, snapshot, onIntent)
+                if (capabilities.watchedEmulators) {
+                    WatchedEmulatorsCard(
+                        emulators = tools.watchedEmulators,
+                        scriptName = snapshot.profile.name,
+                        saved = tools.local.emulatorsSaved,
+                        enabled = snapshot.busy == null,
+                        onOpen = { onToolsIntent(ToolsIntent.OpenEmulators) },
+                        openButton = emulatorsButton,
+                    )
+                }
             }
             ActiveCard(snapshot.active, snapshot.rootAvailable, showMode = capabilities.modes)
             LastRanCard(snapshot.active.lastRanFolder, snapshot.active.lastRanAt)

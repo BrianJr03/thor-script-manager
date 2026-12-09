@@ -3,9 +3,10 @@
 ## [Unreleased]
 
 ### Added
-- ThorSM can now install and run SaveScript, which keeps versioned backups of emulator saves, next to AynRamScript.
+- ThorSM can now install and run SaveScript, which keeps versioned backups of emulator data, next to AynRamScript.
 - The bottom screen shows every script and whether it's running, and switches scripts from there.
 - ThorSM now tells you when a script stopped unexpectedly, can start it again with one tap, and can restart it for you.
+- SaveScript has a Watched emulators section to choose which emulators it backs up.
 
 ### Changed
 - Versions is now Browse: see every script ThorSM supports with its latest release, and open one to install or manage its versions.

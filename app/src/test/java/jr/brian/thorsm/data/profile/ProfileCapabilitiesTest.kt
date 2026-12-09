@@ -12,6 +12,7 @@ class ProfileCapabilitiesTest {
         assertEquals(
             ProfileCapabilities(
                 watchedApps = true,
+                watchedEmulators = false,
                 liveMemory = true,
                 modes = true,
                 performanceLog = true,
@@ -27,6 +28,7 @@ class ProfileCapabilitiesTest {
     fun `a script without the files or commands gets none of the RAM-only parts`() {
         val caps = TestProfiles.OTHER.capabilities
         assertFalse(caps.watchedApps)
+        assertFalse(caps.watchedEmulators)
         assertFalse(caps.liveMemory)
         assertFalse(caps.modes)
         assertFalse(caps.performanceLog)
@@ -50,5 +52,31 @@ class ProfileCapabilitiesTest {
         assertFalse(ayn.copy(commands = ayn.commands - AynRamScriptCommands.UNINSTALL).capabilities.uninstall)
         // Report alone still gives Tools something to show.
         assertTrue(ayn.copy(appsListFile = null).capabilities.tools)
+    }
+
+    @Test
+    fun `watched emulators follow the watch list, never the profile id`() {
+        val spec = WatchListSpec(enabledKey = "ENABLED", itemPrefix = "EMU_", emptyMeansAll = true)
+        assertTrue(SaveScriptProfile.capabilities.watchedEmulators)
+        assertFalse(SaveScriptProfile.copy(watchList = null).capabilities.watchedEmulators)
+        // Nowhere to write the list.
+        assertFalse(SaveScriptProfile.copy(config = null).capabilities.watchedEmulators)
+        // Any profile with a watch list gets it, and it alone gives Tools something to show.
+        val other = TestProfiles.OTHER.copy(watchList = spec)
+        assertTrue(other.capabilities.watchedEmulators)
+        assertTrue(other.capabilities.tools)
+        // AynRamScript's watched apps don't depend on it.
+        assertTrue(AynRamScriptProfile.copy(watchList = spec).capabilities.watchedApps)
+        assertTrue(SaveScriptProfile.copy(reportFile = null).capabilities.tools)
+    }
+
+    @Test
+    fun `a watch list's keys must be plain config keys`() {
+        val bad = listOf(
+            WatchListSpec(enabledKey = "ENABLED;reboot", itemPrefix = "EMU_", emptyMeansAll = true),
+            WatchListSpec(enabledKey = "ENABLED", itemPrefix = "EMU.*", emptyMeansAll = true),
+            WatchListSpec(enabledKey = "", itemPrefix = "EMU_", emptyMeansAll = true),
+        )
+        bad.forEach { assertTrue(it.toString(), ProfileValidator.problems(SaveScriptProfile.copy(watchList = it)).isNotEmpty()) }
     }
 }

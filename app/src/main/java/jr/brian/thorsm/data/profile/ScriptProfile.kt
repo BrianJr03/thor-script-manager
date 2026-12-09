@@ -40,6 +40,8 @@ data class ScriptProfile(
     val userFiles: List<String>,
     val status: StatusSpec,
     val config: ConfigSpec?,
+    /** The list in [config] that picks which of its apps the script watches, e.g. SaveScript's emulators. */
+    val watchList: WatchListSpec?,
     /** Written by the report command. */
     val reportFile: String?,
     /** Written by the apps command: the installed packages, for the watched-apps picker. */
@@ -121,6 +123,17 @@ enum class LogFormat {
 
 /** The user's `KEY=value` settings file, and the example it starts from. */
 data class ConfigSpec(val file: String, val example: String?)
+
+/**
+ * A watch list in the settings file: one `<itemPrefix><id>="<package>|..."` line per app the script knows, and an
+ * [enabledKey] line with the ids it acts on, separated by commas (SaveScript: `ENABLED=` and `EMU_<id>=` lines).
+ */
+data class WatchListSpec(
+    val enabledKey: String,
+    val itemPrefix: String,
+    /** An empty (or missing) [enabledKey] means every item; otherwise it means none. */
+    val emptyMeansAll: Boolean,
+)
 
 /** A `KEY=value` line in one of the script's files, e.g. `VERSION=` in dropcache_body.sh. */
 data class KeyedValue(val file: String, val key: String)

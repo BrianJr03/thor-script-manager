@@ -5,6 +5,8 @@ import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.ShellSafe
 import jr.brian.thorsm.data.conf.AppsListParser
 import jr.brian.thorsm.data.conf.ConfEditor
+import jr.brian.thorsm.data.conf.WatchList
+import jr.brian.thorsm.data.conf.WatchListParser
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.KeyedValue
 import jr.brian.thorsm.data.profile.ScriptProfile
@@ -142,6 +144,60 @@ class VersionFolders(
     suspend fun installedApps(folder: String): List<String> =
         profile.appsListFile?.let { readFile(folder, it) }?.let(AppsListParser::parse).orEmpty()
 
+    /**
+     * [folder]'s watch list, from its settings file or, without one, the example (the file the script then reads).
+     * Null when the profile has no watch list or the folder has neither file.
+     */
+    suspend fun watchList(folder: String): WatchList? = withContext(io) {
+        val spec = profile.watchList ?: return@withContext null
+        val dir = folder(folder)
+        val conf = config?.let { File(dir, it.file) }?.takeIf { it.isFile } ?: config?.example?.let { File(dir, it) }
+        conf?.let(::readText)?.let { WatchListParser.parse(it, spec) }
+    }
+
+    /**
+     * Sets the watch list's enabled line in [folder]'s settings file to [ids]. Without the file, it starts as a copy of
+     * the example, so every comment and item line comes along and only the enabled line differs. Fails rather than
+     * write a file with no item lines, which the script would read instead of the example.
+     */
+    suspend fun writeWatchList(folder: String, ids: List<String>): Result<Unit> = withContext(io) {
+        runCatching {
+            val spec = requireNotNull(profile.watchList) { "${profile.id} has no watch list" }
+            val files = requireNotNull(config) { "${profile.id} has no settings file" }
+            // Empty means every item to the script, so an empty choice would turn them all on.
+            require(ids.isNotEmpty() || !spec.emptyMeansAll) { "nothing to enable" }
+            val dir = folder(folder)
+            val conf = File(dir, files.file)
+            val base = when {
+                conf.isFile -> conf.readText()
+                else -> {
+                    val example = files.example?.let { File(dir, it) }?.takeIf { it.isFile }
+                    requireNotNull(example) { "${files.file} and its example are both missing" }.readText()
+                }
+            }
+            writeAtomically(conf, WatchListParser.withEnabled(base, spec, ids))
+            // The watcher reloads when the file's modified time or size changes. On shared storage the renamed file kept
+            // the time of an earlier save, so a change of the same size could go unseen: set it explicitly.
+            if (!conf.setLastModified(System.currentTimeMillis())) {
+                AppLog.w(TAG) { "could not set the modified time of $conf" }
+            }
+        }
+    }
+
+    /**
+     * Writes [file] through a temporary file next to it and a rename, so a script reading it while it is written sees
+     * the old or the new text, never half of it. Falls back to a plain write where the rename is refused.
+     */
+    private fun writeAtomically(file: File, text: String) {
+        val temp = File(file.parentFile, ".${file.name}$TEMP_SUFFIX")
+        temp.writeText(text)
+        if (!temp.renameTo(file)) {
+            AppLog.w(TAG) { "rename to $file refused; writing it in place" }
+            temp.delete()
+            file.writeText(text)
+        }
+    }
+
     private fun readText(file: File): String? =
         if (!file.isFile) {
             null
@@ -166,6 +222,7 @@ class VersionFolders(
         private const val TAG = "VersionFolders"
         private const val MD5 = "MD5"
         private const val BUFFER_SIZE = 64 * 1024
+        private const val TEMP_SUFFIX = ".tmp"
 
         /** Name used for a manual install at Download/AYNRAMSCRIPT. */
         val LEGACY_FOLDER: String = requireNotNull(AynRamScriptProfile.legacyFolder)

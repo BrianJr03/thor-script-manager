@@ -7,6 +7,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import jr.brian.thorsm.R
+import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ReportText
@@ -15,6 +16,7 @@ import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.apps.AppEntry
 import jr.brian.thorsm.data.apps.AppLabels
 import jr.brian.thorsm.data.profile.CommandKind
+import jr.brian.thorsm.data.profile.capabilities
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +44,9 @@ data class AppsPicker(
 data class ToolsLocal(
     val showReport: Boolean = false,
     val apps: AppsPicker? = null,
+    val emulators: EmulatorsPicker? = null,
+    /** The emulators picker saved; the card says when the script picks it up. Cleared when the picker opens again. */
+    val emulatorsSaved: Boolean = false,
     val message: UiText? = null,
     /** Shown in the report viewer when Share failed; cleared when the viewer opens or closes. */
     val shareError: UiText? = null,
@@ -53,6 +58,8 @@ data class ToolsUiState(
     val local: ToolsLocal = ToolsLocal(),
     /** The installed apps in the target version's APPS line, by name: the Watched apps card shows their icons. */
     val watched: List<AppEntry> = emptyList(),
+    /** The emulators the target version's watch list backs up, installed first; null until it has been read. */
+    val watchedEmulators: List<WatchedEmulator>? = null,
 ) {
     val folder: String? get() = snapshot.targetFolder
 }
@@ -67,6 +74,10 @@ sealed interface ToolsIntent {
     data object SaveApps : ToolsIntent
     data object Restart : ToolsIntent
     data object CloseApps : ToolsIntent
+    data object OpenEmulators : ToolsIntent
+    data class ToggleEmulator(val id: String) : ToolsIntent
+    data object SaveEmulators : ToolsIntent
+    data object CloseEmulators : ToolsIntent
     data object DismissMessage : ToolsIntent
 }
 
@@ -81,13 +92,16 @@ class ToolsViewModel @AssistedInject constructor(
     private val folders = services.folders
     private val local = MutableStateFlow(ToolsLocal())
     private val watched = MutableStateFlow<List<AppEntry>>(emptyList())
+    private val watchedEmulators = MutableStateFlow<List<WatchedEmulator>?>(null)
+    private val hasWatchList = repository.profile.capabilities.watchedEmulators
 
-    val state: StateFlow<ToolsUiState> = combine(repository.state, repository.report, local, watched) { s, r, l, w ->
-        ToolsUiState(s, r, l, w)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-        // Start from what is already known, so the first frame isn't an empty section.
-        ToolsUiState(repository.state.value, repository.report.value, local.value, watched.value),
-    )
+    val state: StateFlow<ToolsUiState> =
+        combine(repository.state, repository.report, local, watched, watchedEmulators) { s, r, l, w, e ->
+            ToolsUiState(s, r, l, w, e)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            // Start from what is already known, so the first frame isn't an empty section.
+            ToolsUiState(repository.state.value, repository.report.value, local.value, watched.value, watchedEmulators.value),
+        )
 
     init {
         viewModelScope.launch {
@@ -96,6 +110,10 @@ class ToolsViewModel @AssistedInject constructor(
         viewModelScope.launch {
             repository.state.map { it.targetFolder }.distinctUntilChanged().collect { folder ->
                 watched.value = folder?.let { loadWatched(it) }.orEmpty()
+                if (hasWatchList) {
+                    local.update { it.copy(emulatorsSaved = false) }
+                    watchedEmulators.value = folder?.let { loadWatchedEmulators(it) }.orEmpty()
+                }
             }
         }
         // Runs without root finish when the status file changes; react to the outcome either way.
@@ -133,6 +151,15 @@ class ToolsViewModel @AssistedInject constructor(
             ToolsIntent.SaveApps -> saveApps()
             ToolsIntent.Restart -> restart()
             ToolsIntent.CloseApps -> local.update { it.copy(apps = null) }
+            ToolsIntent.OpenEmulators -> folder?.let { openEmulators(it) }
+            is ToolsIntent.ToggleEmulator -> local.update { l ->
+                val picker = l.emulators?.takeIf { !it.saving } ?: return@update l
+                val selected = if (intent.id in picker.selected) picker.selected - intent.id else picker.selected + intent.id
+                l.copy(emulators = picker.copy(selected = selected, error = null))
+            }
+            ToolsIntent.SaveEmulators -> saveEmulators()
+            // Nothing was written: the file stays as it was.
+            ToolsIntent.CloseEmulators -> local.update { it.copy(emulators = null) }
             ToolsIntent.DismissMessage -> local.update { it.copy(message = null) }
         }
     }
@@ -182,6 +209,62 @@ class ToolsViewModel @AssistedInject constructor(
 
     private suspend fun loadWatched(folder: String): List<AppEntry> = labels.installed(folders.watchedApps(folder))
 
+    private fun openEmulators(folder: String) {
+        val config = repository.profile.config ?: return
+        val spec = repository.profile.watchList ?: return
+        local.update { it.copy(emulators = EmulatorsPicker(folder, config.file, spec.enabledKey), emulatorsSaved = false) }
+        viewModelScope.launch {
+            val list = folders.watchList(folder)
+            val createsFrom = config.example.takeIf { folders.firstExisting(folder, listOf(config.file)) == null }
+            val items = list?.items.orEmpty()
+            val emulators = items.named(appNames(items.map { it.packageName }))
+            local.update { l ->
+                val picker = l.emulators?.takeIf { it.folder == folder && it.loading } ?: return@update l
+                l.copy(
+                    emulators = picker.copy(
+                        createsFrom = createsFrom,
+                        loading = false,
+                        emulators = emulators,
+                        selected = list?.enabled?.map { it.id }?.toSet().orEmpty(),
+                        order = items.map { it.id },
+                        unknown = list?.unknown.orEmpty(),
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun saveEmulators() {
+        val picker = local.value.emulators?.takeIf { it.canSave } ?: return
+        local.update { it.copy(emulators = picker.copy(saving = true, error = null)) }
+        viewModelScope.launch {
+            folders.writeWatchList(picker.folder, picker.toWrite)
+                .onSuccess {
+                    local.update { it.copy(emulators = null, emulatorsSaved = true) }
+                    watchedEmulators.value = loadWatchedEmulators(picker.folder)
+                }
+                .onFailure { e ->
+                    AppLog.w(TAG, e) { "could not save the watch list of ${picker.folder}" }
+                    local.update { l ->
+                        val error = UiText.Res(R.string.emulators_save_failed, listOf(picker.file, e.message.orEmpty()))
+                        l.copy(emulators = l.emulators?.copy(saving = false, error = error))
+                    }
+                }
+            // A new settings file changes what the version folder holds.
+            repository.refresh()
+        }
+    }
+
+    /** The target version's enabled emulators, named, installed first. Empty without a watch list. */
+    private suspend fun loadWatchedEmulators(folder: String): List<WatchedEmulator> {
+        val enabled = folders.watchList(folder)?.enabled.orEmpty()
+        return enabled.named(appNames(enabled.map { it.packageName }))
+    }
+
+    /** The name of each of [packages] that is installed here, by package. */
+    private suspend fun appNames(packages: List<String>): Map<String, String> =
+        labels.installed(packages.distinct()).associate { it.packageName to it.label }
+
     /** Starts the version again the way it was last started, so it reads the new APPS line. */
     private fun restart() {
         val picker = local.value.apps ?: return
@@ -201,6 +284,7 @@ class ToolsViewModel @AssistedInject constructor(
     }
 
     private companion object {
+        const val TAG = "ToolsViewModel"
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
