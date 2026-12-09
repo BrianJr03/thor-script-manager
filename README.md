@@ -139,6 +139,11 @@ On the AYN Thor, ThorSM runs commands through the firmware's `PServerBinder` ser
 `VendorRootShell`): service `PServerBinder`, transaction `0`, request `[command, waitFlag]`, reply as UTF-8 bytes. A
 command is `sh '<version folder>/dropcache_ctl.sh' start plus|start|stop|report|apps|autostart on|off|uninstall`.
 
+From 8.5, `start` opens AynRamScript's own window (`dropcache_picker.dex`, watched apps and autostart) and waits up to
+200 seconds for an answer; no argument or `dropcache.conf` setting skips it. When the version folder has that file,
+ThorSM runs Start in the background (`... start plus > /dev/null 2>&1 &`), asks the user to answer the window, and
+watches `dropcache_status.txt` for the result, the same way as the fallback below.
+
 PServerBinder limits, measured on a Thor (firmware 1.0.0.377): it returns only the first line of stdout, cut at 64 KiB,
 and a command of much more than 256 characters returns nothing. ThorSM keeps each command short, runs longer ones
 from a script in its private files, joins multi-line output into one line (`tr '\n' '\036'`), and reads the log in

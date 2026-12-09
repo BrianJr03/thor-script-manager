@@ -4,6 +4,7 @@
 
 ### Fixed
 - Files picked in Run script as Root now work for AynRamScript 8.6 and later. Reinstall a version installed before this fix to repair its files.
+- Start for AynRamScript 8.5 and later no longer leaves ThorSM waiting: it says to answer the script's own window and shows the result once you do.
 
 ## [1.3.0] - 2026-12-08
 
