@@ -265,6 +265,7 @@
     <string name="tools_apps_save_failed">Could not save dropcache.conf: %1$s</string>
     <string name="report_title">Report for %1$s</string>
     <string name="report_share_title">Share report</string>
+    <string name="report_share_failed">Could not share the report for %1$s.</string>
     <string name="apps_title">Watched apps</string>
     <string name="apps_subtitle">Saved to the APPS line of %1$s/dropcache.conf</string>
     <string name="apps_save">Save</string>

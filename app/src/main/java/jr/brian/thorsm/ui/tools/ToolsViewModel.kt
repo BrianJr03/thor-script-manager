@@ -43,6 +43,8 @@ data class ToolsLocal(
     val showReport: Boolean = false,
     val apps: AppsPicker? = null,
     val message: UiText? = null,
+    /** Shown in the report viewer when Share failed; cleared when the viewer opens or closes. */
+    val shareError: UiText? = null,
 )
 
 data class ToolsUiState(
@@ -59,6 +61,7 @@ sealed interface ToolsIntent {
     data object RunReport : ToolsIntent
     data object OpenReport : ToolsIntent
     data object CloseReport : ToolsIntent
+    data class ShareFailed(val folder: String) : ToolsIntent
     data object OpenApps : ToolsIntent
     data class ToggleApp(val app: String) : ToolsIntent
     data object SaveApps : ToolsIntent
@@ -116,8 +119,11 @@ class ToolsViewModel @AssistedInject constructor(
         val folder = repository.state.value.targetFolder
         when (intent) {
             ToolsIntent.RunReport -> runKind(folder, CommandKind.REPORT)
-            ToolsIntent.OpenReport -> local.update { it.copy(showReport = true) }
-            ToolsIntent.CloseReport -> local.update { it.copy(showReport = false) }
+            ToolsIntent.OpenReport -> local.update { it.copy(showReport = true, shareError = null) }
+            ToolsIntent.CloseReport -> local.update { it.copy(showReport = false, shareError = null) }
+            is ToolsIntent.ShareFailed -> local.update {
+                it.copy(shareError = UiText.Res(R.string.report_share_failed, listOf(intent.folder)))
+            }
             ToolsIntent.OpenApps -> folder?.let { openApps(it) }
             is ToolsIntent.ToggleApp -> local.update { l ->
                 val picker = l.apps ?: return@update l

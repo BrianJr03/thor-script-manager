@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.AppLog
+import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.ReportText
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.ControlsCard
@@ -77,9 +78,16 @@ fun ReportCard(
 
 /**
  * The report, full height. The text box takes focus so D-pad up/down scroll it a step at a time; B / Back closes.
+ * [shareError] shows under the title when Share failed.
  */
 @Composable
-fun ReportViewer(report: ReportText, onShare: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun ReportViewer(
+    report: ReportText,
+    shareError: UiText?,
+    onShare: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
     val scroll = rememberScrollState()
@@ -95,6 +103,7 @@ fun ReportViewer(report: ReportText, onShare: () -> Unit, onClose: () -> Unit, m
             ThorButton(stringResource(R.string.action_share), onShare, icon = Icons.Filled.Share)
             ThorButton(stringResource(R.string.action_close), onClose)
         }
+        shareError?.let { Text(it.resolve(), style = ThorSmTheme.type.body, color = colors.danger) }
         Box(
             Modifier
                 .weight(1f)
@@ -132,8 +141,10 @@ fun ReportViewer(report: ReportText, onShare: () -> Unit, onClose: () -> Unit, m
     }
 }
 
-fun shareReport(context: Context, file: File) {
+/** Opens the share sheet for the report [file]. False when it can't, which is logged. */
+fun shareReport(context: Context, file: File): Boolean =
     runCatching {
+        check(file.isFile) { "no report at $file" }
         val uri = FileProvider.getUriForFile(context, context.packageName + FILE_PROVIDER_SUFFIX, file)
         val send = Intent(Intent.ACTION_SEND)
             .setType(MIME_TEXT)
@@ -141,8 +152,7 @@ fun shareReport(context: Context, file: File) {
             .putExtra(Intent.EXTRA_SUBJECT, file.name)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(Intent.createChooser(send, context.getString(R.string.report_share_title)))
-    }.onFailure { AppLog.w(TAG, it) { "share failed for $file" } }
-}
+    }.onFailure { AppLog.w(TAG, it) { "share failed for $file" } }.isSuccess
 
 const val FILE_PROVIDER_SUFFIX = ".files"
 private const val MIME_TEXT = "text/plain"
@@ -152,9 +162,24 @@ private const val TAG = "Report"
 @Composable
 private fun ReportViewerPreview() {
     PreviewSurface {
-        ReportViewer(ReportText("8.3-16gb", "AYNRAMSCRIPT report, 2026-12-07 11:12:30\n\n== state\nrunning (pid 28149)", 0), {}, {})
+        ReportViewer(PREVIEW_REPORT, shareError = null, onShare = {}, onClose = {})
     }
 }
+
+@ThemePreviews
+@Composable
+private fun ReportViewerShareFailedPreview() {
+    PreviewSurface {
+        ReportViewer(
+            PREVIEW_REPORT,
+            shareError = UiText.Res(R.string.report_share_failed, listOf(PREVIEW_REPORT.folder)),
+            onShare = {},
+            onClose = {},
+        )
+    }
+}
+
+private val PREVIEW_REPORT = ReportText("8.3-16gb", "AYNRAMSCRIPT report, 2026-12-07 11:12:30\n\n== state\nrunning (pid 28149)", 0)
 
 @ThemePreviews
 @Composable
