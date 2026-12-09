@@ -484,4 +484,5 @@
     <string name="panel_scripts_collapsed">Collapsed</string>
     <string name="panel_script_showing">Showing</string>
     <string name="panel_script_row_showing">%1$s, %2$s, showing now</string>
+    <string name="panel_script_row_games">%1$s, games to choose</string>
 </resources>

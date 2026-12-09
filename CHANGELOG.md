@@ -10,6 +10,7 @@
 - Release notes in Browse show in full and scroll with touch or the right stick.
 - Choose which games SaveScript backs up for each emulator.
 - The bottom screen says when games aren't backed up yet.
+- The bottom screen's script list shows when SaveScript's games need choosing.
 - After installing a new version, ThorSM tells you the old one keeps running until you start the new one, and offers to start it, or hide the notice until a newer version.
 
 ### Changed

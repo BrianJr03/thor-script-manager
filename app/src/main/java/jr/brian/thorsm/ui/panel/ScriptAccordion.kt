@@ -209,11 +209,12 @@ private fun AccordionRow(
     val shape = ThorSmTheme.shapes.control
     val focused = focusState()
     val status = runningLabel(option.running, option.stoppedUnexpectedly)
-    val description = stringResource(
+    val row = stringResource(
         if (current) R.string.panel_script_row_showing else R.string.switcher_row_description,
         option.name,
         status,
     )
+    val description = if (option.gamesToChoose) stringResource(R.string.panel_script_row_games, row) else row
     Column(modifier.fillMaxWidth()) {
         Box(
             Modifier
@@ -243,12 +244,19 @@ private fun AccordionRow(
         ) {
             StatusDot(option.running, stoppedUnexpectedly = option.stoppedUnexpectedly)
             ScriptNameAndVersion(option, Modifier.weight(1f))
+            if (option.gamesToChoose) GamesToChooseMarker()
             if (current) {
                 Text(stringResource(R.string.panel_script_showing), style = ThorSmTheme.type.label, color = colors.accentFocused)
             }
             RunningPill(option.running, stoppedUnexpectedly = option.stoppedUnexpectedly)
         }
     }
+}
+
+/** Gold "Choose games" on a script whose games need the user (SaveScript), as the Watched emulators card says it. */
+@Composable
+private fun GamesToChooseMarker(modifier: Modifier = Modifier) {
+    Text(stringResource(R.string.games_choose), style = ThorSmTheme.type.label, color = ThorSmTheme.colors.warning, modifier = modifier)
 }
 
 /** The name, shortened when it doesn't fit, with the version right after it. */
@@ -290,6 +298,15 @@ private fun ScriptAccordionCollapsedPreview() {
 private fun ScriptAccordionExpandedPreview() {
     PreviewSurface {
         ScriptAccordion(ScriptSwitcherUiState("aynramscript", PREVIEW_SCRIPTS, open = true), PREVIEW_DETAIL, onIntent = {})
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ScriptAccordionGamesToChoosePreview() {
+    PreviewSurface {
+        val scripts = listOf(PREVIEW_SCRIPTS[0], PREVIEW_SCRIPTS[1].copy(gamesToChoose = true))
+        ScriptAccordion(ScriptSwitcherUiState("aynramscript", scripts, open = true), PREVIEW_DETAIL, onIntent = {})
     }
 }
 
