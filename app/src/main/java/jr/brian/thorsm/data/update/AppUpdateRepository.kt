@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import jr.brian.thorsm.BuildConfig
 import jr.brian.thorsm.core.AppLog
+import jr.brian.thorsm.core.ShellSafe
 import jr.brian.thorsm.data.github.AppRelease
 import jr.brian.thorsm.data.github.AppVersion
 import jr.brian.thorsm.data.github.GitHubReleasesClient
@@ -105,7 +106,7 @@ class AppUpdateRepository @Inject constructor(
             withContext(io) { apk.setReadable(true, false) }
             // pm install stops this app; the same root shell then starts it again.
             val component = "${context.packageName}/${MAIN_ACTIVITY}"
-            val output = root.exec("pm install -r '${apk.absolutePath}' && am start -n $component")
+            val output = root.exec("pm install -r ${ShellSafe.quote(apk.absolutePath)} && am start -n $component")
             // Still running here means pm install refused (it ends this process when it works). Its first output line
             // ("Failure [INSTALL_FAILED_...]") is the reason.
             val reason = output.fold({ it.lineSequence().firstOrNull().orEmpty() }, { it.message.orEmpty() })

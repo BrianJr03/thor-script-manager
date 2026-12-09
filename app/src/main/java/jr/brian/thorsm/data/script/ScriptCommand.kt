@@ -1,5 +1,7 @@
 package jr.brian.thorsm.data.script
 
+import jr.brian.thorsm.core.ShellSafe
+
 /**
  * A dropcache_ctl.sh command. [args] go after the script path; [launchers] are the files to pick without root, the
  * first one a version folder has wins (releases renamed and dropped some launchers over time).
@@ -17,5 +19,5 @@ enum class ScriptCommand(val args: String, val launchers: List<String>) {
     val isStart: Boolean get() = this == START_PLUS || this == START
 
     /** The shell line that runs this command for the version in [shellFolder]. */
-    fun shellLine(shellFolder: String): String = "sh '$shellFolder/${ScriptFiles.CTL}' $args"
+    fun shellLine(shellFolder: String): String = "sh ${ShellSafe.quote("$shellFolder/${ScriptFiles.CTL}")} $args"
 }

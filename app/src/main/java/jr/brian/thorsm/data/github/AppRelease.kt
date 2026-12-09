@@ -1,5 +1,6 @@
 package jr.brian.thorsm.data.github
 
+import jr.brian.thorsm.core.ShellSafe
 import org.json.JSONObject
 
 /** A release of ThorSM itself, with its APK. */
@@ -23,7 +24,8 @@ object AppReleaseParser {
         val assets = o.optJSONArray("assets")
         val apk = (0 until (assets?.length() ?: 0))
             .mapNotNull { assets?.optJSONObject(it) }
-            .firstOrNull { it.optString("name").endsWith(APK_EXTENSION) }
+            // The name becomes a file name in the cache and part of the root `pm install` command.
+            .firstOrNull { it.optString("name").let { name -> name.endsWith(APK_EXTENSION) && ShellSafe.isSafeName(name) } }
             ?: error("release $tag has no APK")
         return AppRelease(
             tag = tag,

@@ -1,6 +1,7 @@
 package jr.brian.thorsm.data.github
 
 import jr.brian.thorsm.BuildConfig
+import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -15,7 +16,9 @@ import javax.inject.Singleton
 @Singleton
 class GitHubReleasesClient @Inject constructor(@param:IoDispatcher private val io: CoroutineDispatcher) {
 
-    suspend fun releases(): Result<List<Release>> = getJson(RELEASES_URL).mapCatching(ReleaseJsonParser::parse)
+    suspend fun releases(): Result<List<Release>> = getJson(RELEASES_URL).mapCatching { json ->
+        ReleaseJsonParser.parse(json) { reason -> AppLog.w(TAG) { "skipped $reason: not a safe folder or file name" } }
+    }
 
     /** ThorSM's own latest release (not a draft or pre-release). */
     suspend fun latestAppRelease(): Result<AppRelease> = getJson(APP_LATEST_URL).mapCatching(AppReleaseParser::parse)
@@ -74,6 +77,7 @@ class GitHubReleasesClient @Inject constructor(@param:IoDispatcher private val i
     class HttpException(val code: Int) : IOException("HTTP $code")
 
     private companion object {
+        const val TAG = "GitHubReleases"
         const val RELEASES_URL = "https://api.github.com/repos/asa07-salihg/AynRamScript/releases?per_page=30"
         const val APP_LATEST_URL = "https://api.github.com/repos/BrianJr03/thor-script-manager/releases/latest"
         const val HEADER_ACCEPT = "Accept"

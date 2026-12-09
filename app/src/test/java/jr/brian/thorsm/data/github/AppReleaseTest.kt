@@ -44,4 +44,24 @@ class AppReleaseTest {
     fun `a release without an apk is refused`() {
         AppReleaseParser.parse("""{"tag_name":"v1.1.0","assets":[]}""")
     }
+
+    @Test
+    fun `an apk with an unsafe name is not picked`() {
+        val release = AppReleaseParser.parse(
+            """
+            {"tag_name":"v1.1.0","assets":[
+              {"name":"x'; reboot; '.apk","browser_download_url":"https://x/bad.apk","size":1},
+              {"name":"thorsm-1.1.0.apk","browser_download_url":"https://x/app.apk","size":2}
+            ]}
+            """.trimIndent(),
+        )
+        assertEquals("thorsm-1.1.0.apk", release.apkName)
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun `a release whose only apk has an unsafe name is refused`() {
+        AppReleaseParser.parse(
+            """{"tag_name":"v1.1.0","assets":[{"name":"../x.apk","browser_download_url":"u","size":1}]}""",
+        )
+    }
 }

@@ -1,5 +1,6 @@
 package jr.brian.thorsm.data.github
 
+import jr.brian.thorsm.core.ShellSafe
 import jr.brian.thorsm.data.script.ScriptPackage
 import org.json.JSONArray
 import java.time.Instant
@@ -20,17 +21,29 @@ data class ReleaseAsset(val name: String, val url: String, val sizeBytes: Long)
 object ReleaseJsonParser {
     private const val ASSET_EXTENSION = ".zip"
 
-    fun parse(json: String): List<Release> {
+    /**
+     * Tags and asset names become folder and file names and reach root shell commands, so a release whose tag fails
+     * [ShellSafe.isSafeName] is left out, as is an asset whose name fails it. [onSkip] hears why.
+     */
+    fun parse(json: String, onSkip: (String) -> Unit = {}): List<Release> {
         val array = JSONArray(json)
         return (0 until array.length()).mapNotNull { i ->
             val o = array.optJSONObject(i) ?: return@mapNotNull null
             if (o.optBoolean("draft")) return@mapNotNull null
             val tag = o.optString("tag_name").ifEmpty { return@mapNotNull null }
+            if (!ShellSafe.isSafeName(tag)) {
+                onSkip("release tag $tag")
+                return@mapNotNull null
+            }
             val assetsJson = o.optJSONArray("assets") ?: JSONArray()
             val assets = (0 until assetsJson.length()).mapNotNull { j ->
                 val a = assetsJson.optJSONObject(j) ?: return@mapNotNull null
                 val name = a.optString("name")
                 val pkg = packageOf(name) ?: return@mapNotNull null
+                if (!ShellSafe.isSafeName(name)) {
+                    onSkip("asset $name in $tag")
+                    return@mapNotNull null
+                }
                 pkg to ReleaseAsset(name, a.optString("browser_download_url"), a.optLong("size"))
             }.toMap()
             Release(

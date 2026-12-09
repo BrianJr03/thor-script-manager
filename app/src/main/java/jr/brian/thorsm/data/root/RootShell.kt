@@ -2,6 +2,7 @@ package jr.brian.thorsm.data.root
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import jr.brian.thorsm.core.ShellSafe
 import jr.brian.thorsm.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -51,13 +52,14 @@ class RootShell @Inject constructor(
 
     /** Reads a whole text file as root, in chunks small enough for one reply each. */
     suspend fun readFile(path: String): Result<String> {
-        val size = exec("wc -c < '$path' 2>/dev/null").getOrElse { return Result.failure(it) }.trim().toLongOrNull()
+        val quoted = ShellSafe.quote(path)
+        val size = exec("wc -c < $quoted 2>/dev/null").getOrElse { return Result.failure(it) }.trim().toLongOrNull()
             ?: return Result.success("")
         val text = StringBuilder()
         var offset = 0L
         while (offset < size) {
             val chunk = exec(
-                "tail -c +${offset + 1} '$path' | head -c $CHUNK_BYTES | tr '\\n' '\\$SEPARATOR_OCTAL'",
+                "tail -c +${offset + 1} $quoted | head -c $CHUNK_BYTES | tr '\\n' '\\$SEPARATOR_OCTAL'",
             ).getOrElse { return Result.failure(it) }
             if (chunk.isEmpty()) break
             text.append(chunk.replace(SEPARATOR, '\n'))
