@@ -58,10 +58,12 @@ class GamesRepository(
 
     /**
      * Makes [folder]'s games list again (the command has no launcher, so it needs root), then reads it. When that fails,
-     * the last list is still returned, with the reason.
+     * the last list is still returned, with the reason. The run leaves no result banner on the other screens: the
+     * games screens show it themselves.
      */
     suspend fun refresh(folder: String): GamesRead {
         val outcome = if (scripts.state.value.rootAvailable == true) scripts.run(folder, command) else null
+        if (outcome != null && scripts.state.value.lastOutcome == outcome) scripts.clearOutcome()
         val snapshot = read(folder)
         val error = when {
             outcome == null -> UiText.Res(R.string.games_needs_root)

@@ -69,6 +69,7 @@ fun ToolsScreen(
     val report = state.report
     val apps = state.local.apps
     val emulators = state.local.emulators
+    val gamesPicker = state.gamesPicker
     // The report viewer and the pickers replace this pane, taking the focused button with them. Focus goes back to
     // the button that opened them, so the gamepad never ends up with nothing focused.
     val reportButton = remember { FocusRequester() }
@@ -89,13 +90,15 @@ fun ToolsScreen(
                 modifier = modifier,
             )
         }
+        // Over Choose emulators when opened from there; its emulator gets focus back when it closes.
+        gamesPicker != null -> GamesPickerPane(gamesPicker, onIntent, onLeaveLeft, modifier)
         apps != null -> {
             returnFocus = appsButton
             AppsPickerPane(apps, onIntent, onLeaveLeft, modifier)
         }
         emulators != null -> {
             returnFocus = emulatorsButton
-            EmulatorsPickerPane(emulators, onIntent, onLeaveLeft, modifier)
+            EmulatorsPickerPane(emulators, onIntent, onLeaveLeft, modifier, games = state.gamesOverview)
         }
         else -> {
             ToolsHome(state, control, onIntent, onControl, onLeaveLeft, ToolsButtons(reportButton, appsButton, emulatorsButton), modifier)
@@ -147,6 +150,8 @@ private fun ToolsHome(
                 enabled = folder != null && !busy,
                 onOpen = { onIntent(ToolsIntent.OpenEmulators) },
                 openButton = buttons.emulators,
+                games = state.gamesOverview,
+                onGamesIntent = onIntent,
             )
         }
         val reportFile = state.snapshot.profile.reportFile

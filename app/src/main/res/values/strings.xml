@@ -65,6 +65,7 @@
     <string name="mode_basic">Basic</string>
     <string name="unit_gb">%1$.1f GB</string>
     <string name="unit_mb">%1$d MB</string>
+    <string name="unit_kb">%1$d KB</string>
     <string name="duration_hours_minutes">%1$d h %2$d min</string>
     <string name="duration_minutes">%1$d min</string>
     <string name="duration_seconds">%1$d s</string>
@@ -326,6 +327,76 @@
     <string name="games_needs_root">Listing games needs root access.</string>
     <string name="games_list_missing">%1$s wasn\'t written. Choosing games needs a newer %2$s.</string>
     <string name="games_list_unreadable">Could not read %1$s.</string>
+    <!-- Games: the watched-emulators card and Choose emulators -->
+    <string name="games_choose">Choose games</string>
+    <string name="games_no_folder_short">No save folder</string>
+    <plurals name="games_chip_count">
+        <item quantity="one">%1$d of %2$d game</item>
+        <item quantity="other">%1$d of %2$d games</item>
+    </plurals>
+    <plurals name="games_chip_new">
+        <item quantity="one">● %1$d new</item>
+        <item quantity="other">● %1$d new</item>
+    </plurals>
+    <string name="games_not_saved">Not saved</string>
+    <plurals name="games_summary_unchosen">
+        <item quantity="one">Nothing is backed up for %1$d emulator until you choose its games.</item>
+        <item quantity="other">Nothing is backed up for %1$d emulators until you choose their games.</item>
+    </plurals>
+    <plurals name="games_new_not_backed_up">
+        <item quantity="one">%1$d new game isn\'t backed up.</item>
+        <item quantity="other">%1$d new games aren\'t backed up.</item>
+    </plurals>
+    <plurals name="games_summary_backing_up">
+        <item quantity="one">Backing up %1$d game.</item>
+        <item quantity="other">Backing up %1$d games.</item>
+    </plurals>
+    <string name="games_button">Games ›</string>
+    <string name="games_button_count">Games %1$d/%2$d ›</string>
+    <string name="games_button_draft">Games %1$d/%2$d, not saved ›</string>
+    <string name="games_button_choose">Choose games ›</string>
+    <string name="hint_games">Games</string>
+    <!-- Games: the picker -->
+    <string name="games_subtitle">Backing up %1$d of %2$d · %3$s</string>
+    <string name="games_tick_shown">Tick shown</string>
+    <string name="games_untick_shown">Untick shown</string>
+    <string name="games_filter_all">All %1$d</string>
+    <string name="games_filter_ticked">Ticked %1$d</string>
+    <string name="games_filter_unticked">Unticked %1$d</string>
+    <string name="games_filter_new">New %1$d</string>
+    <string name="games_search">Search games</string>
+    <string name="games_search_placeholder">Name or ID</string>
+    <string name="games_loading">Reading the games…</string>
+    <string name="games_refreshing">Updating the list…</string>
+    <string name="games_unchosen_note">Nothing of %1$s is backed up until you save a choice.</string>
+    <string name="games_pick_one">Tick at least one game to save.</string>
+    <string name="games_try_again">Try again</string>
+    <string name="games_no_list">No games list yet.</string>
+    <string name="games_not_installed">%1$s isn\'t installed, so it has nothing to back up.</string>
+    <string name="games_no_folder">No save folder found for %1$s. Pick one in the emulator, then try again.</string>
+    <string name="games_disabled">%1$s isn\'t watched. Turn it on in Choose emulators to back it up.</string>
+    <string name="games_no_saves">No saves yet.</string>
+    <string name="games_no_match">No games match.</string>
+    <string name="games_shared">Shared system data</string>
+    <string name="games_whole_card">Whole card</string>
+    <string name="games_new">New</string>
+    <string name="games_ticked">Ticked</string>
+    <string name="games_unticked">Not ticked</string>
+    <string name="games_played">Played %1$s</string>
+    <string name="games_played_with_key">Played %1$s · %2$s</string>
+    <string name="hint_jump_rows">Jump 20 rows</string>
+    <!-- Games: the focused game's details (bottom screen) -->
+    <string name="games_panel_title">%1$s games</string>
+    <string name="games_panel_empty">Move to a game to see its details.</string>
+    <string name="games_detail_key">ID</string>
+    <string name="games_detail_kind">Type</string>
+    <string name="games_detail_size">Size</string>
+    <string name="games_detail_played">Last played</string>
+    <string name="games_detail_choice">Choice</string>
+    <string name="games_detail_where">Where</string>
+    <string name="games_kind_save">Save data</string>
+    <string name="games_kind_state">Save states</string>
+    <string name="games_kind_card">Memory card</string>
 
     <!-- Code -->
     <string name="code_title">Code</string>

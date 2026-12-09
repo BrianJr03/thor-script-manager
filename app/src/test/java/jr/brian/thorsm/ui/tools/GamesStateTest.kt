@@ -1,5 +1,6 @@
 package jr.brian.thorsm.ui.tools
 
+import jr.brian.thorsm.data.games.EmulatorScan
 import jr.brian.thorsm.data.games.GameKind
 import jr.brian.thorsm.data.games.GameUnit
 import jr.brian.thorsm.data.games.GamesList
@@ -88,6 +89,16 @@ class GamesStateTest {
         assertNull(unlisted.getValue("dolphin").listedAtMillis)
         assertFalse(unlisted.getValue("dolphin").noChoiceYet)
         assertEquals(emptySet<String>(), unlisted.getValue("dolphin").startSelection)
+    }
+
+    @Test
+    fun `what SaveScript found comes along, and rows keep their paths`() {
+        val scanned = list.copy(scans = mapOf("eden" to EmulatorScan.SCANNED, "melonds" to EmulatorScan.NO_FOLDER))
+        val states = GamesSnapshot(scanned, mapOf("eden" to null, "melonds" to null, "ppsspp" to null), emptyMap()).states()
+        assertEquals(EmulatorScan.SCANNED, states.getValue("eden").scan)
+        assertEquals(EmulatorScan.NO_FOLDER, states.getValue("melonds").scan)
+        assertNull(states.getValue("ppsspp").scan)
+        assertEquals("/p/ULUS10041DATA00", states.getValue("ppsspp").rows.single().path)
     }
 
     @Test

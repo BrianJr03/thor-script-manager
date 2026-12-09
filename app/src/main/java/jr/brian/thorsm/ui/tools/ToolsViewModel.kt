@@ -51,6 +51,14 @@ data class ToolsLocal(
     val message: UiText? = null,
     /** Shown in the report viewer when Share failed; cleared when the viewer opens or closes. */
     val shareError: UiText? = null,
+    /** The games picker, over Choose emulators when it was opened from there. */
+    val games: GamesPicker? = null,
+    /** Ticks kept from games pickers left with B, by emulator. Dropped by Cancel, by Save, and for another version. */
+    val gameDrafts: Map<String, Set<String>> = emptyMap(),
+    /** The emulator whose games control takes focus back now that its picker has closed. */
+    val gamesFocusBack: String? = null,
+    /** The games picker is on screen, so the bottom screen shows its focused game. */
+    val gamesPickerShown: Boolean = false,
 )
 
 data class ToolsUiState(
@@ -63,6 +71,10 @@ data class ToolsUiState(
     val watchedEmulators: List<WatchedEmulator>? = null,
     /** The target version's games choice, by emulator id; empty until read, or when the script has none. */
     val games: Map<String, GamesState> = emptyMap(),
+    /** What the watched-emulators card and Choose emulators show about games; null when the script has no choice. */
+    val gamesOverview: GamesOverview? = null,
+    /** The open games picker; null while none is open. */
+    val gamesPicker: GamesPickerView? = null,
 ) {
     val folder: String? get() = snapshot.targetFolder
 }
@@ -85,11 +97,33 @@ sealed interface ToolsIntent {
     /** Makes the games list again (it needs root), then reads it. */
     data object RefreshGames : ToolsIntent
 
-    /** The user has looked at [emulator]'s games, so none of them are new any more. */
-    data class ViewGames(val emulator: String) : ToolsIntent
+    /**
+     * Opens [emulator]'s games picker, picking up a draft if it has one. Opened from Choose emulators, it goes back there
+     * when it closes, since that picker stays open under it.
+     */
+    data class OpenGames(val emulator: String) : ToolsIntent
+    data class ToggleGame(val key: String) : ToolsIntent
 
-    /** Saves [ticked] as [emulator]'s games. Ignored when nothing is ticked, since that would back up nothing. */
-    data class SaveGames(val emulator: String, val ticked: Set<String>) : ToolsIntent
+    /** Ticks (or, with [tick] false, unticks) every game the filter and search show. */
+    data class TickShownGames(val tick: Boolean) : ToolsIntent
+    data class FilterGames(val filter: GamesFilter) : ToolsIntent
+    data class SearchGames(val query: String) : ToolsIntent
+    data class FocusGame(val key: String) : ToolsIntent
+
+    /** Saves the picker's ticks as the emulator's games line and closes it. Ignored when nothing is ticked. */
+    data object SaveGames : ToolsIntent
+
+    /** Closes the picker and drops its ticks. */
+    data object CancelGames : ToolsIntent
+
+    /** B: closes the picker, keeping its ticks as a draft for the next time it opens. */
+    data object BackGames : ToolsIntent
+
+    /** The picker's pane came on screen or left it (another section). */
+    data class GamesPickerShown(val shown: Boolean) : ToolsIntent
+
+    /** The control that opened a closed games picker has focus again. */
+    data object GamesFocusReturned : ToolsIntent
     data object DismissMessage : ToolsIntent
 }
 
@@ -106,6 +140,15 @@ private data class GamesLocal(
         state.copy(loading = loading, saving = id in saving, error = saveErrors[id] ?: error)
     }
 
+    /** [emulator]'s state, or an empty one while nothing has been read for it. */
+    fun state(emulator: String, states: Map<String, GamesState> = states()): GamesState = states[emulator]
+        ?: GamesState(
+            emulator,
+            loading = loading || snapshot == null,
+            saving = emulator in saving,
+            error = saveErrors[emulator] ?: error,
+        )
+
     /** This, when it's [folder]'s; else a fresh one for [folder], since another version has its own list and settings. */
     fun forFolder(folder: String): GamesLocal = if (this.folder == folder) this else GamesLocal(folder)
 }
@@ -115,6 +158,7 @@ class ToolsViewModel @AssistedInject constructor(
     @Assisted profileId: String,
     repositories: ScriptRepositories,
     private val labels: AppLabels,
+    private val gamesFocus: GamesFocusStore,
 ) : ViewModel() {
     private val services = repositories.get(profileId)
     private val repository = services.scripts
@@ -125,18 +169,34 @@ class ToolsViewModel @AssistedInject constructor(
     private val hasWatchList = repository.profile.capabilities.watchedEmulators
     private val games = services.games
     private val gamesLocal = MutableStateFlow(GamesLocal())
-    private val emulatorsAndGames = combine(watchedEmulators, gamesLocal) { e, g -> e to g.states() }
+    private val emulatorsAndGames = combine(watchedEmulators, gamesLocal) { e, g -> e to g }
 
     val state: StateFlow<ToolsUiState> =
         combine(repository.state, repository.report, local, watched, emulatorsAndGames) { s, r, l, w, (e, g) ->
-            ToolsUiState(s, r, l, w, e, g)
+            uiState(s, r, l, w, e, g)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
             // Start from what is already known, so the first frame isn't an empty section.
-            ToolsUiState(
+            uiState(
                 repository.state.value, repository.report.value, local.value, watched.value, watchedEmulators.value,
-                gamesLocal.value.states(),
+                gamesLocal.value,
             ),
         )
+
+    private fun uiState(
+        snapshot: ScriptSnapshot,
+        report: ReportText?,
+        local: ToolsLocal,
+        watched: List<AppEntry>,
+        emulators: List<WatchedEmulator>?,
+        games: GamesLocal,
+    ): ToolsUiState {
+        val states = games.states()
+        return ToolsUiState(
+            snapshot, report, local, watched, emulators, states,
+            gamesOverview = if (this.games == null) null else GamesOverview(states, local.gameDrafts, local.gamesFocusBack),
+            gamesPicker = local.games?.let { GamesPickerView(it, games.state(it.emulator.id, states)) },
+        )
+    }
 
     init {
         viewModelScope.launch {
@@ -149,7 +209,21 @@ class ToolsViewModel @AssistedInject constructor(
                     local.update { it.copy(emulatorsSaved = false) }
                     watchedEmulators.value = folder?.let { loadWatchedEmulators(it) }.orEmpty()
                 }
-                if (games != null) readGames(folder)
+                if (games != null) {
+                    // Another version has its own settings file: its picker and drafts don't carry over.
+                    local.update { it.copy(games = null, gameDrafts = emptyMap(), gamesFocusBack = null) }
+                    readGames(folder)
+                    // Then make the list again, so new games and new choices show without opening anything.
+                    if (folder != null && repository.state.value.rootAvailable == true) refreshGames(folder)
+                }
+            }
+        }
+        if (games != null) {
+            // The bottom screen shows the open picker's focused game while the picker is on screen.
+            viewModelScope.launch {
+                combine(local, gamesLocal) { l, g -> l.games?.takeIf { l.gamesPickerShown }?.let { panelState(it, g) } }
+                    .distinctUntilChanged()
+                    .collect { gamesFocus.show(it) }
             }
         }
         // Runs without root finish when the status file changes; react to the outcome either way.
@@ -199,8 +273,19 @@ class ToolsViewModel @AssistedInject constructor(
             // Nothing was written: the file stays as it was.
             ToolsIntent.CloseEmulators -> local.update { it.copy(emulators = null) }
             ToolsIntent.RefreshGames -> folder?.let { refreshGames(it) }
-            is ToolsIntent.ViewGames -> markGamesSeen(intent.emulator)
-            is ToolsIntent.SaveGames -> saveGames(intent.emulator, intent.ticked)
+            is ToolsIntent.OpenGames -> folder?.let { openGames(it, intent.emulator) }
+            is ToolsIntent.ToggleGame -> updatePicker { picker, games -> picker.toggled(intent.key, games) }
+            is ToolsIntent.TickShownGames -> updatePicker { picker, games ->
+                picker.withAll(GamesPickerView(picker, games).rows, intent.tick, games)
+            }
+            is ToolsIntent.FilterGames -> updatePicker { picker, _ -> picker.filtered(intent.filter) }
+            is ToolsIntent.SearchGames -> updatePicker { picker, _ -> picker.searched(intent.query) }
+            is ToolsIntent.FocusGame -> updatePicker { picker, _ -> picker.copy(focused = intent.key) }
+            ToolsIntent.SaveGames -> savePicker()
+            ToolsIntent.CancelGames -> closeGames(keepDraft = false)
+            ToolsIntent.BackGames -> closeGames(keepDraft = true)
+            is ToolsIntent.GamesPickerShown -> local.update { it.copy(gamesPickerShown = intent.shown) }
+            ToolsIntent.GamesFocusReturned -> local.update { it.copy(gamesFocusBack = null) }
             ToolsIntent.DismissMessage -> local.update { it.copy(message = null) }
         }
     }
@@ -253,7 +338,9 @@ class ToolsViewModel @AssistedInject constructor(
     private fun openEmulators(folder: String) {
         val config = repository.profile.config ?: return
         val spec = repository.profile.watchList ?: return
-        local.update { it.copy(emulators = EmulatorsPicker(folder, config.file, spec.enabledKey), emulatorsSaved = false) }
+        local.update {
+            it.copy(emulators = EmulatorsPicker(folder, config.file, spec.enabledKey), emulatorsSaved = false, gamesFocusBack = null)
+        }
         viewModelScope.launch {
             val list = folders.watchList(folder)
             val createsFrom = config.example.takeIf { folders.firstExisting(folder, listOf(config.file)) == null }
@@ -340,14 +427,18 @@ class ToolsViewModel @AssistedInject constructor(
         }
     }
 
-    private fun saveGames(emulator: String, ticked: Set<String>) {
+    /**
+     * Writes [ticked] as [emulator]'s games line, then reads the choices again. [onSaved] runs once it's written; a
+     * failure shows on the emulator's state instead.
+     */
+    private fun saveGames(emulator: String, ticked: Set<String>, onSaved: () -> Unit) {
         val games = games ?: return
         val local = gamesLocal.value
         val folder = local.folder ?: return
         val snapshot = local.snapshot ?: return
         val state = local.states()[emulator]?.takeIf { !it.saving } ?: return
         if (ticked.isEmpty()) return
-        // In the order the list shows them; keys the list doesn't have (none, from a picker) go last.
+        // In the order the list shows them; keys the list no longer has go last.
         val order = state.rows.map { it.key }.filter { it in ticked } + ticked.filter { it !in state.keys }
         gamesLocal.update { it.copy(saving = it.saving + emulator, saveErrors = it.saveErrors - emulator) }
         viewModelScope.launch {
@@ -365,9 +456,74 @@ class ToolsViewModel @AssistedInject constructor(
                     saveErrors = if (error == null) l.saveErrors - emulator else l.saveErrors + (emulator to error),
                 )
             }
+            if (error == null) onSaved()
             // A new settings file changes what the version folder holds.
             repository.refresh()
         }
+    }
+
+    /** Opens [emulator]'s games picker with its draft, if it has one, and makes its list again meanwhile. */
+    private fun openGames(folder: String, emulator: String) {
+        val info = local.value.emulators?.emulators?.firstOrNull { it.id == emulator }
+            ?: watchedEmulators.value?.firstOrNull { it.id == emulator }
+            ?: WatchedEmulator(emulator, packageName = "", label = null)
+        local.update { it.copy(games = GamesPicker(info, selected = it.gameDrafts[emulator]), gamesFocusBack = null) }
+        refreshGames(folder)
+    }
+
+    /** Changes the open picker with its emulator's current games. */
+    private fun updatePicker(change: (GamesPicker, GamesState) -> GamesPicker) {
+        val games = gamesLocal.value
+        local.update { l ->
+            val picker = l.games ?: return@update l
+            l.copy(games = change(picker, games.state(picker.emulator.id)))
+        }
+    }
+
+    private fun savePicker() {
+        val picker = local.value.games ?: return
+        val emulator = picker.emulator.id
+        val view = GamesPickerView(picker, gamesLocal.value.state(emulator))
+        if (!view.canSave) return
+        saveGames(emulator, view.selection) {
+            local.update { l ->
+                if (l.games?.emulator?.id != emulator) return@update l
+                l.copy(games = null, gameDrafts = l.gameDrafts - emulator, gamesFocusBack = emulator)
+            }
+        }
+    }
+
+    /**
+     * Closes the picker, back to Choose emulators when it was opened there. With [keepDraft] (B) ticks that differ from
+     * the saved choice are kept for the next open; Cancel drops them. The games it listed are no longer new either way.
+     */
+    private fun closeGames(keepDraft: Boolean) {
+        val picker = local.value.games ?: return
+        val emulator = picker.emulator.id
+        val view = GamesPickerView(picker, gamesLocal.value.state(emulator))
+        local.update { l ->
+            val drafts = if (keepDraft && view.changed) l.gameDrafts + (emulator to view.selection) else l.gameDrafts - emulator
+            l.copy(games = null, gameDrafts = drafts, gamesFocusBack = emulator)
+        }
+        markGamesSeen(emulator)
+    }
+
+    /** The bottom screen's view of the open [picker]. */
+    private fun panelState(picker: GamesPicker, games: GamesLocal): GamesPanelState {
+        val view = GamesPickerView(picker, games.state(picker.emulator.id))
+        val focused = view.focusedRow
+        return GamesPanelState(
+            emulator = picker.emulator,
+            focused = focused,
+            focusedTicked = focused != null && focused.key in view.selection,
+            unchosen = view.games.listed && view.games.noChoiceYet,
+            newUnticked = if (view.showNew) view.games.newUntickedCount else 0,
+            showNew = view.showNew,
+        )
+    }
+
+    override fun onCleared() {
+        if (games != null) gamesFocus.show(null)
     }
 
     /** The name of each of [packages] that is installed here, by package. */

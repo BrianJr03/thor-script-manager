@@ -48,6 +48,7 @@ import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.tools.AppsPickerPane
 import jr.brian.thorsm.ui.tools.EmulatorsPickerPane
+import jr.brian.thorsm.ui.tools.GamesPickerPane
 import jr.brian.thorsm.ui.tools.ToolsIntent
 import jr.brian.thorsm.ui.tools.ToolsUiState
 import jr.brian.thorsm.ui.tools.WatchedAppsCard
@@ -77,6 +78,12 @@ fun ActiveScreen(
     var returnFocus by remember { mutableStateOf<FocusRequester?>(null) }
     val appsPicker = tools.local.apps
     val emulatorsPicker = tools.local.emulators
+    // Over Choose emulators when opened from there; its emulator gets focus back when it closes.
+    tools.gamesPicker?.let { gamesPicker ->
+        GamesPickerPane(gamesPicker, onToolsIntent, onLeaveLeft, modifier)
+        CommandDialogs(state, onIntent)
+        return
+    }
     if (appsPicker != null) {
         returnFocus = appsButton
         AppsPickerPane(appsPicker, onToolsIntent, onLeaveLeft, modifier)
@@ -85,7 +92,7 @@ fun ActiveScreen(
     }
     if (emulatorsPicker != null) {
         returnFocus = emulatorsButton
-        EmulatorsPickerPane(emulatorsPicker, onToolsIntent, onLeaveLeft, modifier)
+        EmulatorsPickerPane(emulatorsPicker, onToolsIntent, onLeaveLeft, modifier, games = tools.gamesOverview)
         CommandDialogs(state, onIntent)
         return
     }
@@ -127,6 +134,8 @@ fun ActiveScreen(
                         enabled = snapshot.busy == null,
                         onOpen = { onToolsIntent(ToolsIntent.OpenEmulators) },
                         openButton = emulatorsButton,
+                        games = tools.gamesOverview,
+                        onGamesIntent = onToolsIntent,
                     )
                 }
             }

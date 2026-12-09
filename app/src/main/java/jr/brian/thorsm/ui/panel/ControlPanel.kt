@@ -73,6 +73,8 @@ import jr.brian.thorsm.ui.theme.BottomScreenPreviews
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.tools.GamesPanel
+import jr.brian.thorsm.ui.tools.GamesPanelViewModel
 import jr.brian.thorsm.ui.top.ScriptSwitcherIntent
 import jr.brian.thorsm.ui.top.ScriptSwitcherUiState
 import jr.brian.thorsm.ui.top.ScriptSwitcherViewModel
@@ -91,9 +93,15 @@ fun ControlPanelRoute(modifier: Modifier = Modifier, requestInitialFocus: Boolea
     val vm = profileViewModel<ControlViewModel, ControlViewModel.Factory>(profile.id) { factory, id -> factory.create(id) }
     val state by vm.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { switcher.onIntent(ScriptSwitcherIntent.CheckNow) }
+    // While a games picker is open on the top screen, the bottom screen shows its focused game.
+    val games: GamesPanelViewModel = hiltViewModel()
+    val gamesPanel by games.panel.collectAsStateWithLifecycle()
+    val shownGames = gamesPanel
     // While the top screen's Code section is open, the bottom screen explains its focused line.
     if (state.codeOpen && !inline) {
         CodePanel(state.codeFocus, modifier.background(ThorSmTheme.colors.bg))
+    } else if (shownGames != null && !inline) {
+        GamesPanel(shownGames, modifier.background(ThorSmTheme.colors.bg))
     } else {
         ControlPanel(state, vm::onIntent, scripts, switcher::onIntent, modifier, requestInitialFocus)
     }
