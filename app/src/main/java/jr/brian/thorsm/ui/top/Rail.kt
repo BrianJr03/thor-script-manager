@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,22 +43,28 @@ import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 
 /**
- * The left rail of the top screen. D-pad Up/Down on the rail moves to the next item and opens its section right away,
- * no A press needed. Only those key presses open sections: focus that lands on an item by itself (Android gives the
- * first item focus when the focused control disappears) must not switch away. D-pad Right goes into the content pane
- * via [onRight].
+ * The left rail of the top screen: [sections] (the ones the selected script supports), with the script [switcher] above
+ * them when there is more than one script. D-pad Up/Down on the rail moves to the next section and opens it right
+ * away, no A press needed. Only those key presses open sections: focus that lands on an item by itself (Android gives
+ * the first item focus when the focused control disappears) must not switch away. The switcher isn't a section: Up
+ * from the first section focuses it without opening anything, and Down from it goes back to the first section.
+ * D-pad Right goes into the content pane via [onRight].
  */
 @Composable
 fun Rail(
     current: TopSection,
+    sections: List<TopSection>,
     focusRequesters: Map<TopSection, FocusRequester>,
     onSelect: (TopSection) -> Unit,
     onRight: () -> Unit,
     modifier: Modifier = Modifier,
+    switcher: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
     var focusedIndex by remember { mutableIntStateOf(-1) }
+    var switcherFocused by remember { mutableStateOf(false) }
+    val switcherFocus = remember { FocusRequester() }
     Column(
         modifier
             .width(spacing.railWidth)
@@ -74,8 +81,14 @@ fun Rail(
                     Key.DirectionDown -> 1
                     else -> return@onKeyEvent false
                 }
-                val target = TopSection.entries.getOrNull(focusedIndex + step)
-                if (e.type == KeyEventType.KeyDown && focusedIndex >= 0 && target != null) {
+                if (e.type != KeyEventType.KeyDown) return@onKeyEvent true
+                if (switcher != null && focusedIndex == 0 && step < 0) {
+                    runCatching { switcherFocus.requestFocus() }
+                    return@onKeyEvent true
+                }
+                val from = if (switcherFocused) -1 else focusedIndex
+                val target = sections.getOrNull(from + step)
+                if ((switcherFocused || focusedIndex >= 0) && target != null) {
                     runCatching { focusRequesters[target]?.requestFocus() }
                     onSelect(target)
                 }
@@ -84,7 +97,13 @@ fun Rail(
             .padding(spacing.md),
         verticalArrangement = Arrangement.spacedBy(spacing.xs),
     ) {
-        TopSection.entries.forEachIndexed { index, section ->
+        switcher?.invoke(
+            Modifier
+                .padding(bottom = spacing.sm)
+                .focusRequester(switcherFocus)
+                .onFocusChanged { switcherFocused = it.isFocused },
+        )
+        sections.forEachIndexed { index, section ->
             RailItem(
                 section = section,
                 selected = section == current,
@@ -136,6 +155,21 @@ private fun RailItem(section: TopSection, selected: Boolean, onSelect: () -> Uni
 @Composable
 private fun RailPreview() {
     PreviewSurface {
-        Rail(TopSection.VERSIONS, remember { emptyMap() }, {}, {})
+        Rail(TopSection.VERSIONS, TopSection.entries, remember { emptyMap() }, {}, {})
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun RailWithSwitcherPreview() {
+    PreviewSurface {
+        Rail(
+            current = TopSection.ACTIVE,
+            sections = listOf(TopSection.ACTIVE, TopSection.CODE, TopSection.SETTINGS, TopSection.VERSIONS),
+            focusRequesters = remember { emptyMap() },
+            onSelect = {},
+            onRight = {},
+            switcher = { ScriptSwitcherPill(ScriptOption("otherscript", "OtherScript", running = false), onOpen = {}, modifier = it) },
+        )
     }
 }

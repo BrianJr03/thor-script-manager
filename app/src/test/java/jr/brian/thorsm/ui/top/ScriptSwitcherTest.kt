@@ -1,0 +1,84 @@
+package jr.brian.thorsm.ui.top
+
+import jr.brian.thorsm.data.profile.AynRamScriptProfile
+import jr.brian.thorsm.data.profile.TestProfiles
+import jr.brian.thorsm.data.profile.capabilities
+import jr.brian.thorsm.ui.code.codeFiles
+import jr.brian.thorsm.ui.profileViewModelKey
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The rail with one script and with two: the switcher, the sections each one shows, and per-script state keys. */
+class ScriptSwitcherTest {
+    private val ayn = AynRamScriptProfile
+    private val other = TestProfiles.OTHER
+
+    @Test
+    fun `the switcher is hidden with one script`() {
+        val state = ScriptSwitcherUiState.of(listOf(ayn), ayn.id, mapOf(ayn.id to true), open = true)
+        assertFalse(state.visible)
+        // Nothing to pick from, so the list never opens.
+        assertFalse(state.open)
+        assertEquals(ayn.name, state.active?.name)
+    }
+
+    @Test
+    fun `with two scripts the switcher shows the selected one and lists both`() {
+        val state = ScriptSwitcherUiState.of(listOf(ayn, other), other.id, mapOf(ayn.id to true), open = true)
+        assertTrue(state.visible)
+        assertTrue(state.open)
+        assertEquals(other.id, state.active?.id)
+        assertEquals(listOf(ayn.id, other.id), state.options.map { it.id })
+        assertEquals(true, state.options[0].running)
+        // Not read yet: unknown.
+        assertNull(state.options[1].running)
+    }
+
+    @Test
+    fun `AynRamScript keeps every section`() {
+        assertEquals(TopSection.entries, TopSection.visibleFor(ayn.capabilities))
+    }
+
+    @Test
+    fun `sections another script can't support are hidden`() {
+        assertEquals(
+            listOf(TopSection.ACTIVE, TopSection.CODE, TopSection.SETTINGS, TopSection.VERSIONS),
+            TopSection.visibleFor(other.capabilities),
+        )
+    }
+
+    @Test
+    fun `L1 and R1 step through the shown sections only, wrapping around`() {
+        val shown = TopSection.visibleFor(other.capabilities)
+        assertEquals(TopSection.SETTINGS, TopSection.CODE.nextIn(shown))
+        assertEquals(TopSection.ACTIVE, TopSection.VERSIONS.nextIn(shown))
+        assertEquals(TopSection.VERSIONS, TopSection.ACTIVE.previousIn(shown))
+        // A hidden section (after a switch) steps to the first shown one.
+        assertEquals(TopSection.ACTIVE, TopSection.TOOLS.nextIn(shown))
+        val all = TopSection.entries
+        assertEquals(TopSection.UNINSTALL, TopSection.VERSIONS.nextIn(all))
+        assertEquals(TopSection.ACTIVE, TopSection.UNINSTALL.nextIn(all))
+    }
+
+    @Test
+    fun `each script gets its own view models, kept under the same key when switching back`() {
+        val control = "jr.brian.thorsm.ui.ControlViewModel"
+        val tools = "jr.brian.thorsm.ui.tools.ToolsViewModel"
+        assertNotEquals(profileViewModelKey(control, ayn.id), profileViewModelKey(control, other.id))
+        assertNotEquals(profileViewModelKey(control, ayn.id), profileViewModelKey(tools, ayn.id))
+        assertEquals(profileViewModelKey(control, ayn.id), profileViewModelKey(control, ayn.id))
+    }
+
+    @Test
+    fun `Code shows each script's own files`() {
+        assertEquals(
+            listOf("dropcache_run_plus.sh", "dropcache_ctl.sh", "dropcache_body.sh", "dropcache_tuning.sh", "dropcache.conf.example"),
+            codeFiles(ayn),
+        )
+        assertEquals(listOf("other_run.sh", "other_ctl.sh", "other_body.sh", "other_tuning.sh"), codeFiles(other))
+    }
+}

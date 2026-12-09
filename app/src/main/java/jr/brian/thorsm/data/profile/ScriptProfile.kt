@@ -103,6 +103,11 @@ enum class StatusFormat {
     AYNRAMSCRIPT,
 }
 
+enum class LogFormat {
+    /** dropcache_log.txt: start/stop lines, periodic memory readings and drop events (see DropcacheLogParser). */
+    DROPCACHE,
+}
+
 /** The user's `KEY=value` settings file, and the example it starts from. */
 data class ConfigSpec(val file: String, val example: String?)
 
@@ -119,6 +124,8 @@ data class RuntimeSpec(
     val cmdlineMatch: String?,
     val modeFile: String?,
     val logFile: String?,
+    /** How [logFile] is written, so Performance can chart it; null when ThorSM can't read it. */
+    val logFormat: LogFormat?,
     val bootHook: String?,
     val bootMatch: String?,
     /** Files the script copies from the version folder into [dir]; the same names in both places. */

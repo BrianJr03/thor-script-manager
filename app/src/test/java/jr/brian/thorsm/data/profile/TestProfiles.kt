@@ -31,6 +31,7 @@ object TestProfiles {
             cmdlineMatch = "other_body",
             modeFile = null,
             logFile = "other_log.txt",
+            logFormat = null,
             bootHook = "/data/boot_start.sh",
             bootMatch = "other_body",
             fingerprintFiles = listOf("other_body.sh", "other_tuning.sh"),

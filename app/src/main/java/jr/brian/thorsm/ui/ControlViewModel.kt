@@ -2,6 +2,9 @@ package jr.brian.thorsm.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
@@ -16,7 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** A start that would stop another running version, waiting for the user to confirm. */
 data class PendingStart(val folder: String, val command: ScriptCommandSpec, val runningFolder: String)
@@ -43,14 +45,14 @@ sealed interface ControlIntent {
  * Runs script commands for the Active screen, the Versions list and the control panel. Starting a version while a
  * different one runs asks first, since only one copy can run system-wide and the new start stops the old one.
  */
-@HiltViewModel
-class ControlViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = ControlViewModel.Factory::class)
+class ControlViewModel @AssistedInject constructor(
+    @Assisted profileId: String,
     repositories: ScriptRepositories,
     memoryMonitor: MemoryMonitor,
     codeFocus: CodeFocusStore,
 ) : ViewModel() {
-    // The selected script's; following a switch to another one comes with the script switcher.
-    private val repository = repositories.active.scripts
+    private val repository = repositories.repository(profileId)
     private val pending = MutableStateFlow<PendingStart?>(null)
 
     val state: StateFlow<ControlUiState> = combine(
@@ -89,6 +91,12 @@ class ControlViewModel @Inject constructor(
 
     private fun launchRun(folder: String, command: ScriptCommandSpec) {
         viewModelScope.launch { repository.run(folder, command) }
+    }
+
+
+    @AssistedFactory
+    interface Factory {
+        fun create(profileId: String): ControlViewModel
     }
 
     private companion object {

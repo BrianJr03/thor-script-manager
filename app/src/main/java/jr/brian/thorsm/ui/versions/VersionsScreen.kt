@@ -20,7 +20,6 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.data.InstallProgress
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.github.Release
-import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.domain.InstalledVersion
@@ -119,6 +118,7 @@ private fun InstalledList(
             running = snapshot.active.running == true && version.folderName == snapshot.active.activeFolder,
             onActivate = { onActions(version.folderName) },
             modifier = Modifier.gamepadActions(onX = { onDelete(version.folderName) }),
+            legacy = version.folderName == snapshot.profile.legacyFolder,
         )
     }
 }
@@ -132,11 +132,13 @@ fun InstalledVersionCard(
     running: Boolean,
     onActivate: () -> Unit,
     modifier: Modifier = Modifier,
+    /** A manual install whose files sit in the install root (the profile's legacy folder). */
+    legacy: Boolean = false,
 ) {
     val colors = ThorSmTheme.colors
     FocusCard(onActivate, modifier.fillMaxWidth(), highlighted = isActive) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
-            val name = if (version.folderName == VersionFolders.LEGACY_FOLDER) {
+            val name = if (legacy) {
                 stringResource(R.string.versions_legacy_name, version.tag)
             } else {
                 version.folderName
