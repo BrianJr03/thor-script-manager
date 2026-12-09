@@ -5,7 +5,8 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * Color tokens. [Dark] is Command Panel's companion style (its CompanionPalette.Default on the stock TccColors); [ram]
- * is TccColors' RAM ring green, the accent for memory charts.
+ * is TccColors' RAM ring green, the accent for memory charts. Chart colors live in [seriesPalette] and
+ * [markerPalette]; the AynRamScript names ([cache], [pressure], [normalFree], [drop], [plus]) are aliases into them.
  */
 @Immutable
 data class ThorSmColors(
@@ -27,20 +28,44 @@ data class ThorSmColors(
     /** TccColors' RAM green: free memory and memory accents. */
     val ram: Color,
     val ramSoft: Color,
-    /** File cache series. */
-    val cache: Color,
-    /** PSI series. */
-    val pressure: Color,
-    /** Free outside Movable series. */
-    val normalFree: Color,
-    /** Drop markers. */
-    val drop: Color,
-    /** Plus online / restore markers. */
-    val plus: Color,
+    /**
+     * Line colors for chart series, in the order a screen should hand them out. Every entry keeps at least 3:1
+     * contrast on [surface] and [surfaceHigh], and neighbors differ in hue so adjacent series stay apart.
+     */
+    val seriesPalette: List<Color>,
+    /** Colors for vertical event markers on charts, in order. Same contrast rule as [seriesPalette]. */
+    val markerPalette: List<Color>,
     val focusRing: Color,
     val isDark: Boolean,
 ) {
+    /** File cache series (AynRamScript). */
+    val cache: Color get() = seriesPalette[SERIES_CACHE]
+
+    /** PSI series (AynRamScript). */
+    val pressure: Color get() = seriesPalette[SERIES_PRESSURE]
+
+    /** Free outside Movable series (AynRamScript). */
+    val normalFree: Color get() = seriesPalette[SERIES_NORMAL_FREE]
+
+    /** Drop markers (AynRamScript). */
+    val drop: Color get() = markerPalette[MARKER_DROP]
+
+    /** Plus online markers (AynRamScript). */
+    val plus: Color get() = markerPalette[MARKER_PLUS]
+
+    /** The [seriesPalette] color for series [index], wrapping around when there are more series than colors. */
+    fun series(index: Int): Color = seriesPalette[index.mod(seriesPalette.size)]
+
+    /** The [markerPalette] color for marker kind [index], wrapping around. */
+    fun marker(index: Int): Color = markerPalette[index.mod(markerPalette.size)]
+
     companion object {
+        private const val SERIES_CACHE = 1
+        private const val SERIES_PRESSURE = 2
+        private const val SERIES_NORMAL_FREE = 3
+        private const val MARKER_DROP = 0
+        private const val MARKER_PLUS = 1
+
         private val RamGreen = Color(0xFF76CA40)
 
         val Dark = ThorSmColors(
@@ -61,11 +86,22 @@ data class ThorSmColors(
             warning = Color(0xFFE2A93B),
             ram = RamGreen,
             ramSoft = Color(0x3376CA40),
-            cache = Color(0xFF70E7FF),
-            pressure = Color(0xFFEE188C),
-            normalFree = Color(0xFFE26E01),
-            drop = Color(0xFFF6A6A6),
-            plus = Color(0xFFB8A9FF),
+            seriesPalette = listOf(
+                RamGreen,
+                Color(0xFF70E7FF),
+                Color(0xFFEE188C),
+                Color(0xFFE26E01),
+                Color(0xFFF5C542),
+                Color(0xFFA78BFA),
+                Color(0xFF5B9DFF),
+                Color(0xFF4FD1B5),
+            ),
+            markerPalette = listOf(
+                Color(0xFFF6A6A6),
+                Color(0xFFB8A9FF),
+                Color(0xFF70E7FF),
+                Color(0xFFF5C542),
+            ),
             focusRing = Color(0xFFF1F2F6),
             isDark = true,
         )
@@ -88,11 +124,22 @@ data class ThorSmColors(
             warning = Color(0xFFA86F00),
             ram = Color(0xFF3F8F16),
             ramSoft = Color(0x333F8F16),
-            cache = Color(0xFF0A8FB0),
-            pressure = Color(0xFFC2106F),
-            normalFree = Color(0xFFB45500),
-            drop = Color(0xFFC9303A),
-            plus = Color(0xFF5B4FE0),
+            seriesPalette = listOf(
+                Color(0xFF3F8F16),
+                Color(0xFF0A8FB0),
+                Color(0xFFC2106F),
+                Color(0xFFB45500),
+                Color(0xFF8C6A00),
+                Color(0xFF6D4BD8),
+                Color(0xFF1F5FD6),
+                Color(0xFF0B7F6B),
+            ),
+            markerPalette = listOf(
+                Color(0xFFC9303A),
+                Color(0xFF5B4FE0),
+                Color(0xFF0A8FB0),
+                Color(0xFF8C6A00),
+            ),
             focusRing = Color(0xFF1A1B20),
             isDark = false,
         )
