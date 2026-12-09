@@ -1,13 +1,18 @@
 package jr.brian.thorsm.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.Stop
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.CommandKind
+import jr.brian.thorsm.data.profile.SaveScriptCommands
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.data.profile.TestProfiles
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -106,5 +111,14 @@ class CommandPlacementTest {
         assertEquals(UiText.Res(R.string.command_start_plus), commandLabel(AynRamScriptCommands.START_PLUS))
         assertEquals(UiText.Res(R.string.command_autostart_off), commandLabel(AynRamScriptCommands.AUTOSTART_OFF))
         assertEquals(UiText.Res(R.string.command_uninstall), commandLabel(AynRamScriptCommands.UNINSTALL))
+        assertEquals(UiText.Res(R.string.command_backup), commandLabel(SaveScriptCommands.BACKUP_NOW))
+    }
+
+    @Test
+    fun `SaveScript's backup has its own icon, other one-shot commands still have none`() {
+        assertEquals(Icons.Filled.SaveAlt, commandIcon(SaveScriptCommands.BACKUP_NOW))
+        assertNull(commandIcon(spec("X_RUN", CommandKind.ONESHOT)))
+        assertNull(commandIcon(AynRamScriptCommands.APPS))
+        assertEquals(Icons.Filled.Stop, commandIcon(SaveScriptCommands.STOP))
     }
 }

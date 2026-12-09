@@ -18,7 +18,10 @@
     <string name="section_code">Code</string>
     <string name="section_settings">Settings</string>
     <string name="section_uninstall">Uninstall</string>
-    <string name="rail_debug_build">DEBUG</string>
+    <!-- After every section title in a debug build: "Browse · DEBUG". The quotes keep the spaces. -->
+    <string name="debug_marker_separator">" · "</string>
+    <string name="debug_marker">DEBUG</string>
+    <string name="debug_marker_description">%1$s, debug build</string>
     <string name="switcher_label">Script</string>
     <string name="switcher_title">Choose a script</string>
     <string name="switcher_current">Current</string>
@@ -75,7 +78,7 @@
     <string name="command_kind_turn_on">Turn on</string>
     <string name="command_kind_turn_off">Turn off</string>
     <string name="command_kind_toggle">Switch</string>
-    <string name="command_backup_now">Back up now</string>
+    <string name="command_backup">Back up</string>
     <string name="outcome_done">%1$s done for %2$s</string>
     <string name="outcome_failed">%1$s failed for %2$s</string>
     <string name="busy_running">Running the command for %1$s…</string>
