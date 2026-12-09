@@ -13,7 +13,7 @@ import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ManualRun
 import jr.brian.thorsm.data.WindowRun
-import jr.brian.thorsm.data.script.ScriptCommand
+import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.script.StatusFile
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.ControlsCard
@@ -79,12 +79,12 @@ fun OutcomeBanner(outcome: CommandOutcome, onDismiss: () -> Unit, modifier: Modi
     val colors = ThorSmTheme.colors
     val (title, detail, color) = when (outcome) {
         is CommandOutcome.Done -> Triple(
-            stringResource(R.string.outcome_done, stringResource(commandLabel(outcome.command)), outcome.folder),
+            stringResource(R.string.outcome_done, commandLabel(outcome.command).resolve(), outcome.folder),
             outcome.status?.state,
             colors.success,
         )
         is CommandOutcome.Failed -> Triple(
-            stringResource(R.string.outcome_failed, stringResource(commandLabel(outcome.command)), outcome.folder),
+            stringResource(R.string.outcome_failed, commandLabel(outcome.command).resolve(), outcome.folder),
             outcome.message.resolve(),
             colors.danger,
         )
@@ -98,23 +98,12 @@ fun OutcomeBanner(outcome: CommandOutcome, onDismiss: () -> Unit, modifier: Modi
     }
 }
 
-fun commandLabel(command: ScriptCommand): Int = when (command) {
-    ScriptCommand.START_PLUS -> R.string.command_start_plus
-    ScriptCommand.START -> R.string.command_start
-    ScriptCommand.STOP -> R.string.command_stop
-    ScriptCommand.REPORT -> R.string.command_report
-    ScriptCommand.APPS -> R.string.command_apps
-    ScriptCommand.AUTOSTART_ON -> R.string.command_autostart_on
-    ScriptCommand.AUTOSTART_OFF -> R.string.command_autostart_off
-    ScriptCommand.UNINSTALL -> R.string.command_uninstall
-}
-
 @ThemePreviews
 @Composable
 private fun OutcomeBannerPreview() {
     PreviewSurface {
         OutcomeBanner(
-            CommandOutcome.Done("8.3-16gb", ScriptCommand.START_PLUS, StatusFile(null, "running (pid 28149), plus", false, "")),
+            CommandOutcome.Done("8.3-16gb", AynRamScriptCommands.START_PLUS, StatusFile(null, "running (pid 28149), plus", false, "")),
             onDismiss = {},
         )
     }
@@ -124,7 +113,7 @@ private fun OutcomeBannerPreview() {
 @Composable
 private fun OutcomeBannerFailedPreview() {
     PreviewSurface {
-        OutcomeBanner(CommandOutcome.Failed("8.3-16gb", ScriptCommand.STOP, UiText.Raw("stop failed: pid 1 is still there")), onDismiss = {})
+        OutcomeBanner(CommandOutcome.Failed("8.3-16gb", AynRamScriptCommands.STOP, UiText.Raw("stop failed: pid 1 is still there")), onDismiss = {})
     }
 }
 
@@ -132,6 +121,6 @@ private fun OutcomeBannerFailedPreview() {
 @Composable
 private fun WindowRunDialogPreview() {
     PreviewSurface {
-        WindowRunDialog(WindowRun("8.6-auto", ScriptCommand.START_PLUS, null), onStopWaiting = {})
+        WindowRunDialog(WindowRun("8.6-auto", AynRamScriptCommands.START_PLUS, null), onStopWaiting = {})
     }
 }

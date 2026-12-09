@@ -4,7 +4,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import jr.brian.thorsm.data.script.ScriptCommand
+import jr.brian.thorsm.data.profile.AynRamScriptProfile
+import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.domain.RunRecord
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -30,19 +31,24 @@ class RunHistoryStore @Inject constructor(private val store: DataStore<Preferenc
     }
 }
 
-/** One record per line: `folder<TAB>COMMAND<TAB>epochMillis<TAB>1|0`. Unknown or broken lines are skipped. */
+/**
+ * One record per line: `folder<TAB>COMMAND<TAB>epochMillis<TAB>1|0`, where COMMAND is the command's id (`START_PLUS`).
+ * Unknown or broken lines are skipped.
+ */
 object RunHistoryCodec {
     private const val SEP = '\t'
 
     fun encode(records: List<RunRecord>): String = records.joinToString("\n") {
-        listOf(it.folderName, it.command.name, it.timeMillis, if (it.viaRoot) 1 else 0).joinToString(SEP.toString())
+        listOf(it.folderName, it.command.id, it.timeMillis, if (it.viaRoot) 1 else 0).joinToString(SEP.toString())
     }
 
-    fun decode(text: String): List<RunRecord> = text.lineSequence().mapNotNull { line ->
-        val parts = line.split(SEP)
-        if (parts.size != 4) return@mapNotNull null
-        val command = ScriptCommand.entries.firstOrNull { it.name == parts[1] } ?: return@mapNotNull null
-        val time = parts[2].toLongOrNull() ?: return@mapNotNull null
-        RunRecord(parts[0], command, time, parts[3] == "1")
-    }.toList()
+    /** Commands are looked up by id in [profile]. */
+    fun decode(text: String, profile: ScriptProfile = AynRamScriptProfile): List<RunRecord> =
+        text.lineSequence().mapNotNull { line ->
+            val parts = line.split(SEP)
+            if (parts.size != 4) return@mapNotNull null
+            val command = profile.command(parts[1]) ?: return@mapNotNull null
+            val time = parts[2].toLongOrNull() ?: return@mapNotNull null
+            RunRecord(parts[0], command, time, parts[3] == "1")
+        }.toList()
 }

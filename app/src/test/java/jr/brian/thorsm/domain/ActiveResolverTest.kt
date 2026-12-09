@@ -1,7 +1,7 @@
 package jr.brian.thorsm.domain
 
+import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.script.RuntimeProbe
-import jr.brian.thorsm.data.script.ScriptCommand
 import jr.brian.thorsm.data.script.ScriptPackage
 import jr.brian.thorsm.data.script.StatusFile
 import org.junit.Assert.assertEquals
@@ -58,7 +58,7 @@ class ActiveResolverTest {
     @Test
     fun `no root falls back to the latest start`() {
         val versions = listOf(version("8.2-16gb", t1), version("8.3-16gb", t1.minusDays(3)))
-        val history = listOf(RunRecord("8.3-16gb", ScriptCommand.START_PLUS, t2.toInstant(ZoneOffset.UTC).toEpochMilli(), viaRoot = false))
+        val history = listOf(RunRecord("8.3-16gb", AynRamScriptCommands.START_PLUS, t2.toInstant(ZoneOffset.UTC).toEpochMilli(), viaRoot = false))
         val state = resolver.resolve(versions, null, history)
         assertEquals("8.3-16gb", state.activeFolder)
         assertEquals(ActiveSource.LAST_START, state.activeSource)
@@ -82,7 +82,7 @@ class ActiveResolverTest {
     @Test
     fun `mode falls back to the last start in history`() {
         val versions = listOf(version("8.4-auto", t1, state = "report written to x"))
-        val history = listOf(RunRecord("8.4-auto", ScriptCommand.START, t2.toInstant(ZoneOffset.UTC).toEpochMilli(), viaRoot = false))
+        val history = listOf(RunRecord("8.4-auto", AynRamScriptCommands.START, t2.toInstant(ZoneOffset.UTC).toEpochMilli(), viaRoot = false))
         assertEquals("basic", resolver.resolve(versions, null, history).mode)
     }
 }

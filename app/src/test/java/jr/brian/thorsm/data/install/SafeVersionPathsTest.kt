@@ -1,7 +1,9 @@
 package jr.brian.thorsm.data.install
 
 import jr.brian.thorsm.data.github.ReleaseJsonParser
-import jr.brian.thorsm.data.script.ScriptCommand
+import jr.brian.thorsm.data.profile.AynRamScriptCommands
+import jr.brian.thorsm.data.profile.AynRamScriptProfile
+import jr.brian.thorsm.data.script.CommandLines
 import jr.brian.thorsm.data.script.ScriptPackage
 import jr.brian.thorsm.domain.InstalledVersion
 import org.json.JSONObject
@@ -19,7 +21,7 @@ class SafeVersionPathsTest {
         assertEquals("/sdcard/Download/AynRamScript/8.4-16gb", shell)
         assertEquals(
             "sh '/sdcard/Download/AynRamScript/8.4-16gb/dropcache_ctl.sh' start plus",
-            ScriptCommand.START_PLUS.shellLine(shell),
+            CommandLines.shellLine(AynRamScriptProfile, AynRamScriptCommands.START_PLUS, shell),
         )
         assertEquals("/sdcard/Download/AYNRAMSCRIPT", VersionFolders.shellPath("AYNRAMSCRIPT", VersionFolders.LEGACY_FOLDER))
     }
@@ -49,7 +51,8 @@ class SafeVersionPathsTest {
                 val name = InstalledVersion.folderName(release.tag, pkg)
                 val dir = File(root, name).toPath().normalize().toFile()
                 assertEquals(root, dir.parentFile)
-                val line = ScriptCommand.STOP.shellLine(VersionFolders.shellPath(root.name, name))
+                val shell = VersionFolders.shellPath(root.name, name)
+                val line = CommandLines.shellLine(AynRamScriptProfile, AynRamScriptCommands.STOP, shell)
                 assertEquals("sh '${root.path}/$name/dropcache_ctl.sh' stop", line)
             }
         }

@@ -1,7 +1,7 @@
 package jr.brian.thorsm.data
 
 import jr.brian.thorsm.core.UiText
-import jr.brian.thorsm.data.script.ScriptCommand
+import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.script.StatusFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -17,32 +17,32 @@ class StatusOutcomeTest {
 
     @Test
     fun `waits while the status is unchanged or has no time`() {
-        assertNull(StatusOutcome.after(folder, ScriptCommand.START_PLUS, before, before))
-        assertNull(StatusOutcome.after(folder, ScriptCommand.START_PLUS, before, null))
-        assertNull(StatusOutcome.after(folder, ScriptCommand.START_PLUS, before, status(null, "running (pid 1), plus")))
+        assertNull(StatusOutcome.after(folder, AynRamScriptCommands.START_PLUS, before, before))
+        assertNull(StatusOutcome.after(folder, AynRamScriptCommands.START_PLUS, before, null))
+        assertNull(StatusOutcome.after(folder, AynRamScriptCommands.START_PLUS, before, status(null, "running (pid 1), plus")))
     }
 
     @Test
     fun `a newer running line is done`() {
         val now = status(later, "running (pid 4242), plus. Watching com.droiddeck.launcher, autostart on")
         assertEquals(
-            CommandOutcome.Done(folder, ScriptCommand.START_PLUS, now),
-            StatusOutcome.after(folder, ScriptCommand.START_PLUS, before, now),
+            CommandOutcome.Done(folder, AynRamScriptCommands.START_PLUS, now),
+            StatusOutcome.after(folder, AynRamScriptCommands.START_PLUS, before, now),
         )
     }
 
     @Test
     fun `a first status with no baseline counts`() {
         val now = status(later, "running (pid 4242), basic")
-        assertEquals(CommandOutcome.Done(folder, ScriptCommand.START, now), StatusOutcome.after(folder, ScriptCommand.START, null, now))
+        assertEquals(CommandOutcome.Done(folder, AynRamScriptCommands.START, now), StatusOutcome.after(folder, AynRamScriptCommands.START, null, now))
     }
 
     @Test
     fun `closing the window is done, not failed`() {
         val now = status(later, "window closed, nothing started or changed")
         assertEquals(
-            CommandOutcome.Done(folder, ScriptCommand.START_PLUS, now),
-            StatusOutcome.after(folder, ScriptCommand.START_PLUS, before, now),
+            CommandOutcome.Done(folder, AynRamScriptCommands.START_PLUS, now),
+            StatusOutcome.after(folder, AynRamScriptCommands.START_PLUS, before, now),
         )
     }
 
@@ -50,8 +50,8 @@ class StatusOutcomeTest {
     fun `a failed line is failed with the script's words`() {
         val state = "start failed: could not write /sdcard/Download/AynRamScript/8.6-auto/dropcache.conf"
         assertEquals(
-            CommandOutcome.Failed(folder, ScriptCommand.START_PLUS, UiText.Raw(state)),
-            StatusOutcome.after(folder, ScriptCommand.START_PLUS, before, status(later, state)),
+            CommandOutcome.Failed(folder, AynRamScriptCommands.START_PLUS, UiText.Raw(state)),
+            StatusOutcome.after(folder, AynRamScriptCommands.START_PLUS, before, status(later, state)),
         )
     }
 }

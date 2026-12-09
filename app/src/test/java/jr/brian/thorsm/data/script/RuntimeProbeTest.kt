@@ -1,5 +1,7 @@
 package jr.brian.thorsm.data.script
 
+import jr.brian.thorsm.data.profile.AynRamScriptCommands
+import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -64,7 +66,7 @@ class RuntimeProbeTest {
     fun `command line quotes the folder`() {
         assertEquals(
             "sh '/sdcard/Download/AynRamScript/8.3-16gb/dropcache_ctl.sh' start plus",
-            ScriptCommand.START_PLUS.shellLine("/sdcard/Download/AynRamScript/8.3-16gb"),
+            CommandLines.shellLine(AynRamScriptProfile, AynRamScriptCommands.START_PLUS, "/sdcard/Download/AynRamScript/8.3-16gb"),
         )
     }
 }

@@ -9,7 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
-import jr.brian.thorsm.data.script.ScriptCommand
+import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.ui.CommandDialogs
 import jr.brian.thorsm.ui.ControlIntent
 import jr.brian.thorsm.ui.ControlUiState
@@ -51,14 +51,15 @@ fun UninstallScreen(
             UninstallCard(target, enabled = snapshot.busy == null, onUninstall = { confirm = true })
         }
     }
-    if (confirm && target != null) {
+    val uninstall = snapshot.profile.command(AynRamScriptCommands.UNINSTALL.id)
+    if (confirm && target != null && uninstall != null) {
         ThorDialog(
             title = stringResource(R.string.uninstall_title),
             confirm = DialogAction(
                 stringResource(R.string.command_uninstall),
                 {
                     confirm = false
-                    onIntent(ControlIntent.Run(target, ScriptCommand.UNINSTALL))
+                    onIntent(ControlIntent.Run(target, uninstall))
                 },
                 ButtonKind.Danger,
             ),

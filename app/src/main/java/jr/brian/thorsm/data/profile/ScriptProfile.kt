@@ -40,6 +40,8 @@ data class ScriptProfile(
     /** While a version folder ships this file, `start` opens the script's own window and waits for it. */
     val windowFile: String?,
     val runtime: RuntimeSpec,
+    /** The commands [entry] takes, in the order screens show them. */
+    val commands: List<ScriptCommandSpec>,
 ) {
     /**
      * The variant an asset name stands for, matched the way ThorSM always has: the name must end with the text after
@@ -64,6 +66,21 @@ data class ScriptProfile(
     }
 
     fun variant(key: String?): ScriptVariant? = variants.firstOrNull { it.key == key }
+
+    /** The command stored as [id] (in the run history, for one), or null if this profile has none by that id. */
+    fun command(id: String): ScriptCommandSpec? = commands.firstOrNull { it.id == id }
+
+    /** Every command of [kind], in [commands] order. */
+    fun commandsOf(kind: CommandKind): List<ScriptCommandSpec> = commands.filter { it.kind == kind }
+
+    fun firstCommand(kind: CommandKind): ScriptCommandSpec? = commands.firstOrNull { it.kind == kind }
+
+    /** The start command for [mode] (`plus`, `basic`). */
+    fun startCommand(mode: String): ScriptCommandSpec? = commands.firstOrNull { it.isStart && it.mode == mode }
+
+    /** The toggle command that turns its setting [on] or off. */
+    fun toggleCommand(on: Boolean): ScriptCommandSpec? =
+        commands.firstOrNull { it.kind == CommandKind.TOGGLE && it.turnsOn == on }
 
     private companion object {
         const val VARIANT_PLACEHOLDER = "{variant}"
