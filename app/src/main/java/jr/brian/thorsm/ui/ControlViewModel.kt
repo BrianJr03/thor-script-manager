@@ -8,6 +8,8 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
+import jr.brian.thorsm.data.apps.AppLabels
+import jr.brian.thorsm.data.apps.PackageNames
 import jr.brian.thorsm.data.code.CodeFocus
 import jr.brian.thorsm.data.code.CodeFocusStore
 import jr.brian.thorsm.data.meminfo.MemInfo
@@ -20,6 +22,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -35,7 +39,20 @@ data class ControlUiState(
     val codeFocus: CodeFocus? = null,
     /** An installed version newer than the active one isn't running yet (see [StartNewVersion.newerInstalledThanActive]). */
     val notRunningYet: NotRunningYet? = null,
+    /** App names for the packages the script's status lines mention, to show in their place (see [PackageNames]). */
+    val appNames: Map<String, String> = emptyMap(),
 )
+
+/** A snapshot with [appNames] for the [packages] its status lines mention. */
+private data class NamedSnapshot(
+    val snapshot: ScriptSnapshot = ScriptSnapshot(),
+    val packages: Set<String> = emptySet(),
+    val appNames: Map<String, String> = emptyMap(),
+)
+
+/** The packages named in what the script wrote: the last command's result and each version's status line. */
+private fun ScriptSnapshot.statusPackages(): Set<String> =
+    (listOfNotNull(lastOutcome?.scriptText) + versions.mapNotNull { it.status?.state }).flatMapTo(mutableSetOf(), PackageNames::findIn)
 
 sealed interface ControlIntent {
     data class Run(val folder: String, val command: ScriptCommandSpec) : ControlIntent
@@ -63,22 +80,37 @@ class ControlViewModel @AssistedInject constructor(
     memoryMonitor: MemoryMonitor,
     codeFocus: CodeFocusStore,
     private val settings: SettingsStore,
+    private val appLabels: AppLabels,
 ) : ViewModel() {
     private val services = repositories.get(profileId)
     private val repository = services.scripts
     private val pending = MutableStateFlow<PendingStart?>(null)
 
     /**
+     * The snapshot with app names for its status lines, looked up off the main thread only when the packages they
+     * mention change. Together, so a new status line never shows its package names first.
+     */
+    private val named = repository.state
+        .scan(NamedSnapshot()) { last, snapshot ->
+            val packages = snapshot.statusPackages()
+            val names = if (packages == last.packages) last.appNames else appLabels.names(packages)
+            NamedSnapshot(snapshot, packages, names)
+        }
+        .drop(1)
+
+    /**
      * The snapshot, with the newer installed version that isn't running yet: pre-releases from the release list, and
      * none at or below the tag the user hid.
      */
     private val script = combine(
-        repository.state,
+        named,
         services.releases.state,
         settings.hiddenNotRunningTag(profileId),
-    ) { snapshot, releases, hidden ->
+    ) { withNames, releases, hidden ->
+        val snapshot = withNames.snapshot
         val prereleases = StartNewVersion.prereleaseTags(releases.releases)
-        snapshot to StartNewVersion.newerInstalledThanActive(snapshot.versions, snapshot.active, snapshot.profile, prereleases, hidden)
+        val notRunningYet = StartNewVersion.newerInstalledThanActive(snapshot.versions, snapshot.active, snapshot.profile, prereleases, hidden)
+        Triple(snapshot, notRunningYet, withNames.appNames)
     }
 
     val state: StateFlow<ControlUiState> = combine(
@@ -87,8 +119,8 @@ class ControlViewModel @AssistedInject constructor(
         pending,
         codeFocus.open,
         codeFocus.focused,
-    ) { (snapshot, notRunningYet), memory, start, open, focus ->
-        ControlUiState(snapshot, memory, start, open, focus, notRunningYet)
+    ) { (snapshot, notRunningYet, appNames), memory, start, open, focus ->
+        ControlUiState(snapshot, memory, start, open, focus, notRunningYet, appNames)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ControlUiState())
 
     fun onIntent(intent: ControlIntent) {

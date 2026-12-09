@@ -14,6 +14,7 @@
 ### Changed
 - Versions is now Browse: see every script ThorSM supports with its latest release, and open one to install or manage its versions.
 - The dark theme's accent is now ice blue instead of purple.
+- The script's status shows app names instead of package names.
 
 ### Fixed
 - The rail no longer cuts off its last section when the script switcher is showing.

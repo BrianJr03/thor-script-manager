@@ -3,6 +3,7 @@ package jr.brian.thorsm.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
+import jr.brian.thorsm.data.apps.PackageNames
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
@@ -41,5 +42,10 @@ fun formatDateTime(time: LocalDateTime): String = DATE_TIME.format(time)
 fun formatTime(time: LocalDateTime): String = TIME.format(time)
 
 fun formatDate(instant: Instant): String = DATE.format(instant.atZone(ZoneId.systemDefault()))
+
+/** [text] a script wrote (its status line), with the app names in [appNames] in place of package names. */
+@Composable
+fun withAppNames(text: String, appNames: Map<String, String>): String =
+    PackageNames.withAppNames(text, appNames, stringResource(R.string.app_names_separator))
 
 const val BYTES_PER_KB = 1024L

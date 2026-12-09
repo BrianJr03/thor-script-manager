@@ -77,7 +77,8 @@ content pane. The rail only shows the sections the active script can use.
 
 **Bottom screen** (the first non-zero display): a compact control panel for the active script, with its running
 state, the version, and the script's buttons: up to four big ones, with the rest under More…. For AynRamScript it
-also shows the mode, autostart and live free memory and file cache readings. It runs in its own task and shares state
+also shows the mode, autostart and live free memory and file cache readings. After a command, the script's status
+line shows under the buttons, with app names in place of package names. It runs in its own task and shares state
 with the top screen, so both screens always agree. The navigation bar stays hidden there; swipe up from the bottom
 edge to show it for a moment. On a single-screen device the panel sits on the right of the top screen instead. With
 Second display off in Settings, ThorSM leaves the bottom screen alone; Code shows its explanations under the code.

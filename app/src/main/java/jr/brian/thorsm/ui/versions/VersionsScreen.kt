@@ -53,6 +53,7 @@ import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.top.SectionPane
+import jr.brian.thorsm.ui.withAppNames
 import java.time.Instant
 
 /**
@@ -76,9 +77,10 @@ fun VersionsScreen(
         SectionHeader(profile.name, subtitle = stringResource(R.string.versions_subtitle, profile.installDir))
         pageActions()
         state.local.message?.let { MessageCard(it.resolve()) { onIntent(VersionsIntent.DismissMessage) } }
-        control.snapshot.lastOutcome?.let { OutcomeBanner(it, onDismiss = { onControl(ControlIntent.DismissOutcome) }) }
+        control.snapshot.lastOutcome?.let { OutcomeBanner(it, control.appNames, onDismiss = { onControl(ControlIntent.DismissOutcome) }) }
         InstalledList(
             snapshot = state.snapshot,
+            appNames = control.appNames,
             onActions = { actionsFor = it },
             onDelete = { onIntent(VersionsIntent.RequestDelete(it)) },
         )
@@ -116,6 +118,7 @@ private fun MessageCard(text: String, onDismiss: () -> Unit) {
 @Composable
 private fun InstalledList(
     snapshot: ScriptSnapshot,
+    appNames: Map<String, String>,
     onActions: (String) -> Unit,
     onDelete: (String) -> Unit,
 ) {
@@ -132,6 +135,7 @@ private fun InstalledList(
             onActivate = { onActions(version.folderName) },
             modifier = Modifier.gamepadActions(onX = { onDelete(version.folderName) }),
             legacy = version.folderName == snapshot.profile.legacyFolder,
+            appNames = appNames,
         )
     }
 }
@@ -147,6 +151,8 @@ fun InstalledVersionCard(
     modifier: Modifier = Modifier,
     /** A manual install whose files sit in the install root (the profile's legacy folder). */
     legacy: Boolean = false,
+    /** App names to show in place of the packages its status line names. */
+    appNames: Map<String, String> = emptyMap(),
 ) {
     val colors = ThorSmTheme.colors
     FocusCard(onActivate, modifier.fillMaxWidth(), highlighted = isActive) {
@@ -167,7 +173,7 @@ fun InstalledVersionCard(
         val status = version.status
         Text(
             text = if (status?.time != null) {
-                stringResource(R.string.versions_status_line, formatDateTime(status.time), status.state)
+                stringResource(R.string.versions_status_line, formatDateTime(status.time), withAppNames(status.state, appNames))
             } else {
                 stringResource(R.string.versions_never_run)
             },
@@ -351,6 +357,21 @@ private const val NOTES_PREVIEW_LINES = 4
 private fun InstalledVersionCardPreview() {
     PreviewSurface {
         InstalledVersionCard(PreviewData.versions[1], isActive = true, isLastRan = true, running = true, onActivate = {})
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun InstalledVersionCardAppNamesPreview() {
+    PreviewSurface {
+        InstalledVersionCard(
+            PreviewData.versions[1].copy(status = PreviewData.watchingStatus),
+            isActive = true,
+            isLastRan = true,
+            running = true,
+            onActivate = {},
+            appNames = PreviewData.appNames,
+        )
     }
 }
 

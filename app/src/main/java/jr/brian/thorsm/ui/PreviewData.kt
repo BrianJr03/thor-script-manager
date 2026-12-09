@@ -29,6 +29,21 @@ object PreviewData {
         active = ActiveState("8.3-16gb", ActiveSource.RUNNING_COPY, "8.3-16gb", time, true, 28149, "plus", false, "8.3", "16gb"),
     )
 
+    /** AynRamScript 8.6's status line after a start, naming the apps it watches by package. */
+    val watchingStatus = StatusFile(
+        time,
+        "running (pid 18342), plus. Watching app.gamenative com.droiddeck.launcher dev.eden.eden_emulator.nightly",
+        true,
+        "",
+    )
+
+    /** The names those apps have on the handheld. */
+    val appNames = mapOf(
+        "app.gamenative" to "GameNative",
+        "com.droiddeck.launcher" to "DroidDeck",
+        "dev.eden.eden_emulator.nightly" to "Eden Nightly",
+    )
+
     const val SAVESCRIPT = "SaveScript"
     const val SAVESCRIPT_FOLDER = "v0.1.2"
     const val SAVESCRIPT_CONF = "savescript.conf"

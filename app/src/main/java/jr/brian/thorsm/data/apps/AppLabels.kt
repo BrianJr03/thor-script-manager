@@ -40,4 +40,8 @@ class AppLabels @Inject constructor(
             }
         }
     }
+
+    /** App names for the [packages] installed here (and visible to ThorSM). Others, and blank names, are left out. */
+    suspend fun names(packages: Collection<String>): Map<String, String> =
+        installed(packages.toList()).filter { it.label != it.packageName }.associate { it.packageName to it.label }
 }
