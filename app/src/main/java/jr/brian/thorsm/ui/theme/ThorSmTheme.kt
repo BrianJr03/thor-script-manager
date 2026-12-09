@@ -46,6 +46,16 @@ data class ThorSmSpacing(
     val chartStroke: Dp = 2.dp,
     val markerStroke: Dp = 1.dp,
     val dialogWidth: Dp = 520.dp,
+    /** A dialog with two panes side by side (a list and its details, e.g. the snapshot browser). */
+    val dialogWidthWide: Dp = 880.dp,
+    /** Max height of a picker dialog's list, so its buttons stay on screen. */
+    val pickerDialogMaxHeight: Dp = 420.dp,
+    /** A row in a picker or browser list: one title line and one caption line, above the touch target. */
+    val listRowHeight: Dp = 56.dp,
+    /** Height of the script switcher at the top of the section rail. */
+    val railSwitcherHeight: Dp = 64.dp,
+    /** Margin kept between a focused control and the edge of a scrolling pane. */
+    val focusScrollMargin: Dp = 24.dp,
     val appIcon: Dp = 40.dp,
     val none: Dp = 0.dp,
     /** A line in the Code viewer: dense enough to read a script, still tappable. */

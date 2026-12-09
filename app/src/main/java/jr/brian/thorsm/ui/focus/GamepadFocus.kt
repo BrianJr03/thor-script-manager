@@ -33,7 +33,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import jr.brian.thorsm.ui.theme.ThorSmTheme
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -105,9 +105,6 @@ val LocalInContentPane = staticCompositionLocalOf { false }
 
 val LocalFocusedBounds = staticCompositionLocalOf<FocusedBounds?> { null }
 
-/** Margin kept between a focused control and the edge of a scrolling pane. */
-val FOCUS_SCROLL_MARGIN = 24.dp
-
 /**
  * [BringIntoViewSpec] that reserves [insetPx] at both edges of the viewport, so D-pad focus scrolling doesn't leave
  * the focused card's border flush against the top/bottom of the screen.
@@ -130,7 +127,7 @@ class PaddedBringIntoViewSpec(private val insetPx: Float) : BringIntoViewSpec {
 /** Provides a [PaddedBringIntoViewSpec] to every scrollable inside [content]. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PaddedBringIntoView(margin: Dp = FOCUS_SCROLL_MARGIN, content: @Composable () -> Unit) {
+fun PaddedBringIntoView(margin: Dp = ThorSmTheme.spacing.focusScrollMargin, content: @Composable () -> Unit) {
     val marginPx = with(LocalDensity.current) { margin.toPx() }
     val spec = remember(marginPx) { PaddedBringIntoViewSpec(marginPx) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
