@@ -102,6 +102,7 @@
     <string name="glyph_shoulders">L1/R1</string>
     <string name="glyph_dpad">D-pad</string>
     <string name="glyph_triggers">L2/R2</string>
+    <string name="glyph_right_stick">R stick</string>
     <string name="glyph_start">Start</string>
     <string name="hint_jump_lines">Jump 20 lines</string>
     <string name="hint_fullscreen">Full screen</string>

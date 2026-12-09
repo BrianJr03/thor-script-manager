@@ -7,6 +7,7 @@
 - The bottom screen shows every script and whether it's running, and switches scripts from there.
 - ThorSM now tells you when a script stopped unexpectedly, can start it again with one tap, and can restart it for you.
 - SaveScript has a Watched emulators section to choose which emulators it backs up.
+- Release notes in Browse show in full and scroll with touch or the right stick.
 - Choose which games SaveScript backs up for each emulator.
 
 ### Changed

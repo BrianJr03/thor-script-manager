@@ -48,9 +48,9 @@ data class ThorSmSpacing(
     val chartStroke: Dp = 2.dp,
     val markerStroke: Dp = 1.dp,
     val dialogWidth: Dp = 520.dp,
-    /** A dialog with two panes side by side (a list and its details, e.g. the snapshot browser). */
+    /** A dialog with two panes side by side (a list and its details, e.g. the snapshot browser), or long text. */
     val dialogWidthWide: Dp = 880.dp,
-    /** Max height of a picker dialog's list, so its buttons stay on screen. */
+    /** Max height of a picker dialog's list or a dialog's long text (release notes), so its buttons stay on screen. */
     val pickerDialogMaxHeight: Dp = 420.dp,
     /** A row in a picker or browser list: one title line and one caption line, above the touch target. */
     val listRowHeight: Dp = 56.dp,
@@ -65,6 +65,8 @@ data class ThorSmSpacing(
     /** Max height of the line explanation under the code list on a single screen. */
     val explanationHeight: Dp = 260.dp,
     val explanationWidth: Dp = 1200.dp,
+    /** Width of the scrollbar beside long text. */
+    val scrollbar: Dp = 4.dp,
 )
 
 @Immutable
@@ -98,10 +100,17 @@ data class ThorSmMotion(val reduced: Boolean = false) {
     /** Scale of a focused control. */
     val focusScale: Float get() = if (reduced) 1f else FOCUS_SCALE
 
+    /**
+     * How far the right stick scrolls per second at full tilt. It follows the stick directly, like a touch drag, so it
+     * stays the same with reduced motion.
+     */
+    val stickScrollSpeed: Dp get() = STICK_SCROLL_DP_PER_SECOND.dp
+
     private companion object {
         const val QUICK_MS = 120
         const val STANDARD_MS = 220
         const val FOCUS_SCALE = 1.02f
+        const val STICK_SCROLL_DP_PER_SECOND = 720
     }
 }
 
