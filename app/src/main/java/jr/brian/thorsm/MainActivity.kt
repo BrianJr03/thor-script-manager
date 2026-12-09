@@ -17,11 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import jr.brian.thorsm.core.AppLog
-import jr.brian.thorsm.data.profile.ActiveProfileStore
 import jr.brian.thorsm.system.DisplayTopology
 import jr.brian.thorsm.ui.StorageGate
 import jr.brian.thorsm.ui.profileViewModel
@@ -29,11 +26,11 @@ import jr.brian.thorsm.ui.settings.SettingsIntent
 import jr.brian.thorsm.ui.settings.SettingsViewModel
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.top.ScriptSwitcherViewModel
+import jr.brian.thorsm.ui.top.SectionRequest
 import jr.brian.thorsm.ui.top.TopScreen
 import jr.brian.thorsm.ui.top.TopSection
 import jr.brian.thorsm.ui.update.AppUpdateDialog
 import jr.brian.thorsm.ui.update.AppUpdateViewModel
-import kotlinx.coroutines.launch
 
 /**
  * The top screen. Moves itself to display 0 if it was launched elsewhere (like Command Panel's MainActivity), then
@@ -43,10 +40,8 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    @Inject lateinit var activeProfile: ActiveProfileStore
-
-    /** A section to open from outside (a release alert opens Versions); cleared once [TopScreen] shows it. */
-    private var requestedSection by mutableStateOf<TopSection?>(null)
+    /** A place to open from outside (a release alert opens its script's page in Browse); cleared once shown. */
+    private var request by mutableStateOf<SectionRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -96,8 +91,8 @@ class MainActivity : ComponentActivity() {
                         // Code explains the focused line on the bottom screen; without it, under the code.
                         inlineExplanation = bottom == null || useSecondDisplay == false,
                         onOpenAllFilesSettings = ::openAllFilesSettings,
-                        requestedSection = requestedSection,
-                        onSectionRequestHandled = { requestedSection = null },
+                        request = request,
+                        onRequestHandled = { request = null },
                     )
                 }
                 // Checks for a newer ThorSM on launch (release builds, at most every few hours) and offers it.
@@ -113,10 +108,9 @@ class MainActivity : ComponentActivity() {
         openRequested(intent)
     }
 
-    /** Switches to the script and section [intent] names, if any (a release alert names both). */
+    /** Opens the section [intent] names, if any. A release alert names Browse and its script; it never switches scripts. */
     private fun openRequested(intent: Intent?) {
-        intent?.getStringExtra(EXTRA_PROFILE)?.let { id -> lifecycleScope.launch { activeProfile.select(id) } }
-        sectionOf(intent)?.let { requestedSection = it }
+        SectionRequest.of(intent?.getStringExtra(EXTRA_SECTION), intent?.getStringExtra(EXTRA_BROWSE_PROFILE))?.let { request = it }
     }
 
     private fun openAllFilesSettings() {
@@ -130,16 +124,17 @@ class MainActivity : ComponentActivity() {
         private const val TAG = "MainActivity"
         private const val SCHEME_PACKAGE = "package"
         private const val EXTRA_SECTION = "jr.brian.thorsm.extra.SECTION"
-        private const val EXTRA_PROFILE = "jr.brian.thorsm.extra.PROFILE"
+        // The same key alerts from 1.3.0 used, so one still on screen opens that script's page.
+        private const val EXTRA_BROWSE_PROFILE = "jr.brian.thorsm.extra.PROFILE"
 
-        /** Opens ThorSM on [section] (or brings it forward and switches to it), on [profileId]'s script when given. */
-        fun openSectionIntent(context: Context, section: TopSection, profileId: String? = null): Intent =
+        /**
+         * Opens ThorSM on [section] (or brings it forward and goes there). For Browse, [browseProfileId] names the script
+         * whose page to show; the active script stays as it is.
+         */
+        fun openSectionIntent(context: Context, section: TopSection, browseProfileId: String? = null): Intent =
             Intent(context, MainActivity::class.java)
                 .putExtra(EXTRA_SECTION, section.name)
-                .apply { profileId?.let { putExtra(EXTRA_PROFILE, it) } }
+                .apply { browseProfileId?.let { putExtra(EXTRA_BROWSE_PROFILE, it) } }
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-
-        private fun sectionOf(intent: Intent?): TopSection? =
-            intent?.getStringExtra(EXTRA_SECTION)?.let { name -> TopSection.entries.firstOrNull { it.name == name } }
     }
 }

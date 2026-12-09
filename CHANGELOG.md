@@ -5,6 +5,9 @@
 ### Added
 - ThorSM can now install and run SaveScript, which keeps versioned backups of emulator saves, next to AynRamScript.
 
+### Changed
+- Versions is now Browse: see every script ThorSM supports with its latest release, and open one to install or manage its versions.
+
 ### Fixed
 - Files picked in Run script as Root now work for AynRamScript 8.6 and later. Reinstall a version installed before this fix to repair its files.
 - Start for AynRamScript 8.5 and later no longer leaves ThorSM waiting: it says to answer the script's own window and shows the result once you do.

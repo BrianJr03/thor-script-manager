@@ -46,7 +46,7 @@ class ScriptSwitcherTest {
     @Test
     fun `sections another script can't support are hidden`() {
         assertEquals(
-            listOf(TopSection.ACTIVE, TopSection.CODE, TopSection.SETTINGS, TopSection.VERSIONS),
+            listOf(TopSection.ACTIVE, TopSection.BROWSE, TopSection.CODE, TopSection.SETTINGS),
             TopSection.visibleFor(other.capabilities),
         )
     }
@@ -54,14 +54,12 @@ class ScriptSwitcherTest {
     @Test
     fun `L1 and R1 step through the shown sections only, wrapping around`() {
         val shown = TopSection.visibleFor(other.capabilities)
+        assertEquals(TopSection.BROWSE, TopSection.ACTIVE.nextIn(shown))
         assertEquals(TopSection.SETTINGS, TopSection.CODE.nextIn(shown))
-        assertEquals(TopSection.ACTIVE, TopSection.VERSIONS.nextIn(shown))
-        assertEquals(TopSection.VERSIONS, TopSection.ACTIVE.previousIn(shown))
+        assertEquals(TopSection.ACTIVE, TopSection.SETTINGS.nextIn(shown))
+        assertEquals(TopSection.SETTINGS, TopSection.ACTIVE.previousIn(shown))
         // A hidden section (after a switch) steps to the first shown one.
         assertEquals(TopSection.ACTIVE, TopSection.TOOLS.nextIn(shown))
-        val all = TopSection.entries
-        assertEquals(TopSection.UNINSTALL, TopSection.VERSIONS.nextIn(all))
-        assertEquals(TopSection.ACTIVE, TopSection.UNINSTALL.nextIn(all))
     }
 
     @Test

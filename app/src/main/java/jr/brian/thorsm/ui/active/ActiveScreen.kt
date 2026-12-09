@@ -59,7 +59,7 @@ fun ActiveScreen(
     onIntent: (ControlIntent) -> Unit,
     tools: ToolsUiState,
     onToolsIntent: (ToolsIntent) -> Unit,
-    onOpenVersions: () -> Unit,
+    onOpenBrowse: () -> Unit,
     onLeaveLeft: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -85,7 +85,7 @@ fun ActiveScreen(
         snapshot.lastOutcome?.let { OutcomeBanner(it, onDismiss = { onIntent(ControlIntent.DismissOutcome) }) }
         val target = snapshot.targetFolder
         if (snapshot.loaded && target == null) {
-            NothingInstalledCard(onOpenVersions)
+            NothingInstalledCard(onOpenBrowse)
         } else {
             if (target != null) {
                 if (capabilities.watchedApps) {
@@ -102,11 +102,11 @@ fun ActiveScreen(
 }
 
 @Composable
-private fun NothingInstalledCard(onOpenVersions: () -> Unit) {
+private fun NothingInstalledCard(onOpenBrowse: () -> Unit) {
     ControlsCard {
         Text(stringResource(R.string.active_none_installed), style = ThorSmTheme.type.subtitle, color = ThorSmTheme.colors.textPrimary)
         Text(stringResource(R.string.active_none_installed_body), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
-        ThorButton(stringResource(R.string.active_open_versions), onOpenVersions, kind = ButtonKind.Primary)
+        ThorButton(stringResource(R.string.active_open_browse), onOpenBrowse, kind = ButtonKind.Primary)
     }
 }
 
@@ -205,7 +205,7 @@ private fun ActiveScreenPreview() {
             onIntent = {},
             tools = ToolsUiState(PreviewData.snapshot),
             onToolsIntent = {},
-            onOpenVersions = {},
+            onOpenBrowse = {},
             onLeaveLeft = {},
         )
     }

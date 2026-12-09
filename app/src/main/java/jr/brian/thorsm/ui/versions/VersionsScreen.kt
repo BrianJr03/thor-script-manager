@@ -1,6 +1,7 @@
 package jr.brian.thorsm.ui.versions
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -49,7 +50,10 @@ import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.top.SectionPane
 
-/** Installed version folders and the GitHub releases to install from. */
+/**
+ * One script's page in Browse: its installed version folders and the GitHub releases to install from. [pageActions]
+ * sit under the header (Browse's way back and Make active).
+ */
 @Composable
 fun VersionsScreen(
     state: VersionsUiState,
@@ -58,11 +62,14 @@ fun VersionsScreen(
     onControl: (ControlIntent) -> Unit,
     onLeaveLeft: () -> Unit,
     modifier: Modifier = Modifier,
+    pageActions: @Composable ColumnScope.() -> Unit = {},
 ) {
     var actionsFor by remember { mutableStateOf<String?>(null) }
     val hints = sectionHints(GamepadHint(stringResource(R.string.glyph_x), stringResource(R.string.hint_delete)))
+    val profile = state.snapshot.profile
     SectionPane(onLeaveLeft, hints, modifier) {
-        SectionHeader(stringResource(R.string.versions_title), subtitle = stringResource(R.string.versions_subtitle, state.snapshot.profile.installDir))
+        SectionHeader(profile.name, subtitle = stringResource(R.string.versions_subtitle, profile.installDir))
+        pageActions()
         state.local.message?.let { MessageCard(it.resolve()) { onIntent(VersionsIntent.DismissMessage) } }
         control.snapshot.lastOutcome?.let { OutcomeBanner(it, onDismiss = { onControl(ControlIntent.DismissOutcome) }) }
         InstalledList(
