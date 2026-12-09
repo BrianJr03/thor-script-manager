@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.update
 
 data class ReleasesState(
     val releases: List<Release> = emptyList(),
+    /** A list came in from GitHub (it may be empty); false until then. */
+    val loaded: Boolean = false,
     val loading: Boolean = false,
     val error: String? = null,
     val install: InstallProgress? = null,
@@ -36,7 +38,7 @@ class ReleasesRepository(
         _state.update { it.copy(loading = true, error = null) }
         github.releases(profile)
             .onSuccess { list ->
-                _state.update { it.copy(releases = list, loading = false) }
+                _state.update { it.copy(releases = list, loaded = true, loading = false) }
                 seen.markSeen(list)
             }
             .onFailure { e ->
@@ -45,9 +47,9 @@ class ReleasesRepository(
             }
     }
 
-    /** A list fetched elsewhere (the background release check), so Versions shows it without fetching again. */
+    /** A list fetched elsewhere (the background release check), so Browse shows it without fetching again. */
     suspend fun offer(list: List<Release>) {
-        _state.update { if (it.loading) it else it.copy(releases = list, error = null) }
+        _state.update { if (it.loading) it else it.copy(releases = list, loaded = true, error = null) }
         seen.markSeen(list)
     }
 

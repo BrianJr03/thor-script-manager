@@ -13,7 +13,7 @@
 
     <!-- Sections -->
     <string name="section_active">Active</string>
-    <string name="section_versions">Versions</string>
+    <string name="section_browse">Browse</string>
     <string name="section_performance">Performance</string>
     <string name="section_tools">Tools</string>
     <string name="section_code">Code</string>
@@ -114,7 +114,7 @@
     <string name="active_subtitle">The version the system runs, and the one that ran last</string>
     <string name="active_none_installed">No version installed yet</string>
     <string name="active_none_installed_body">Install a release from GitHub to get started.</string>
-    <string name="active_open_versions">Open Versions</string>
+    <string name="active_open_browse">Browse releases</string>
     <string name="label_pid">Process</string>
     <string name="label_mode">Mode</string>
     <string name="label_autostart">Autostart</string>
@@ -138,8 +138,28 @@
     <string name="uninstall_title">Uninstall from the system?</string>
     <string name="uninstall_body">This stops the script and removes its files outside the version folder, including autostart. Your version folders stay.</string>
 
-    <!-- Versions -->
-    <string name="versions_title">Versions</string>
+    <!-- Browse -->
+    <string name="browse_title">Browse</string>
+    <string name="browse_subtitle">Scripts ThorSM can install and run</string>
+    <string name="browse_description_aynramscript">Frees and parks RAM while your games run, so they load faster and stutter less.</string>
+    <string name="browse_description_savescript">Keeps dated backups of your emulator saves and restores them safely.</string>
+    <string name="browse_description_other">A script ThorSM installs from its GitHub releases.</string>
+    <string name="browse_label_repo">Repo</string>
+    <string name="browse_label_latest">Latest</string>
+    <string name="browse_label_status">Status</string>
+    <string name="browse_checking">Checking…</string>
+    <string name="browse_latest_error">Couldn\'t reach GitHub</string>
+    <string name="browse_latest_none">No releases yet</string>
+    <string name="browse_latest_value">%1$s · %2$s</string>
+    <string name="browse_latest_prerelease">%1$s (pre-release)</string>
+    <string name="browse_pill_update">Update available</string>
+    <string name="browse_pill_not_installed">Not installed</string>
+    <string name="browse_pill_installed">Installed %1$s</string>
+    <string name="browse_all_scripts">All scripts</string>
+    <string name="browse_make_active">Make active</string>
+    <string name="browse_made_active">%1$s is now the active script.</string>
+
+    <!-- A script's page in Browse -->
     <string name="versions_subtitle">Each version gets its own folder in Download/%1$s</string>
     <string name="versions_installed_title">Installed</string>
     <string name="versions_installed_empty">Nothing installed yet. Pick a release below.</string>
@@ -287,8 +307,8 @@
     <string name="notif_channel_releases_body">When a new release of a script is out</string>
     <string name="notif_release_title">%1$s %2$s is out</string>
     <plurals name="notif_release_body">
-        <item quantity="one">Open Versions to install it.</item>
-        <item quantity="other">%1$d new releases. Open Versions to install them.</item>
+        <item quantity="one">Tap to install it from Browse.</item>
+        <item quantity="other">%1$d new releases. Tap to install them from Browse.</item>
     </plurals>
     <string name="settings_access">Access</string>
     <string name="settings_root_fallback">Without the root shell, ThorSM shows which file to pick in Run script as Root and watches the status file.</string>

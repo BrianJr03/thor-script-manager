@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.first
 import java.time.Instant
 
 /**
- * Which of a profile's releases are no longer new: everything published up to the newest one seen in Versions or
+ * Which of a profile's releases are no longer new: everything published up to the newest one seen in Browse or
  * alerted. One per profile.
  */
 class SeenReleases(private val store: DataStore<Preferences>, profileId: String) {

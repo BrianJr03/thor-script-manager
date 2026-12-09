@@ -47,7 +47,7 @@ class ScriptReleaseAlerts @Inject constructor(
 
         override suspend fun seenUpTo(profile: ScriptProfile): Instant? = repositories.get(profile.id).releases.seen.seenUpTo()
 
-        // Versions shows the new list without fetching it again; this also marks it seen.
+        // Browse shows the new list without fetching it again; this also marks it seen.
         override suspend fun offer(profile: ScriptProfile, releases: List<Release>) =
             repositories.get(profile.id).releases.offer(releases)
 
@@ -69,9 +69,10 @@ class ScriptReleaseAlerts @Inject constructor(
         )
         val open = PendingIntent.getActivity(
             context,
-            // One request code per script, so each alert keeps its own script in the intent.
+            // One request code per script, so each alert keeps its own script in the intent. It opens that script's
+            // page in Browse without making it the active script.
             notificationId,
-            MainActivity.openSectionIntent(context, TopSection.VERSIONS, profile.id),
+            MainActivity.openSectionIntent(context, TopSection.BROWSE, profile.id),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val newest = fresh.first()

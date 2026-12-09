@@ -33,6 +33,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import jr.brian.thorsm.ui.focus.focusControl
@@ -265,12 +266,26 @@ fun StatusPill(text: String, color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/** A label/value line in an info card. */
+/** A label/value line in an info card. [valueLeading] (a status dot, say) sits in front of the value. */
 @Composable
-fun InfoRow(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color = ThorSmTheme.colors.textPrimary) {
+fun InfoRow(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = ThorSmTheme.colors.textPrimary,
+    valueStyle: TextStyle = ThorSmTheme.type.body,
+    valueLeading: (@Composable () -> Unit)? = null,
+) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
         Text(label, style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary, modifier = Modifier.weight(LABEL_WEIGHT))
-        Text(value, style = ThorSmTheme.type.body, color = valueColor, modifier = Modifier.weight(VALUE_WEIGHT))
+        Row(
+            Modifier.weight(VALUE_WEIGHT),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm),
+        ) {
+            valueLeading?.invoke()
+            Text(value, style = valueStyle, color = valueColor)
+        }
     }
 }
 

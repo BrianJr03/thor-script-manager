@@ -42,8 +42,8 @@ sealed interface ControlIntent {
 }
 
 /**
- * Runs script commands for the Active screen, the Versions list and the control panel. Starting a version while a
- * different one runs asks first, since only one copy can run system-wide and the new start stops the old one.
+ * Runs script commands for the Active screen, a script's page in Browse and the control panel. Starting a version
+ * while a different one runs asks first, since only one copy can run system-wide and the new start stops the old one.
  */
 @HiltViewModel(assistedFactory = ControlViewModel.Factory::class)
 class ControlViewModel @AssistedInject constructor(

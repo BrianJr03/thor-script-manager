@@ -3,7 +3,6 @@ package jr.brian.thorsm.ui.top
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -35,7 +33,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import jr.brian.thorsm.R
+import jr.brian.thorsm.ui.components.StatusDot
 import jr.brian.thorsm.ui.components.StatusPill
+import jr.brian.thorsm.ui.components.runningLabel
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
@@ -193,33 +193,6 @@ private fun ScriptRow(option: ScriptOption, current: Boolean, onSelect: () -> Un
         if (current) StatusPill(stringResource(R.string.switcher_current), colors.accent)
     }
 }
-
-/** Green while the script runs, gray when it's stopped, amber while that isn't known. Decorative: rows read it out. */
-@Composable
-private fun StatusDot(running: Boolean?, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .size(ThorSmTheme.spacing.sm)
-            .clip(ThorSmTheme.shapes.pill)
-            .background(statusColor(running)),
-    )
-}
-
-@Composable
-private fun statusColor(running: Boolean?): Color = when (running) {
-    true -> ThorSmTheme.colors.success
-    false -> ThorSmTheme.colors.textTertiary
-    null -> ThorSmTheme.colors.warning
-}
-
-@Composable
-private fun runningLabel(running: Boolean?): String = stringResource(
-    when (running) {
-        true -> R.string.state_running
-        false -> R.string.state_stopped
-        null -> R.string.state_unknown
-    },
-)
 
 private val PREVIEW_OPTIONS = listOf(
     ScriptOption("aynramscript", "AynRamScript", running = true),

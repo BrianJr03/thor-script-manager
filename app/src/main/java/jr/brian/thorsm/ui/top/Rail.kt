@@ -155,7 +155,7 @@ private fun RailItem(section: TopSection, selected: Boolean, onSelect: () -> Uni
 @Composable
 private fun RailPreview() {
     PreviewSurface {
-        Rail(TopSection.VERSIONS, TopSection.entries, remember { emptyMap() }, {}, {})
+        Rail(TopSection.BROWSE, TopSection.entries, remember { emptyMap() }, {}, {})
     }
 }
 
@@ -165,7 +165,7 @@ private fun RailWithSwitcherPreview() {
     PreviewSurface {
         Rail(
             current = TopSection.ACTIVE,
-            sections = listOf(TopSection.ACTIVE, TopSection.CODE, TopSection.SETTINGS, TopSection.VERSIONS),
+            sections = listOf(TopSection.ACTIVE, TopSection.BROWSE, TopSection.CODE, TopSection.SETTINGS),
             focusRequesters = remember { emptyMap() },
             onSelect = {},
             onRight = {},
