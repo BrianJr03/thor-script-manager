@@ -25,6 +25,7 @@
 - Sharing a report now works for every script.
 - The share sheet now shows a preview of the report.
 - The bottom screen no longer shows the white navigation bar; swipe up from the bottom edge to bring it back.
+- SaveScript's games list is ready at launch, whichever script is selected.
 
 ## [1.3.0] - 2026-12-08
 

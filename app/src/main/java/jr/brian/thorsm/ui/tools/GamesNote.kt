@@ -33,9 +33,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import jr.brian.thorsm.MainActivity
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.AppLog
+import jr.brian.thorsm.data.ProfileServices
 import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.apps.AppLabels
-import jr.brian.thorsm.data.games.GamesRepository
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
@@ -53,6 +53,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.io.IOException
 
 sealed interface GamesNoteIntent {
@@ -77,7 +78,13 @@ class GamesNoteViewModel @AssistedInject constructor(
     val state: StateFlow<GamesNote?> = (
         services.games?.let { games ->
             val folders = services.scripts.state.map { it.targetFolder }.distinctUntilChanged()
-            combine(folders, games.changes) { folder, _ -> folder }.mapLatest { folder -> folder?.let { note(games, it) } }
+            combine(folders, games.changes) { folder, _ -> folder }.mapLatest { folder ->
+                folder?.let {
+                    // A job of its own, so a newer change can't cancel a list half made. Its result comes back as a change.
+                    viewModelScope.launch { games.makeListOnce(it) }
+                    readGamesNote(services, labels, it)
+                }
+            }
         } ?: flowOf(null)
         ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
@@ -87,23 +94,28 @@ class GamesNoteViewModel @AssistedInject constructor(
         }
     }
 
-    /** The card's warning for [folder], from the same list, choices, seen games and emulators the card uses. */
-    private suspend fun note(games: GamesRepository, folder: String): GamesNote? = try {
-        val snapshot = games.read(folder, named = false)
-        GamesOverview(snapshot.states()).note(enabledEmulators(services.folders, labels, folder))
-    } catch (e: IOException) {
-        AppLog.w(TAG, e) { "cannot read the games of $folder" }
-        null
-    }
-
     @AssistedFactory
     interface Factory {
         fun create(profileId: String): GamesNoteViewModel
     }
 
     private companion object {
-        const val TAG = "GamesNoteViewModel"
         const val STOP_TIMEOUT_MS = 5_000L
+    }
+}
+
+/**
+ * The Watched emulators card's warning for [services]' script at [folder] ([GamesOverview.note]), from the same list,
+ * choices, seen games and emulators the card uses. Null without one, or when the games can't be read.
+ */
+suspend fun readGamesNote(services: ProfileServices, labels: AppLabels, folder: String): GamesNote? {
+    val games = services.games ?: return null
+    return try {
+        val snapshot = games.read(folder, named = false)
+        GamesOverview(snapshot.states()).note(enabledEmulators(services.folders, labels, folder))
+    } catch (e: IOException) {
+        AppLog.w(NOTE_TAG, e) { "cannot read the games of $folder" }
+        null
     }
 }
 
