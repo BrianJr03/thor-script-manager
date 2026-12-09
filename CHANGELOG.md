@@ -9,6 +9,7 @@
 - SaveScript has a Watched emulators section to choose which emulators it backs up.
 - Release notes in Browse show in full and scroll with touch or the right stick.
 - Choose which games SaveScript backs up for each emulator.
+- After installing a new version, ThorSM tells you the old one keeps running until you start the new one, and offers to start it, or hide the notice until a newer version.
 
 ### Changed
 - Versions is now Browse: see every script ThorSM supports with its latest release, and open one to install or manage its versions.

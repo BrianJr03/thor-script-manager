@@ -13,6 +13,9 @@ import jr.brian.thorsm.data.code.CodeFocusStore
 import jr.brian.thorsm.data.meminfo.MemInfo
 import jr.brian.thorsm.data.meminfo.MemoryMonitor
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
+import jr.brian.thorsm.data.settings.SettingsStore
+import jr.brian.thorsm.domain.NotRunningYet
+import jr.brian.thorsm.domain.StartNewVersion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +33,8 @@ data class ControlUiState(
     /** The Code section is open on the top screen: the panel explains its focused line instead. */
     val codeOpen: Boolean = false,
     val codeFocus: CodeFocus? = null,
+    /** An installed version newer than the active one isn't running yet (see [StartNewVersion.newerInstalledThanActive]). */
+    val notRunningYet: NotRunningYet? = null,
 )
 
 sealed interface ControlIntent {
@@ -38,6 +43,9 @@ sealed interface ControlIntent {
     data object CancelStart : ControlIntent
     data object StopWatching : ControlIntent
     data object DismissOutcome : ControlIntent
+
+    /** Hide on the "isn't running yet" notice: hidden for [tag] until a newer version is installed. */
+    data class HideNotRunningYet(val tag: String) : ControlIntent
     data object Refresh : ControlIntent
 
     /** The script stopped unexpectedly: run the same start as last time. */
@@ -50,22 +58,37 @@ sealed interface ControlIntent {
  */
 @HiltViewModel(assistedFactory = ControlViewModel.Factory::class)
 class ControlViewModel @AssistedInject constructor(
-    @Assisted profileId: String,
+    @Assisted private val profileId: String,
     repositories: ScriptRepositories,
     memoryMonitor: MemoryMonitor,
     codeFocus: CodeFocusStore,
+    private val settings: SettingsStore,
 ) : ViewModel() {
-    private val repository = repositories.repository(profileId)
+    private val services = repositories.get(profileId)
+    private val repository = services.scripts
     private val pending = MutableStateFlow<PendingStart?>(null)
 
-    val state: StateFlow<ControlUiState> = combine(
+    /**
+     * The snapshot, with the newer installed version that isn't running yet: pre-releases from the release list, and
+     * none at or below the tag the user hid.
+     */
+    private val script = combine(
         repository.state,
+        services.releases.state,
+        settings.hiddenNotRunningTag(profileId),
+    ) { snapshot, releases, hidden ->
+        val prereleases = StartNewVersion.prereleaseTags(releases.releases)
+        snapshot to StartNewVersion.newerInstalledThanActive(snapshot.versions, snapshot.active, snapshot.profile, prereleases, hidden)
+    }
+
+    val state: StateFlow<ControlUiState> = combine(
+        script,
         memoryMonitor.memory,
         pending,
         codeFocus.open,
         codeFocus.focused,
-    ) { snapshot, memory, start, open, focus ->
-        ControlUiState(snapshot, memory, start, open, focus)
+    ) { (snapshot, notRunningYet), memory, start, open, focus ->
+        ControlUiState(snapshot, memory, start, open, focus, notRunningYet)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ControlUiState())
 
     fun onIntent(intent: ControlIntent) {
@@ -78,6 +101,7 @@ class ControlViewModel @AssistedInject constructor(
             ControlIntent.CancelStart -> pending.value = null
             ControlIntent.StopWatching -> repository.stopWatching()
             ControlIntent.DismissOutcome -> repository.clearOutcome()
+            is ControlIntent.HideNotRunningYet -> viewModelScope.launch { settings.hideNotRunning(profileId, intent.tag) }
             ControlIntent.Refresh -> viewModelScope.launch { repository.refresh() }
             ControlIntent.StartAgain -> viewModelScope.launch { repository.startAgain() }
         }

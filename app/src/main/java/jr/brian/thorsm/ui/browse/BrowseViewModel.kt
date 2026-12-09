@@ -9,6 +9,8 @@ import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.code.CodeFocusStore
 import jr.brian.thorsm.data.profile.ActiveProfileStore
 import jr.brian.thorsm.data.profile.ProfileRegistry
+import jr.brian.thorsm.data.settings.SettingsStore
+import jr.brian.thorsm.domain.NotRunningYet
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,6 +47,15 @@ sealed interface BrowseIntent {
 
     /** [profileId]'s script stopped unexpectedly: run the same start as last time. */
     data class StartAgain(val profileId: String) : BrowseIntent
+
+    /** Start on the list's notice: opens [profileId]'s page, which runs [notice]'s start the way it runs any start. */
+    data class StartNotRunningYet(val profileId: String, val notice: NotRunningYet) : BrowseIntent
+
+    /** The page has run the start [StartNotRunningYet] asked for. */
+    data object StartHandled : BrowseIntent
+
+    /** Hide on the list's notice: [profileId]'s notice stays hidden for [tag] until a newer version is installed. */
+    data class HideNotRunningYet(val profileId: String, val tag: String) : BrowseIntent
 }
 
 /**
@@ -61,6 +72,7 @@ class BrowseViewModel @Inject constructor(
     activeStore: ActiveProfileStore,
     private val repositories: ScriptRepositories,
     codeFocus: CodeFocusStore,
+    private val settings: SettingsStore,
 ) : ViewModel() {
     private val navigator = BrowseNavigator { id ->
         // The bottom screen's line explanation belongs to the other script's file.
@@ -75,16 +87,31 @@ class BrowseViewModel @Inject constructor(
             it.toMap()
         }
 
+    private val hiddenTags: Flow<Map<String, String?>> =
+        combine(registry.profiles.map { profile -> settings.hiddenNotRunningTag(profile.id).map { profile.id to it } }) {
+            it.toMap()
+        }
+
     /**
      * Shared eagerly: nothing upstream polls (the snapshots are this view model's own reads), and the page asked for
-     * from outside must be there on the first frame Browse shows.
+     * from outside must be there on the first frame Browse shows. The first value has no "isn't running yet" notices,
+     * since which ones the user hid is only known once the settings are read.
      */
-    val state: StateFlow<BrowseUiState> = combine(activeStore.active, snapshots, releases, navigator.state) { active, s, r, nav ->
-        BrowseUiState(BrowseCards.of(registry.profiles, active.id, s, r), nav)
+    val state: StateFlow<BrowseUiState> = combine(
+        activeStore.active,
+        snapshots,
+        releases,
+        hiddenTags,
+        navigator.state,
+    ) { active, s, r, hidden, nav ->
+        BrowseUiState(BrowseCards.of(registry.profiles, active.id, s, r, hidden), nav)
     }.stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
-        BrowseUiState(BrowseCards.of(registry.profiles, activeStore.activeId, snapshots.value, releasesNow()), navigator.state.value),
+        BrowseUiState(
+            BrowseCards.of(registry.profiles, activeStore.activeId, snapshots.value, releasesNow()).map { it.copy(notRunningYet = null) },
+            navigator.state.value,
+        ),
     )
 
     fun onIntent(intent: BrowseIntent) {
@@ -96,6 +123,9 @@ class BrowseViewModel @Inject constructor(
             BrowseIntent.FocusHandled -> navigator.focusHandled()
             is BrowseIntent.MakeActive -> viewModelScope.launch { navigator.makeActive(intent.profileId) }
             is BrowseIntent.StartAgain -> startAgain(intent.profileId)
+            is BrowseIntent.StartNotRunningYet -> navigator.open(intent.profileId, focusPage = true, start = intent.notice)
+            BrowseIntent.StartHandled -> navigator.startHandled()
+            is BrowseIntent.HideNotRunningYet -> viewModelScope.launch { settings.hideNotRunning(intent.profileId, intent.tag) }
         }
     }
 
