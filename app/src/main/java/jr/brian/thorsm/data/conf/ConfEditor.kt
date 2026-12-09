@@ -48,4 +48,78 @@ object ConfEditor {
 
     private fun parseList(value: String): List<String> =
         value.split(',').map { it.trim().replace(PACKAGE_CHARS, "") }.filter { it.isNotEmpty() }
+
+    /**
+     * [key]'s value the way SaveScript's `conf_get` reads it: the last uncommented `KEY=` line wins, and the value is
+     * [unquote]d. Null when no line sets [key].
+     */
+    fun value(conf: String, key: String): String? {
+        val pattern = activeLine(key)
+        return conf.split('\n').map { it.replace(CR, "") }.lastOrNull { pattern.matches(it) }
+            ?.let { unquote(pattern.matchEntire(it)!!.groupValues[2]) }
+    }
+
+    /**
+     * A raw `KEY=` value as `conf_get` returns it: a value in `"` or `'` ends at its closing quote; an unquoted one
+     * loses a trailing ` # comment` (or is empty when it starts with `#`) and trailing blanks.
+     */
+    fun unquote(raw: String): String {
+        val v = raw.replace(CR, "").trimStart(' ', '\t')
+        val quote = v.firstOrNull()?.takeIf { it == '"' || it == '\'' }
+        if (quote != null) return v.substring(1).substringBefore(quote)
+        if (v.startsWith('#')) return ""
+        return v.replace(TRAILING_COMMENT, "").trimEnd(' ', '\t')
+    }
+
+    /**
+     * Sets [key] to [value] in [conf], changing that one line and nothing else: the line the script reads (the last
+     * uncommented `KEY=` line) gets the new value and keeps its indent, a trailing comment and its line ending. With
+     * no such line, the first `#KEY=` line becomes it; with neither, the line is added at the end. [value] is written
+     * as it is, so it must not need quotes.
+     */
+    fun withValue(conf: String, key: String, value: String): String {
+        val lines = conf.split('\n').toMutableList()
+        val active = activeLine(key)
+        val target = lines.indexOfLast { active.matches(it.removeSuffix(CR)) }
+        if (target >= 0) {
+            val line = lines[target]
+            val match = active.matchEntire(line.removeSuffix(CR))!!
+            val ending = if (line.endsWith(CR)) CR else ""
+            lines[target] = "${match.groupValues[1]}$key=$value${trailingComment(match.groupValues[2])}$ending"
+            return lines.joinToString("\n")
+        }
+        // A file that ends its lines in CRLF gets a CRLF line.
+        val ending = if (lines.any { it.endsWith(CR) }) CR else ""
+        val commented = commentedLine(key)
+        val disabled = lines.indexOfFirst { commented.matches(it.removeSuffix(CR)) }
+        if (disabled >= 0) {
+            val line = lines[disabled]
+            lines[disabled] = "$key=$value${if (line.endsWith(CR)) CR else ""}"
+        } else if (lines.last().isEmpty()) {
+            lines.add(lines.lastIndex, "$key=$value$ending")
+        } else {
+            // No newline at the end: end the last line, then this one.
+            lines[lines.lastIndex] = lines.last() + ending
+            lines += "$key=$value$ending"
+            lines += ""
+        }
+        return lines.joinToString("\n")
+    }
+
+    /** The ` # comment` after a raw value, kept when the value changes; empty when it has none. */
+    private fun trailingComment(raw: String): String {
+        val v = raw.trimStart(' ', '\t')
+        val quote = v.firstOrNull()?.takeIf { it == '"' || it == '\'' }
+        val rest = if (quote == null) v else v.indexOf(quote, 1).let { if (it < 0) "" else v.substring(it + 1) }
+        if (quote == null && rest.startsWith('#')) return " $rest"
+        return TRAILING_COMMENT.find(rest)?.value.orEmpty()
+    }
+
+    /** `conf_get`'s line match: blanks, KEY, blanks, `=`. Group 1 is the indent, group 2 the raw value. */
+    private fun activeLine(key: String) = Regex("""^([ \t]*)${Regex.escape(key)}[ \t]*=(.*)$""")
+
+    private fun commentedLine(key: String) = Regex("""^[ \t]*#[ \t]*${Regex.escape(key)}[ \t]*=.*$""")
+
+    private const val CR = "\r"
+    private val TRAILING_COMMENT = Regex("""[ \t]+#.*$""")
 }

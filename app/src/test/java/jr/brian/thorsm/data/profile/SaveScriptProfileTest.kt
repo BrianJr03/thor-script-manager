@@ -31,10 +31,19 @@ class SaveScriptProfileTest {
     fun `capabilities hide what SaveScript does not have`() {
         assertEquals(
             ProfileCapabilities(
-                watchedApps = false, liveMemory = false, modes = false, performanceLog = false, report = true, uninstall = true,
+                watchedApps = false, watchedEmulators = true, liveMemory = false, modes = false, performanceLog = false,
+                report = true, uninstall = true,
             ),
             profile.capabilities,
         )
+    }
+
+    @Test
+    fun `the watch list is savescript_conf's ENABLED and EMU_ lines`() {
+        assertEquals(WatchListSpec(enabledKey = "ENABLED", itemPrefix = "EMU_", emptyMeansAll = true), profile.watchList)
+        assertEquals("savescript.conf", profile.config?.file)
+        assertEquals("savescript.conf.example", profile.config?.example)
+        assertNull(AynRamScriptProfile.watchList)
     }
 
     @Test

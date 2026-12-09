@@ -7,6 +7,8 @@ package jr.brian.thorsm.data.profile
 data class ProfileCapabilities(
     /** The watched-apps card and picker: an apps list to pick from, a settings file to save to, and the command that writes the list. */
     val watchedApps: Boolean,
+    /** The watched-emulators card and picker: a watch list in a settings file that ThorSM can write. */
+    val watchedEmulators: Boolean,
     /** The live memory readings: the script is tuned to the device's RAM (its variants have RAM ranges). */
     val liveMemory: Boolean,
     /** The plus/basic mode: the script writes its mode and has a start command per mode. */
@@ -19,12 +21,13 @@ data class ProfileCapabilities(
     val uninstall: Boolean,
 ) {
     /** Tools has something to show. */
-    val tools: Boolean get() = watchedApps || report
+    val tools: Boolean get() = watchedApps || watchedEmulators || report
 }
 
 val ScriptProfile.capabilities: ProfileCapabilities
     get() = ProfileCapabilities(
         watchedApps = appsListFile != null && config != null && firstCommand(CommandKind.LIST) != null,
+        watchedEmulators = watchList != null && config != null,
         liveMemory = variants.any { it.match != null },
         modes = runtime.modeFile != null && commandsOf(CommandKind.START).mapNotNull { it.mode }.distinct().size > 1,
         performanceLog = runtime.logFile != null && runtime.logFormat != null,

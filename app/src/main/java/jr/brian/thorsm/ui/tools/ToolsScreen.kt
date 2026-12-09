@@ -68,10 +68,12 @@ fun ToolsScreen(
     val context = LocalContext.current
     val report = state.report
     val apps = state.local.apps
-    // The report viewer and the apps picker replace this pane, taking the focused button with them. Focus goes back to
+    val emulators = state.local.emulators
+    // The report viewer and the pickers replace this pane, taking the focused button with them. Focus goes back to
     // the button that opened them, so the gamepad never ends up with nothing focused.
     val reportButton = remember { FocusRequester() }
     val appsButton = remember { FocusRequester() }
+    val emulatorsButton = remember { FocusRequester() }
     var returnFocus by remember { mutableStateOf<FocusRequester?>(null) }
     when {
         state.local.showReport && report != null -> {
@@ -91,8 +93,12 @@ fun ToolsScreen(
             returnFocus = appsButton
             AppsPickerPane(apps, onIntent, onLeaveLeft, modifier)
         }
+        emulators != null -> {
+            returnFocus = emulatorsButton
+            EmulatorsPickerPane(emulators, onIntent, onLeaveLeft, modifier)
+        }
         else -> {
-            ToolsHome(state, control, onIntent, onControl, onLeaveLeft, reportButton, appsButton, modifier)
+            ToolsHome(state, control, onIntent, onControl, onLeaveLeft, ToolsButtons(reportButton, appsButton, emulatorsButton), modifier)
             returnFocus?.let { target ->
                 LaunchedEffect(target) {
                     runCatching { target.requestFocus() }
@@ -111,8 +117,7 @@ private fun ToolsHome(
     onIntent: (ToolsIntent) -> Unit,
     onControl: (ControlIntent) -> Unit,
     onLeaveLeft: () -> Unit,
-    reportButton: FocusRequester,
-    appsButton: FocusRequester,
+    buttons: ToolsButtons,
     modifier: Modifier = Modifier,
 ) {
     val colors = ThorSmTheme.colors
@@ -132,7 +137,17 @@ private fun ToolsHome(
             }
         }
         if (capabilities.watchedApps) {
-            WatchedAppsCard(state.watched, enabled = folder != null && !busy, onOpen = { onIntent(ToolsIntent.OpenApps) }, openButton = appsButton)
+            WatchedAppsCard(state.watched, enabled = folder != null && !busy, onOpen = { onIntent(ToolsIntent.OpenApps) }, openButton = buttons.apps)
+        }
+        if (capabilities.watchedEmulators) {
+            WatchedEmulatorsCard(
+                emulators = state.watchedEmulators,
+                scriptName = state.snapshot.profile.name,
+                saved = state.local.emulatorsSaved,
+                enabled = folder != null && !busy,
+                onOpen = { onIntent(ToolsIntent.OpenEmulators) },
+                openButton = buttons.emulators,
+            )
         }
         val reportFile = state.snapshot.profile.reportFile
         if (capabilities.report && reportFile != null) {
@@ -142,11 +157,14 @@ private fun ToolsHome(
                 hasReport = state.report != null,
                 onReport = { onIntent(ToolsIntent.RunReport) },
                 onView = { onIntent(ToolsIntent.OpenReport) },
-                reportButton = reportButton,
+                reportButton = buttons.report,
             )
         }
     }
 }
+
+/** The buttons that open a viewer or picker over Tools, which get focus back when it closes. */
+private class ToolsButtons(val report: FocusRequester, val apps: FocusRequester, val emulators: FocusRequester)
 
 @Composable
 fun AppsPickerPane(picker: AppsPicker, onIntent: (ToolsIntent) -> Unit, onLeaveLeft: () -> Unit, modifier: Modifier = Modifier) {

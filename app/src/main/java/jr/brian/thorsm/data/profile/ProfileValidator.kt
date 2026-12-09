@@ -48,6 +48,10 @@ object ProfileValidator {
         name("report file", profile.reportFile)
         name("apps list file", profile.appsListFile)
         name("window file", profile.windowFile)
+        profile.watchList?.let {
+            word("watch list key", it.enabledKey, CONFIG_KEY)
+            word("watch list prefix", it.itemPrefix, CONFIG_KEY)
+        }
         profile.variants.forEach { name("variant", it.key) }
         val hasPlaceholder = ScriptProfile.VARIANT_PLACEHOLDER in profile.assetPattern
         when {

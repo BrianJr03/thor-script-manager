@@ -67,12 +67,12 @@ content pane. The rail only shows the sections the active script can use.
 
 | Section | What it does |
 |---|---|
-| Active | The active script's controls (AynRamScript: Start plus, Start, Stop, Autostart on/off; SaveScript: Start, Stop, Back up, Autostart on/off), then the active version, the one that ran last, running state, process and autostart. For AynRamScript also the watched apps (Choose apps), the mode (plus/basic) and a live memory strip. |
+| Active | The active script's controls (AynRamScript: Start plus, Start, Stop, Autostart on/off; SaveScript: Start, Stop, Back up, Autostart on/off), then the active version, the one that ran last, running state, process and autostart. For AynRamScript also the watched apps (Choose apps), the mode (plus/basic) and a live memory strip; for SaveScript the watched emulators (Choose emulators). |
 | Browse | Every script ThorSM supports (AynRamScript, SaveScript): what it does, its repo, the latest release, what's installed, whether an update is out and whether it runs. A opens its page: installed version folders and the GitHub releases with date and notes. Install a release and package, start a version, delete a folder, or Make active. Opening a page doesn't switch scripts. |
 | Code | Any installed version's scripts, a line at a time: the launcher, the control script, the files the running copy is made from, and the settings example. The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
 | Performance | AynRamScript only. Its log split into sessions. Charts over time for free memory, file cache, memory pressure and free memory outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
 | Settings | Package to install by default (for scripts with packages), live memory refresh rate, second display on/off, new release notifications for the active script, root and storage status, install folder, app updates. |
-| Tools | The watched-apps picker (AynRamScript) and Report: runs the script's report, shows it, Share. |
+| Tools | The watched-apps picker (AynRamScript), the watched-emulators picker (SaveScript) and Report: runs the script's report, shows it, Share. |
 | Uninstall | What uninstalling the active script does, and the button for it (after a confirmation). Version folders stay. |
 
 **Bottom screen** (the first non-zero display): a compact control panel for the active script, with its running
@@ -93,7 +93,7 @@ explanations under the code.
 | L2 / R2 | In Code: up / down 20 lines |
 | Y | Full screen in any section: the rail slides away. |
 | X | On an installed version: Delete. On a script in Browse: check it again. |
-| Start | In the watched-apps picker: scroll back up to Save |
+| Start | In the watched-apps and watched-emulators pickers: scroll back up to Save |
 
 Every control has a visible focus ring. The report viewer scrolls with the D-pad.
 
@@ -246,6 +246,10 @@ how long they're kept, and restore. Commands:
   `/data/boot_start.sh`. SaveScript only adds or removes its own line and leaves the rest of the file alone, and
   ThorSM tells the two lines apart, so both scripts can autostart. If AynRamScript ever drops SaveScript's line while
   rewriting that file, SaveScript's next start puts it back.
+- **Watched emulators** (Choose emulators, in Active or Tools) lists every `EMU_` line in the settings, installed
+  emulators first with their app's name and icon, and the ones that aren't installed by id. Save writes the
+  `ENABLED=` line with the ids you picked (all of them by name when every one is picked) and changes nothing else in
+  the file; the watcher picks it up within a few seconds, with no restart. Cancel or B leaves the file alone.
 - **Report** (in Tools) writes `savescript_report.txt`: settings, tools, save folders and the log.
 - **Uninstall** stops the watcher, turns autostart off and removes the running copy. Your snapshots and version
   folders stay.
@@ -253,7 +257,8 @@ how long they're kept, and restore. Commands:
   for restoring by hand.
 
 Its settings live in `savescript.conf` in the version folder; without one, the values in `savescript.conf.example`
-apply. Its launchers find `savescript_ctl.sh` with `find`, like AynRamScript 8.6, and ThorSM rewrites them the same
+apply. The first save in Watched emulators creates `savescript.conf` as a copy of the example, comments and all, with
+only the `ENABLED=` line changed. Its launchers find `savescript_ctl.sh` with `find`, like AynRamScript 8.6, and ThorSM rewrites them the same
 way.
 
 ## Permissions

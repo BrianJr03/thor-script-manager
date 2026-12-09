@@ -6,6 +6,7 @@ import jr.brian.thorsm.data.script.StatusFile
 import jr.brian.thorsm.domain.ActiveSource
 import jr.brian.thorsm.domain.ActiveState
 import jr.brian.thorsm.domain.InstalledVersion
+import jr.brian.thorsm.ui.tools.WatchedEmulator
 import java.time.LocalDateTime
 
 /** Sample state for @Preview functions only. */
@@ -27,4 +28,20 @@ object PreviewData {
         versions = versions,
         active = ActiveState("8.3-16gb", ActiveSource.RUNNING_COPY, "8.3-16gb", time, true, 28149, "plus", false, "8.3", "16gb"),
     )
+
+    const val SAVESCRIPT = "SaveScript"
+    const val SAVESCRIPT_FOLDER = "v0.1.2"
+    const val SAVESCRIPT_CONF = "savescript.conf"
+    const val SAVESCRIPT_EXAMPLE = "savescript.conf.example"
+    const val SAVESCRIPT_ENABLED = "ENABLED"
+
+    /** SaveScript's watch list on a Thor with some of the emulators installed, installed first. */
+    val emulators = listOf(
+        WatchedEmulator("aethersx2", "xyz.aethersx2.android", "NetherSX2"),
+        WatchedEmulator("ppsspp", "org.ppsspp.ppssppgold", "PPSSPP Gold"),
+        WatchedEmulator("retroarch", "com.retroarch", "RetroArch"),
+        WatchedEmulator("duckstation", "com.github.stenzek.duckstation", null),
+        WatchedEmulator("melonds", "me.magnum.melonds", null),
+    )
+    val enabledEmulators = setOf("aethersx2", "ppsspp", "retroarch", "melonds")
 }

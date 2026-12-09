@@ -48,6 +48,8 @@ val SaveScriptProfile = ScriptProfile(
     userFiles = listOf("savescript.conf", "savescript_status.txt", "savescript_report.txt", "savescript_list.txt"),
     status = StatusSpec("savescript_status.txt", StatusFormat.AYNRAMSCRIPT),
     config = ConfigSpec("savescript.conf", example = "savescript.conf.example"),
+    // `ENABLED=retroarch,ppsspp,...` picks from the `EMU_<id>="<package>|<saves>|<states>"` lines.
+    watchList = WatchListSpec(enabledKey = "ENABLED", itemPrefix = "EMU_", emptyMeansAll = true),
     reportFile = "savescript_report.txt",
     appsListFile = null,
     windowFile = null,
