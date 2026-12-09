@@ -12,14 +12,21 @@ data class ScriptProfile(
     val name: String,
     /** GitHub `owner/name` that publishes the releases. */
     val repo: String,
-    /** Release asset name with a `{variant}` placeholder, e.g. `AynRamScript-{variant}.zip`. See [variantKeyOf]. */
+    /**
+     * Release asset name with a `{variant}` placeholder, e.g. `AynRamScript-{variant}.zip` (see [variantKeyOf]). A
+     * profile without [variants] has no placeholder: its pattern is the exact asset name, e.g. `SaveScript.zip`.
+     */
     val assetPattern: String,
     /** The folder inside every release zip, with a trailing `/`. Its contents are installed flat. */
     val zipRoot: String,
-    /** The install root under Download: `Download/<installDir>/<tag>-<variant>/`. Matched case-insensitively. */
+    /**
+     * The install root under Download: `Download/<installDir>/<tag>-<variant>/`, or `Download/<installDir>/<tag>/` for
+     * a profile without [variants]. Matched case-insensitively.
+     */
     val installDir: String,
     /** A manual install whose files sit right in the install root shows up as this folder name, if set. */
     val legacyFolder: String?,
+    /** The release packages; empty when every release ships one zip for all devices. */
     val variants: List<ScriptVariant>,
     /** The variant that picks its own limits on the device; chosen when the RAM is unknown. */
     val autoVariant: String?,
@@ -82,7 +89,8 @@ data class ScriptProfile(
     fun toggleCommand(on: Boolean): ScriptCommandSpec? =
         commands.firstOrNull { it.kind == CommandKind.TOGGLE && it.turnsOn == on }
 
-    private companion object {
+    companion object {
+        /** Where the variant key goes in [assetPattern]. */
         const val VARIANT_PLACEHOLDER = "{variant}"
     }
 }
@@ -99,7 +107,10 @@ data class VariantMatch(val minRamKb: Long? = null, val maxRamKb: Long? = null) 
 data class StatusSpec(val file: String, val format: StatusFormat)
 
 enum class StatusFormat {
-    /** dropcache_status.txt: a title line, `<time>  <state>`, `autostart: on|off`, then the last lines of the log. */
+    /**
+     * dropcache_status.txt: a title line, `<time>  <state>`, `autostart: on|off`, then the last lines of the log.
+     * SaveScript's savescript_status.txt has the same layout (title line `SAVESCRIPT`).
+     */
     AYNRAMSCRIPT,
 }
 

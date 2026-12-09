@@ -45,14 +45,8 @@ fun SettingsScreen(
     val snapshot = state.snapshot
     SectionPane(onLeaveLeft, sectionHints(), modifier) {
         SectionHeader(stringResource(R.string.settings_title))
-        ControlsCard {
-            Text(stringResource(R.string.settings_default_package), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
-            Text(stringResource(R.string.settings_default_package_body), style = ThorSmTheme.type.body, color = colors.textSecondary)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                DefaultPackage.entries.forEach { choice ->
-                    ChoiceChip(stringResource(choice.labelRes), state.settings.defaultPackage == choice, { onIntent(SettingsIntent.SetDefaultPackage(choice)) })
-                }
-            }
+        if (snapshot.profile.variants.isNotEmpty()) {
+            DefaultPackageCard(state.settings.defaultPackage, { onIntent(SettingsIntent.SetDefaultPackage(it)) })
         }
         ControlsCard {
             Text(stringResource(R.string.settings_live_poll), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
@@ -96,6 +90,29 @@ fun SettingsScreen(
             Text(stringResource(R.string.settings_about_body), style = ThorSmTheme.type.body, color = colors.textSecondary)
         }
     }
+}
+
+/** Which package the install dialog selects first. Only for a script whose releases come in several packages. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DefaultPackageCard(selected: DefaultPackage, onSelect: (DefaultPackage) -> Unit, modifier: Modifier = Modifier) {
+    val colors = ThorSmTheme.colors
+    val spacing = ThorSmTheme.spacing
+    ControlsCard(modifier) {
+        Text(stringResource(R.string.settings_default_package), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
+        Text(stringResource(R.string.settings_default_package_body), style = ThorSmTheme.type.body, color = colors.textSecondary)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            DefaultPackage.entries.forEach { choice ->
+                ChoiceChip(stringResource(choice.labelRes), selected == choice, { onSelect(choice) })
+            }
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun DefaultPackageCardPreview() {
+    PreviewSurface { DefaultPackageCard(DefaultPackage.AUTO, onSelect = {}) }
 }
 
 /** Turns the bottom display on or off for ThorSM. Off, the bottom screen is left to other apps. */

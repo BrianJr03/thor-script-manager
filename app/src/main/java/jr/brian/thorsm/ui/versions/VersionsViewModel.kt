@@ -13,7 +13,9 @@ import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.github.Release
 import jr.brian.thorsm.data.meminfo.MemInfoReader
-import jr.brian.thorsm.data.script.ScriptPackage
+import jr.brian.thorsm.data.script.ReleasePackage
+import jr.brian.thorsm.data.script.packages
+import jr.brian.thorsm.data.script.releasePackage
 import jr.brian.thorsm.data.settings.SettingsStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,8 +28,12 @@ import kotlinx.coroutines.launch
 
 data class InstallDialog(
     val release: Release,
-    val selected: ScriptPackage,
-    val recommended: ScriptPackage,
+    /** The packages [release] ships for this profile, in the profile's order. */
+    val packages: List<ReleasePackage>,
+    val selected: ReleasePackage,
+    val recommended: ReleasePackage,
+    /** The profile has variants to pick from; without them the dialog shows no package choice. */
+    val choosePackage: Boolean,
     /** The install root's name on disk (AynRamScript, or AYNRAMSCRIPT when a manual install made it). */
     val rootName: String,
 )
@@ -52,7 +58,7 @@ data class VersionsUiState(
 sealed interface VersionsIntent {
     data class LoadReleases(val force: Boolean) : VersionsIntent
     data class OpenInstall(val release: Release) : VersionsIntent
-    data class SelectPackage(val pkg: ScriptPackage) : VersionsIntent
+    data class SelectPackage(val pkg: ReleasePackage) : VersionsIntent
     data object ConfirmInstall : VersionsIntent
     data object CancelInstall : VersionsIntent
     data object AcceptCopyConf : VersionsIntent
@@ -107,14 +113,16 @@ class VersionsViewModel @AssistedInject constructor(
     }
 
     private suspend fun openInstall(release: Release) {
-        val available = ScriptPackage.entries.filter { it in release.assets }
+        val profile = folders.profile
+        val available = profile.packages.filter { it in release.assets }
         if (available.isEmpty()) return
         val memTotalKb = local.value.memTotalKb
-        val byRam = ScriptPackage.forMemTotal(memTotalKb)
         val defaultPackage = settings.settingsFor(profileId).first().defaultPackage
-        val preferred = ScriptPackage.fromKey(defaultPackage.variantKey(folders.profile, memTotalKb)) ?: ScriptPackage.AUTO
-        val selected = preferred.takeIf { it in available } ?: available.first()
-        local.update { it.copy(install = InstallDialog(release, selected, byRam, folders.root.name)) }
+        val preferred = profile.releasePackage(defaultPackage.variantKey(profile, memTotalKb))
+        val selected = preferred?.takeIf { it in available } ?: available.first()
+        val byRam = profile.releasePackage(profile.variantForMemTotal(memTotalKb)) ?: selected
+        val dialog = InstallDialog(release, available, selected, byRam, profile.variants.isNotEmpty(), folders.root.name)
+        local.update { it.copy(install = dialog) }
     }
 
     private fun install() {

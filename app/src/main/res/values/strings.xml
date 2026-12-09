@@ -9,6 +9,7 @@
     <string name="package_16gb">16 GB</string>
     <string name="package_12gb">12 GB</string>
     <string name="package_8gb">8 GB</string>
+    <string name="package_single">All devices</string>
 
     <!-- Sections -->
     <string name="section_active">Active</string>
@@ -66,6 +67,7 @@
     <string name="command_kind_turn_on">Turn on</string>
     <string name="command_kind_turn_off">Turn off</string>
     <string name="command_kind_toggle">Switch</string>
+    <string name="command_backup_now">Back up now</string>
     <string name="outcome_done">%1$s done for %2$s</string>
     <string name="outcome_failed">%1$s failed for %2$s</string>
     <string name="busy_running">Running the command for %1$s…</string>
@@ -138,7 +140,7 @@
 
     <!-- Versions -->
     <string name="versions_title">Versions</string>
-    <string name="versions_subtitle">Each version gets its own folder in Download/AynRamScript</string>
+    <string name="versions_subtitle">Each version gets its own folder in Download/%1$s</string>
     <string name="versions_installed_title">Installed</string>
     <string name="versions_installed_empty">Nothing installed yet. Pick a release below.</string>
     <string name="versions_legacy_name">Manual install (%1$s)</string>
@@ -167,7 +169,9 @@
     <string name="install_ram_hint">Matches this device\'s RAM: %1$s. Auto picks the limits when the script starts.</string>
     <string name="install_target">Download/%1$s/%2$s</string>
     <string name="install_confirm">Install %1$s</string>
+    <string name="install_confirm_single">Install</string>
     <string name="install_working">Installing %1$s…</string>
+    <string name="install_working_single">Installing…</string>
     <string name="copy_conf_title">Keep your settings?</string>
     <string name="copy_conf_body">%1$s has a dropcache.conf. Copy it to %2$s?</string>
     <string name="copy_conf_confirm">Copy settings</string>

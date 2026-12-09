@@ -62,7 +62,7 @@ fun VersionsScreen(
     var actionsFor by remember { mutableStateOf<String?>(null) }
     val hints = sectionHints(GamepadHint(stringResource(R.string.glyph_x), stringResource(R.string.hint_delete)))
     SectionPane(onLeaveLeft, hints, modifier) {
-        SectionHeader(stringResource(R.string.versions_title), subtitle = stringResource(R.string.versions_subtitle))
+        SectionHeader(stringResource(R.string.versions_title), subtitle = stringResource(R.string.versions_subtitle, state.snapshot.profile.installDir))
         state.local.message?.let { MessageCard(it.resolve()) { onIntent(VersionsIntent.DismissMessage) } }
         control.snapshot.lastOutcome?.let { OutcomeBanner(it, onDismiss = { onControl(ControlIntent.DismissOutcome) }) }
         InstalledList(
@@ -181,7 +181,7 @@ private fun ReleasesList(state: VersionsUiState, onIntent: (VersionsIntent) -> U
         ReleaseCard(
             release = release,
             latest = index == 0,
-            installedPackages = release.assets.keys.filter { "${release.tag}-${it.key}" in installed }.map { stringResource(it.labelRes) },
+            installedPackages = release.assets.keys.filter { InstalledVersion.folderName(release.tag, it) in installed }.map { stringResource(it.labelRes) },
             onActivate = { onIntent(VersionsIntent.OpenInstall(release)) },
         )
     }
@@ -265,21 +265,16 @@ private fun InstallDialogView(dialog: InstallDialog, progress: InstallProgress?,
     ThorDialog(
         title = stringResource(R.string.install_title, dialog.release.tag),
         confirm = DialogAction(
-            stringResource(if (installing) R.string.install_working else R.string.install_confirm, stringResource(dialog.selected.labelRes)),
+            installLabel(dialog, installing),
             { if (!installing) onIntent(VersionsIntent.ConfirmInstall) },
             ButtonKind.Primary,
         ),
         dismiss = DialogAction(stringResource(R.string.action_cancel), { if (!installing) onIntent(VersionsIntent.CancelInstall) }),
         onDismiss = { if (!installing) onIntent(VersionsIntent.CancelInstall) },
     ) {
-        DialogText(stringResource(R.string.install_ram_hint, stringResource(dialog.recommended.labelRes)))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
-            dialog.release.assets.keys.sortedBy { it.ordinal }.forEach { pkg ->
-                ChoiceChip(stringResource(pkg.labelRes), selected = pkg == dialog.selected, onClick = { onIntent(VersionsIntent.SelectPackage(pkg)) })
-            }
-        }
+        if (dialog.choosePackage) PackageChoice(dialog, onIntent)
         Text(
-            stringResource(R.string.install_target, dialog.rootName, "${dialog.release.tag}-${dialog.selected.key}"),
+            stringResource(R.string.install_target, dialog.rootName, InstalledVersion.folderName(dialog.release.tag, dialog.selected)),
             style = ThorSmTheme.type.mono,
             color = ThorSmTheme.colors.textTertiary,
         )
@@ -287,6 +282,24 @@ private fun InstallDialogView(dialog: InstallDialog, progress: InstallProgress?,
             Text(dialog.release.notes, style = ThorSmTheme.type.caption, color = ThorSmTheme.colors.textSecondary, maxLines = NOTES_DIALOG_LINES, overflow = TextOverflow.Ellipsis)
         }
         progress?.let { InstallProgressBar(it) }
+    }
+}
+
+/** "Install 16 GB", or just "Install" when the profile has a single package. */
+@Composable
+private fun installLabel(dialog: InstallDialog, installing: Boolean): String = when {
+    !dialog.choosePackage -> stringResource(if (installing) R.string.install_working_single else R.string.install_confirm_single)
+    else -> stringResource(if (installing) R.string.install_working else R.string.install_confirm, stringResource(dialog.selected.labelRes))
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PackageChoice(dialog: InstallDialog, onIntent: (VersionsIntent) -> Unit) {
+    DialogText(stringResource(R.string.install_ram_hint, stringResource(dialog.recommended.labelRes)))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
+        dialog.packages.forEach { pkg ->
+            ChoiceChip(stringResource(pkg.labelRes), selected = pkg == dialog.selected, onClick = { onIntent(VersionsIntent.SelectPackage(pkg)) })
+        }
     }
 }
 

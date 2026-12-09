@@ -153,7 +153,7 @@ class ScriptRepository(
         val rootOk = root.isAvailable()
         val versions = if (granted) folders.scan() else emptyList()
         val probe = if (rootOk) {
-            root.exec(probeCommand).getOrNull()?.let(RuntimeProbe::parse)
+            root.exec(probeCommand).getOrNull()?.let { RuntimeProbe.parse(it, profile.runtime.fingerprintFiles.size) }
         } else {
             null
         }

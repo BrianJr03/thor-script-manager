@@ -18,12 +18,12 @@ class ActiveResolverTest {
         return InstalledVersion(
             folderName = folder, tag = tag, pkg = pkg, shellPath = "/sdcard/Download/AynRamScript/$folder",
             status = statusAt?.let { StatusFile(it, state, false, "") },
-            bodyMd5 = body, tuningMd5 = tuning, hasConf = false, installedAtMillis = 0,
+            fingerprints = listOf(body, tuning), hasConf = false, installedAtMillis = 0,
         )
     }
 
     private fun probe(version: String?, tuning: String?, running: Boolean, body: String? = null, tuningMd5: String? = null) =
-        RuntimeProbe(version, tuning, if (running) 42 else null, running, "plus", false, body, tuningMd5)
+        RuntimeProbe(version, tuning, if (running) 42 else null, running, "plus", false, listOf(body, tuningMd5))
 
     private val t1 = LocalDateTime.of(2026, 12, 6, 10, 0)
     private val t2 = LocalDateTime.of(2026, 12, 7, 10, 0)

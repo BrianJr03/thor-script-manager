@@ -13,10 +13,10 @@ object PreviewData {
     private val time = LocalDateTime.of(2026, 12, 7, 11, 4, 43)
 
     val versions = listOf(
-        InstalledVersion("8.4-auto", "8.4", ScriptPackage.AUTO, "/sdcard/Download/AynRamScript/8.4-auto", null, null, null, false, 0),
+        InstalledVersion("8.4-auto", "8.4", ScriptPackage.AUTO, "/sdcard/Download/AynRamScript/8.4-auto", null, emptyList(), false, 0),
         InstalledVersion(
             "8.3-16gb", "8.3", ScriptPackage.GB16, "/sdcard/Download/AynRamScript/8.3-16gb",
-            StatusFile(time, "running (pid 28149), plus", false, ""), null, null, true, 0,
+            StatusFile(time, "running (pid 28149), plus", false, ""), emptyList(), true, 0,
         ),
     )
 
