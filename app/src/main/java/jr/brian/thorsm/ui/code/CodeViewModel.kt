@@ -3,12 +3,11 @@ package jr.brian.thorsm.ui.code
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import jr.brian.thorsm.data.ScriptRepository
+import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.code.CodeFocus
 import jr.brian.thorsm.data.code.CodeFocusStore
 import jr.brian.thorsm.data.code.CodeLine
 import jr.brian.thorsm.data.code.ShellExplainer
-import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.script.ScriptFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,10 +56,13 @@ val CODE_FILES = listOf(
 
 @HiltViewModel
 class CodeViewModel @Inject constructor(
-    private val repository: ScriptRepository,
-    private val folders: VersionFolders,
+    repositories: ScriptRepositories,
     private val focusStore: CodeFocusStore,
 ) : ViewModel() {
+    // The selected script's; following a switch to another one comes with the script switcher.
+    private val services = repositories.active
+    private val repository = services.scripts
+    private val folders = services.folders
     private val local = MutableStateFlow(CodeLocal())
     private val explainer = ShellExplainer()
 

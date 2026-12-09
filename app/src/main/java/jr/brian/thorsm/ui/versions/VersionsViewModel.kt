@@ -5,12 +5,10 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
-import jr.brian.thorsm.data.ReleasesRepository
 import jr.brian.thorsm.data.ReleasesState
-import jr.brian.thorsm.data.ScriptRepository
+import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.github.Release
-import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.meminfo.MemInfoReader
 import jr.brian.thorsm.data.script.ScriptPackage
 import jr.brian.thorsm.data.settings.SettingsStore
@@ -65,12 +63,15 @@ sealed interface VersionsIntent {
 
 @HiltViewModel
 class VersionsViewModel @Inject constructor(
-    private val scripts: ScriptRepository,
-    private val releases: ReleasesRepository,
-    private val folders: VersionFolders,
+    repositories: ScriptRepositories,
     private val settings: SettingsStore,
     private val memInfo: MemInfoReader,
 ) : ViewModel() {
+    // The selected script's; following a switch to another one comes with the script switcher.
+    private val services = repositories.active
+    private val scripts = services.scripts
+    private val releases = services.releases
+    private val folders = services.folders
     private val local = MutableStateFlow(VersionsLocal())
 
     val state: StateFlow<VersionsUiState> = combine(scripts.state, releases.state, local) { s, r, l ->
@@ -154,7 +155,7 @@ class VersionsViewModel @Inject constructor(
     private fun requestDelete(folder: String) {
         val snapshot = scripts.state.value
         val blocked = when {
-            folder == VersionFolders.LEGACY_FOLDER -> UiText.Res(R.string.versions_delete_legacy)
+            folder == folders.profile.legacyFolder -> UiText.Res(R.string.versions_delete_legacy)
             folder == snapshot.active.activeFolder -> UiText.Res(R.string.versions_delete_active, listOf(folder))
             else -> null
         }

@@ -7,11 +7,10 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ReportText
-import jr.brian.thorsm.data.ScriptRepository
+import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.apps.AppEntry
 import jr.brian.thorsm.data.apps.AppLabels
-import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.script.ScriptFiles
@@ -70,10 +69,13 @@ sealed interface ToolsIntent {
 
 @HiltViewModel
 class ToolsViewModel @Inject constructor(
-    private val repository: ScriptRepository,
-    private val folders: VersionFolders,
+    repositories: ScriptRepositories,
     private val labels: AppLabels,
 ) : ViewModel() {
+    // The selected script's; following a switch to another one comes with the script switcher.
+    private val services = repositories.active
+    private val repository = services.scripts
+    private val folders = services.folders
     private val local = MutableStateFlow(ToolsLocal())
     private val watched = MutableStateFlow<List<AppEntry>>(emptyList())
 

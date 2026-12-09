@@ -3,11 +3,12 @@ package jr.brian.thorsm.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import jr.brian.thorsm.data.ScriptRepository
+import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.code.CodeFocus
 import jr.brian.thorsm.data.code.CodeFocusStore
 import jr.brian.thorsm.data.meminfo.MemInfo
+import jr.brian.thorsm.data.meminfo.MemoryMonitor
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,14 +45,17 @@ sealed interface ControlIntent {
  */
 @HiltViewModel
 class ControlViewModel @Inject constructor(
-    private val repository: ScriptRepository,
+    repositories: ScriptRepositories,
+    memoryMonitor: MemoryMonitor,
     codeFocus: CodeFocusStore,
 ) : ViewModel() {
+    // The selected script's; following a switch to another one comes with the script switcher.
+    private val repository = repositories.active.scripts
     private val pending = MutableStateFlow<PendingStart?>(null)
 
     val state: StateFlow<ControlUiState> = combine(
         repository.state,
-        repository.memory,
+        memoryMonitor.memory,
         pending,
         codeFocus.open,
         codeFocus.focused,

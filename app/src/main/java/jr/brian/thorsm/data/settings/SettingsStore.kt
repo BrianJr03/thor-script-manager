@@ -6,10 +6,12 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
 import jr.brian.thorsm.R
+import jr.brian.thorsm.data.profile.ActiveProfileStore
 import jr.brian.thorsm.data.profile.ScriptProfile
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,7 +33,7 @@ data class AppSettings(
     val livePollSeconds: Int = DEFAULT_LIVE_POLL_SECONDS,
     /** ThorSM uses the bottom display (control panel, Code's explanations). Off: it stays on the top screen only. */
     val useSecondDisplay: Boolean = true,
-    /** A notification when a new AynRamScript release is out (checked in the background every few hours). */
+    /** A notification when a new release of the script is out (checked in the background every few hours). */
     val releaseAlerts: Boolean = false,
 ) {
     companion object {
@@ -40,20 +42,33 @@ data class AppSettings(
     }
 }
 
+/**
+ * The app's settings. Live poll and the second display are app-wide; the default package and release alerts belong to
+ * a script profile ([ProfileKeys]), and [settings] shows the active profile's.
+ */
 @Singleton
-class SettingsStore @Inject constructor(private val store: DataStore<Preferences>) {
+class SettingsStore @Inject constructor(
+    private val store: DataStore<Preferences>,
+    private val activeProfile: ActiveProfileStore,
+) {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val settings: Flow<AppSettings> = activeProfile.active.flatMapLatest { settingsFor(it.id) }
 
-    val settings: Flow<AppSettings> = store.data.map { prefs ->
-        AppSettings(
-            defaultPackage = DefaultPackage.entries.firstOrNull { it.name == prefs[DEFAULT_PACKAGE] } ?: DefaultPackage.AUTO,
-            livePollSeconds = prefs[LIVE_POLL] ?: AppSettings.DEFAULT_LIVE_POLL_SECONDS,
-            useSecondDisplay = prefs[SECOND_DISPLAY] ?: true,
-            releaseAlerts = prefs[RELEASE_ALERTS] ?: false,
-        )
+    /** The settings with [profileId]'s per-script values. */
+    fun settingsFor(profileId: String): Flow<AppSettings> {
+        val keys = ProfileKeys(profileId)
+        return store.data.map { prefs ->
+            AppSettings(
+                defaultPackage = DefaultPackage.entries.firstOrNull { it.name == prefs[keys.defaultPackage] } ?: DefaultPackage.AUTO,
+                livePollSeconds = prefs[LIVE_POLL] ?: AppSettings.DEFAULT_LIVE_POLL_SECONDS,
+                useSecondDisplay = prefs[SECOND_DISPLAY] ?: true,
+                releaseAlerts = prefs[keys.releaseAlerts] ?: false,
+            )
+        }
     }
 
-    suspend fun setDefaultPackage(value: DefaultPackage) {
-        store.edit { it[DEFAULT_PACKAGE] = value.name }
+    suspend fun setDefaultPackage(value: DefaultPackage, profileId: String = activeProfile.activeId) {
+        store.edit { it[ProfileKeys(profileId).defaultPackage] = value.name }
     }
 
     suspend fun setLivePollSeconds(seconds: Int) {
@@ -64,14 +79,12 @@ class SettingsStore @Inject constructor(private val store: DataStore<Preferences
         store.edit { it[SECOND_DISPLAY] = enabled }
     }
 
-    suspend fun setReleaseAlerts(enabled: Boolean) {
-        store.edit { it[RELEASE_ALERTS] = enabled }
+    suspend fun setReleaseAlerts(enabled: Boolean, profileId: String = activeProfile.activeId) {
+        store.edit { it[ProfileKeys(profileId).releaseAlerts] = enabled }
     }
 
     private companion object {
-        val DEFAULT_PACKAGE = stringPreferencesKey("default_package")
         val LIVE_POLL = intPreferencesKey("live_poll_seconds")
         val SECOND_DISPLAY = booleanPreferencesKey("use_second_display")
-        val RELEASE_ALERTS = booleanPreferencesKey("script_release_alerts")
     }
 }

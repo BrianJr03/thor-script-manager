@@ -1,7 +1,6 @@
 package jr.brian.thorsm.data.install
 
 import android.content.Context
-import dagger.hilt.android.qualifiers.ApplicationContext
 import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.ShellSafe
 import jr.brian.thorsm.data.github.GitHubReleasesClient
@@ -9,23 +8,19 @@ import jr.brian.thorsm.data.github.Release
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.script.ScriptPackage
-import jr.brian.thorsm.di.IoDispatcher
 import jr.brian.thorsm.domain.InstalledVersion
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipInputStream
-import javax.inject.Inject
-import javax.inject.Singleton
 
-/** Installs a release package into `<install root>/<tag>-<package>/`. */
-@Singleton
-class VersionInstaller @Inject constructor(
-    @param:ApplicationContext private val context: Context,
+/** Installs a release package of [folders]' profile into `<install root>/<tag>-<package>/`. One per profile. */
+class VersionInstaller(
+    private val context: Context,
     private val github: GitHubReleasesClient,
     private val folders: VersionFolders,
-    @param:IoDispatcher private val io: CoroutineDispatcher,
+    private val io: CoroutineDispatcher,
 ) {
     /**
      * Downloads [release]'s [pkg] zip, unpacks its AYNRAMSCRIPT/ contents into a fresh folder, points the launchers at

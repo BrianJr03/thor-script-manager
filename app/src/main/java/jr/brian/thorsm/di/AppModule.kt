@@ -9,6 +9,8 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import jr.brian.thorsm.data.profile.AynRamScriptProfile
+import jr.brian.thorsm.data.settings.ProfileNamespaceMigration
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +28,11 @@ annotation class IoDispatcher
 annotation class AppScope
 
 private const val DATASTORE_NAME = "thorsm"
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = DATASTORE_NAME)
+// Before ThorSM held more than one script, the per-script keys had plain names; they belong to AynRamScript.
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+    name = DATASTORE_NAME,
+    produceMigrations = { listOf(ProfileNamespaceMigration(AynRamScriptProfile.id)) },
+)
 
 @Module
 @InstallIn(SingletonComponent::class)

@@ -3,9 +3,8 @@ package jr.brian.thorsm.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import jr.brian.thorsm.data.ScriptRepository
+import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
-import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.root.RootShell
 import jr.brian.thorsm.data.settings.AppSettings
 import jr.brian.thorsm.data.settings.DefaultPackage
@@ -37,10 +36,13 @@ sealed interface SettingsIntent {
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val store: SettingsStore,
-    private val repository: ScriptRepository,
-    private val folders: VersionFolders,
+    repositories: ScriptRepositories,
     private val root: RootShell,
 ) : ViewModel() {
+    // The selected script's; following a switch to another one comes with the script switcher.
+    private val services = repositories.active
+    private val repository = services.scripts
+    private val folders = services.folders
 
     val state: StateFlow<SettingsUiState> = combine(store.settings, repository.state) { s, snapshot ->
         SettingsUiState(s, snapshot, folders.root.absolutePath, root.lastError)

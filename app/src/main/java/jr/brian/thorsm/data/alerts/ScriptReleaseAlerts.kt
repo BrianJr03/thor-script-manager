@@ -14,30 +14,40 @@ import jr.brian.thorsm.MainActivity
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.data.ReleasesRepository
+import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.github.GitHubReleasesClient
 import jr.brian.thorsm.data.github.Release
+import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.settings.SettingsStore
 import jr.brian.thorsm.ui.top.TopSection
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Checks AynRamScript's releases and posts a notification for any published since the newest one already seen. */
+/**
+ * Checks the selected script's releases and posts a notification for any published since the newest one already seen.
+ * Per-profile checks for every script come with the release alerts ticket.
+ */
 @Singleton
 class ScriptReleaseAlerts @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val github: GitHubReleasesClient,
-    private val releases: ReleasesRepository,
-    private val seen: SeenReleases,
+    private val repositories: ScriptRepositories,
     private val settings: SettingsStore,
 ) {
-    suspend fun check(): Result<Unit> = github.releases().map { list ->
-        val fresh = newReleases(list, seen.seenUpTo())
-        AppLog.i(TAG) { "checked ${list.size} releases, ${fresh.size} new" }
-        if (fresh.isNotEmpty() && settings.settings.first().releaseAlerts) notify(fresh)
-        // Versions shows the new list without fetching it again; this also marks it seen.
-        releases.offer(list)
-    }.onFailure { AppLog.w(TAG, it) { "release check failed" } }
+    suspend fun check(): Result<Unit> {
+        val services = repositories.active
+        return check(services.releases, services.profile)
+    }
+
+    private suspend fun check(releases: ReleasesRepository, profile: ScriptProfile): Result<Unit> =
+        github.releases(profile).map { list ->
+            val fresh = newReleases(list, releases.seen.seenUpTo())
+            AppLog.i(TAG) { "checked ${list.size} releases, ${fresh.size} new" }
+            if (fresh.isNotEmpty() && settings.settingsFor(profile.id).first().releaseAlerts) notify(fresh)
+            // Versions shows the new list without fetching it again; this also marks it seen.
+            releases.offer(list)
+        }.onFailure { AppLog.w(TAG, it) { "release check failed for ${profile.id}" } }
 
     private fun notify(fresh: List<Release>) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
