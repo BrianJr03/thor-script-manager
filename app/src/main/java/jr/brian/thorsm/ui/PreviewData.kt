@@ -37,11 +37,13 @@ object PreviewData {
 
     /** SaveScript's watch list on a Thor with some of the emulators installed, installed first. */
     val emulators = listOf(
+        WatchedEmulator("lime3ds", "io.github.lime3ds.android", "Azahar", showId = true),
         WatchedEmulator("aethersx2", "xyz.aethersx2.android", "NetherSX2"),
         WatchedEmulator("ppsspp", "org.ppsspp.ppssppgold", "PPSSPP Gold"),
         WatchedEmulator("retroarch", "com.retroarch", "RetroArch"),
+        WatchedEmulator("azahar", "org.azahar_emu.azahar", null),
         WatchedEmulator("duckstation", "com.github.stenzek.duckstation", null),
         WatchedEmulator("melonds", "me.magnum.melonds", null),
     )
-    val enabledEmulators = setOf("aethersx2", "ppsspp", "retroarch", "melonds")
+    val enabledEmulators = setOf("lime3ds", "aethersx2", "ppsspp", "retroarch", "azahar", "melonds")
 }

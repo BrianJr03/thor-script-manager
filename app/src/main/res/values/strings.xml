@@ -158,7 +158,7 @@
     <string name="browse_title">Browse</string>
     <string name="browse_subtitle">Scripts ThorSM can install and run</string>
     <string name="browse_description_aynramscript">Frees and parks RAM while your games run, so they load faster and stutter less.</string>
-    <string name="browse_description_savescript">Keeps dated backups of your emulator saves and restores them safely.</string>
+    <string name="browse_description_savescript">Keeps dated backups of your emulator data and restores them safely.</string>
     <string name="browse_description_other">A script ThorSM installs from its GitHub releases.</string>
     <string name="browse_label_repo">Repo</string>
     <string name="browse_label_latest">Latest</string>
@@ -295,11 +295,12 @@
     <string name="apps_watched">Watched</string>
     <string name="apps_not_watched">Not watched</string>
     <string name="tools_emulators_title">Watched emulators</string>
-    <string name="tools_emulators_body">%1$s backs up the saves of these emulators.</string>
+    <string name="tools_emulators_body">%1$s backs up the data of these emulators.</string>
     <string name="tools_emulators_none">No emulators are backed up.</string>
     <string name="tools_emulators_open">Choose emulators</string>
     <string name="tools_emulators_saved">Saved. %1$s picks this up within a few seconds.</string>
     <string name="emulator_not_installed_description">%1$s, not installed</string>
+    <string name="emulator_name_with_id">%1$s (%2$s)</string>
     <string name="emulators_title">Watched emulators</string>
     <string name="emulators_subtitle">Saved to the %1$s line of %2$s/%3$s</string>
     <string name="emulators_creates_conf">%1$s isn\'t there yet. Save makes it from %2$s and changes only the %3$s line.</string>

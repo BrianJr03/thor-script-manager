@@ -176,6 +176,11 @@ class VersionFolders(
                 }
             }
             writeAtomically(conf, WatchListParser.withEnabled(base, spec, ids))
+            // The watcher reloads when the file's modified time or size changes. On shared storage the renamed file kept
+            // the time of an earlier save, so a change of the same size could go unseen: set it explicitly.
+            if (!conf.setLastModified(System.currentTimeMillis())) {
+                AppLog.w(TAG) { "could not set the modified time of $conf" }
+            }
         }
     }
 

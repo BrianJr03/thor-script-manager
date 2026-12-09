@@ -108,7 +108,7 @@ private fun EmulatorChip(emulator: WatchedEmulator, modifier: Modifier = Modifie
     if (emulator.installed) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
             AppIcon(emulator.packageName)
-            Text(emulator.name, style = ThorSmTheme.type.body, color = colors.textPrimary)
+            Text(emulatorName(emulator), style = ThorSmTheme.type.body, color = colors.textPrimary)
         }
     } else {
         val description = stringResource(R.string.emulator_not_installed_description, emulator.id)
@@ -238,13 +238,18 @@ fun EmulatorRow(emulator: WatchedEmulator, checked: Boolean, onToggle: () -> Uni
                 }
             }
             Column(Modifier.weight(1f)) {
-                Text(emulator.name, style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
+                Text(emulatorName(emulator), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
                 Text(emulator.packageName, style = ThorSmTheme.type.mono, color = colors.textTertiary)
             }
             if (!emulator.installed) StatusPill(stringResource(R.string.emulators_not_installed), colors.textSecondary)
         }
     }
 }
+
+/** The emulator's name, with its id after it when another emulator in the list has the same name. */
+@Composable
+private fun emulatorName(emulator: WatchedEmulator): String =
+    if (emulator.showId) stringResource(R.string.emulator_name_with_id, emulator.name, emulator.id) else emulator.name
 
 @ThemePreviews
 @Composable

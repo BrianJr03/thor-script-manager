@@ -24,6 +24,20 @@ class EmulatorsStateTest {
     }
 
     @Test
+    fun `an emulator named like another gets its id shown, unless its name is its id`() {
+        // Lime3DS's app is called Azahar, and the azahar emulator isn't installed.
+        val clash = listOf(WatchItem("lime3ds", "io.github.lime3ds.android"), WatchItem("azahar", "org.azahar_emu.azahar"))
+            .named(mapOf("io.github.lime3ds.android" to "Azahar"))
+        assertEquals(listOf("lime3ds" to true, "azahar" to false), clash.map { it.id to it.showId })
+        // Two installed apps with one name both get their ids.
+        val twins = listOf(WatchItem("ppsspp", "org.ppsspp.ppssppgold"), WatchItem("ppsspp_free", "org.ppsspp.ppsspp"))
+            .named(mapOf("org.ppsspp.ppssppgold" to "PPSSPP", "org.ppsspp.ppsspp" to "PPSSPP"))
+        assertTrue(twins.all { it.showId })
+        // No clash, no ids.
+        assertTrue(items.named(labels).none { it.showId })
+    }
+
+    @Test
     fun `Save writes the chosen ids in the file's order, then the unknown ones`() {
         val picker = picker(selected = setOf("ppsspp", "retroarch"), unknown = listOf("citron"))
         assertEquals(listOf("retroarch", "ppsspp", "citron"), picker.toWrite)
