@@ -97,6 +97,11 @@
     <string name="error_no_launcher_window">This version has no file for that in Run script as Root. Run %1$s instead: its window sets the watched apps and autostart.</string>
     <string name="error_window_timeout">No change in the status file after 10 minutes. Start again, or check %1$s.</string>
     <string name="error_manual_timeout">No change in the status file after 10 minutes. Run the file again, or check %1$s.</string>
+    <!-- A version's files are checked against what ThorSM installed (or the user trusted) before every command. -->
+    <string name="error_files_changed">This version\'s files changed since it was installed. Reinstall it to use it.</string>
+    <string name="error_files_not_trusted">Not run: ThorSM didn\'t install this version\'s files.</string>
+    <string name="error_files_untrusted_auto">ThorSM didn\'t install this version\'s files, so it didn\'t run them. Run a command on this version yourself to choose whether to trust them.</string>
+    <string name="error_files_trust_failed">ThorSM couldn\'t remember this version\'s files: %1$s</string>
 
     <!-- Gamepad hints -->
     <string name="glyph_a">A</string>
@@ -139,6 +144,13 @@
     <string name="window_body">Starting %1$s opens AynRamScript\'s own window. Tick the apps to watch, set autostart and press Start there, or press Cancel to leave everything as it is.</string>
     <string name="window_waiting">ThorSM waits for the answer in dropcache_status.txt. If the window gets no answer, the script starts by itself after about 3 minutes with the apps it already watches.</string>
     <string name="action_stop_waiting">Stop waiting</string>
+
+    <!-- A version ThorSM has no record of (copied by hand, or installed before ThorSM checked files): asked once -->
+    <string name="trust_title">ThorSM didn\'t install these files. Trust them?</string>
+    <string name="trust_body">%1$s %2$s was copied here by hand, or installed before ThorSM checked script files. ThorSM runs them as root, so trust them only if you know where they came from.</string>
+    <string name="trust_choices">Trust remembers the files as they are now and runs the command. If they change later, ThorSM won\'t run them. Reinstall opens %1$s in Browse.</string>
+    <string name="trust_confirm">Trust</string>
+    <string name="trust_reinstall">Reinstall</string>
 
     <!-- Active -->
     <string name="active_title">Active</string>
@@ -205,6 +217,7 @@
     <string name="versions_actions_replaces">Another version is running. Starting this one stops it first.</string>
     <string name="versions_installed">Installed %1$s.</string>
     <string name="versions_install_failed">Install failed: %1$s</string>
+    <string name="versions_install_mismatch">Install failed: the downloaded %1$s doesn\'t match the file GitHub lists for this release. Nothing was installed.</string>
     <string name="versions_conf_copied">Copied your settings from %1$s to %2$s.</string>
     <string name="versions_conf_copy_failed">Could not copy the settings: %1$s</string>
     <string name="versions_delete_active">%1$s is the active version and can\'t be deleted. Start another version or uninstall first.</string>

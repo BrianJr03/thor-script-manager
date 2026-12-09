@@ -130,8 +130,8 @@ class AynRamScriptGoldenTest {
         assertEquals("8.6", release.name)
         assertEquals("a\nb", release.notes)
         assertEquals(
-            "{AUTO=ReleaseAsset(name=AynRamScript-auto.zip, url=https://x/auto, sizeBytes=35217), " +
-                "GB16=ReleaseAsset(name=AynRamScript-16gb.zip, url=https://x/16, sizeBytes=1)}",
+            "{AUTO=ReleaseAsset(name=AynRamScript-auto.zip, url=https://x/auto, sizeBytes=35217, sha256=null), " +
+                "GB16=ReleaseAsset(name=AynRamScript-16gb.zip, url=https://x/16, sizeBytes=1, sha256=null)}",
             release.assets.toString(),
         )
     }

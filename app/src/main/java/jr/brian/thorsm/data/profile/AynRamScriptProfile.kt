@@ -53,6 +53,9 @@ val AynRamScriptProfile = ScriptProfile(
     ),
     scriptFiles = listOf("dropcache_ctl.sh", "dropcache_body.sh", "dropcache_tuning.sh"),
     userFiles = listOf("dropcache.conf", "dropcache_status.txt", "dropcache_report.txt", "dropcache_apps.txt"),
+    // set_conf writes dropcache.conf.new and renames it. The log and mode file live in /data/local/tmp; listed in case a
+    // version writes them next to its files.
+    writtenFiles = listOf("dropcache.conf.new", "dropcache_log.txt", "dropcache.mode"),
     status = StatusSpec("dropcache_status.txt", StatusFormat.AYNRAMSCRIPT),
     config = ConfigSpec("dropcache.conf", example = "dropcache.conf.example"),
     watchList = null,

@@ -119,6 +119,11 @@ Install steps: download the release zip, unpack the script's folder from it in t
 then copy the files into the version folder. A reinstall keeps the script's user files (its settings, status, report
 and list files). After installing, ThorSM offers to copy the settings file from the active (or last run) version.
 
+**File check.** ThorSM refuses a download whose SHA-256 doesn't match the one GitHub lists for the release, records
+the SHA-256 of every file it installs (in its private storage, leaving out the settings, status, list, report and log
+files the profile declares), and checks them again before every command: if a file changed, appeared or went missing,
+the command doesn't run until you reinstall. A version ThorSM didn't install asks once whether to trust its files.
+
 The active version can't be deleted. Start another version or uninstall first.
 
 A script's install folder is matched in any case, since shared storage is case-insensitive. Nothing is renamed on
@@ -329,6 +334,7 @@ version, write `RELEASE_NOTES.md`, push, then run Build Release with the new tag
 | `data/profile/` | One `ScriptProfile` per built-in script (`AynRamScriptProfile.kt`, `SaveScriptProfile.kt`), listed in `ProfileRegistry.kt`: its repo, zip layout, launchers, commands and running copy. `ProfileCapabilities.kt` decides which sections and cards a script shows. |
 | `data/log/DropcacheLogParser.kt` | Pure Kotlin parser for AynRamScript's log: lines to events and sessions. Tested against the real logs from AynRamScript's `research/data` (`app/src/test/resources/logs`). |
 | `data/install/` | Version folders, the installer and the launcher rewrite (tested with the real 8.3 and 8.6 zips). |
+| `data/integrity/` | The file check: SHA-256 records of each version folder, the check before every command, and the trust question. |
 | `data/script/` | Script file names, command lines, packages, status file and root probe parsers. |
 | `data/root/` | `VendorRootShell` (PServerBinder) and a suspending wrapper. |
 | `domain/ActiveResolver.kt` | Decides active and last ran. |

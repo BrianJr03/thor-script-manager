@@ -6,6 +6,8 @@ import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.history.RunHistoryStore
 import jr.brian.thorsm.data.install.VersionFolders
+import jr.brian.thorsm.data.integrity.GateResult
+import jr.brian.thorsm.data.integrity.ScriptFileGate
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
@@ -129,6 +131,8 @@ class ScriptRepository(
     private val root: RootCommands,
     private val folders: VersionFolders,
     private val history: RunHistoryStore,
+    /** Checks a version's files before each command runs them. */
+    private val gate: ScriptFileGate,
     private val scope: CoroutineScope,
 ) {
     private val resolver = ActiveResolver()
@@ -188,12 +192,12 @@ class ScriptRepository(
      * Starts the script again after it stopped unexpectedly: the same start as last time ([StartAgain]), on the version
      * that was running. Null, running nothing, when there is no version or start to run.
      */
-    suspend fun startAgain(): CommandOutcome? {
+    suspend fun startAgain(interactive: Boolean = true): CommandOutcome? {
         val snapshot = _state.value
         val folder = snapshot.active.activeFolder ?: snapshot.active.lastRanFolder ?: return null
         val command = StartAgain.command(profile, folder, history.records.first(), snapshot.version(folder)?.status?.mode) ?: return null
         AppLog.i(TAG) { "starting ${profile.id} again: ${command.id} for $folder" }
-        return run(folder, command)
+        return run(folder, command, interactive)
     }
 
     /**
@@ -201,16 +205,21 @@ class ScriptRepository(
      * its status. Without root it sets [ScriptSnapshot.manualRun] and watches the status file for the user's run. A
      * start that opens AynRamScript's own window runs in the background and sets [ScriptSnapshot.windowRun] instead.
      *
+     * First, in every case, [gate] checks that the folder's files are the ones ThorSM installed or the user trusted. A
+     * version with no record asks the user when [interactive] (someone pressed a button); work in the background passes
+     * false and the command fails instead.
+     *
      * While a quiet command ([runQuietly]) has the root shell, this one waits its turn, shown as busy from the start so
      * the press isn't lost, and runs right after it.
      */
-    suspend fun run(folder: String, command: ScriptCommandSpec): CommandOutcome? {
+    suspend fun run(folder: String, command: ScriptCommandSpec, interactive: Boolean = true): CommandOutcome? {
         val waiting = Busy(folder, command).takeIf { quietRuns.get() > 0 }
         waiting?.let { busy -> _state.update { it.copy(busy = busy, lastOutcome = null) } }
         try {
-            return runInTurn(folder, command)
+            return runInTurn(folder, command, interactive)
         } finally {
-            // Waited, then didn't go through the root shell after all (no root by then), or was cancelled: not busy.
+            // Waited, then didn't go through the root shell after all (files not trusted, no root by then), or was
+            // cancelled: not busy.
             if (waiting != null) _state.update { if (it.busy == waiting) it.copy(busy = null) else it }
         }
     }
@@ -219,13 +228,16 @@ class ScriptRepository(
      * Runs [command] for the version in [folder] in the background, root only, with nothing on screen: no busy state, no
      * run history and no result to show (the games list made when the app starts). Commands the user starts meanwhile
      * wait their turn ([run]) instead of running beside it, since each command reports through the same status file.
-     * Null without root; a failure is logged and returned.
+     * [gate] checks the files first, as for [run], but nobody is there to ask: a version with no record, or whose files
+     * changed, doesn't run. Null without root; a failure is logged and returned.
      */
     suspend fun runQuietly(folder: String, command: ScriptCommandSpec): CommandOutcome? {
         if (!root.isAvailable()) return null
         quietRuns.incrementAndGet()
         try {
             return commandLock.withLock {
+                val gateResult = gate.check(folder, interactive = false)
+                if (gateResult is GateResult.Closed) return notRun(folder, command, gateResult, banner = false)
                 root.exec(CommandLines.shellLine(profile, command, folders.shellPath(folder))).fold(
                     onSuccess = { StatusOutcome.of(folder, command, folders.statusOf(folder)) },
                     onFailure = { e ->
@@ -239,7 +251,9 @@ class ScriptRepository(
         }
     }
 
-    private suspend fun runInTurn(folder: String, command: ScriptCommandSpec): CommandOutcome? = commandLock.withLock {
+    private suspend fun runInTurn(folder: String, command: ScriptCommandSpec, interactive: Boolean): CommandOutcome? = commandLock.withLock {
+        val gateResult = gate.check(folder, interactive)
+        if (gateResult is GateResult.Closed) return notRun(folder, command, gateResult)
         if (!root.isAvailable()) {
             startManualRun(folder, command)
             return null
@@ -266,6 +280,22 @@ class ScriptRepository(
         _state.update { it.copy(busy = null, lastOutcome = outcome) }
         refresh()
         outcome
+    }
+
+    /**
+     * [command] didn't run because of [closed]; the screens show why when [banner]: unless the user chose it just now,
+     * or it ran quietly ([runQuietly]).
+     */
+    private fun notRun(
+        folder: String,
+        command: ScriptCommandSpec,
+        closed: GateResult.Closed,
+        banner: Boolean = closed.banner,
+    ): CommandOutcome.Failed {
+        AppLog.w(TAG) { "${command.args} not run for $folder: ${closed.why}" }
+        val failed = CommandOutcome.Failed(folder, command, closed.message)
+        if (banner) _state.update { it.copy(lastOutcome = failed) }
+        return failed
     }
 
     private suspend fun startManualRun(folder: String, command: ScriptCommandSpec) {

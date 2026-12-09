@@ -77,14 +77,16 @@ class GamesRepository(
     /**
      * Makes [folder]'s games list again (the command has no launcher, so it needs root), then reads it. When that fails,
      * the last list is still returned, with the reason. The run leaves no result banner on the other screens: the
-     * games screens show it themselves. A [quiet] run ([ScriptRepository.runQuietly]) shows nothing at all, not even
-     * the busy state, and a failure is only logged.
+     * games screens show it themselves. Not [quiet], someone opened a picker or pressed Try again, so a version ThorSM
+     * didn't install can ask whether to trust it ([ScriptRepository.run]). A [quiet] run ([ScriptRepository.runQuietly])
+     * shows nothing at all, not even the busy state or that question: a failure, or files it may not run, is only
+     * logged.
      */
     suspend fun refresh(folder: String, quiet: Boolean = false): GamesRead {
         val outcome = when {
             !root.isAvailable() -> null
             quiet -> scripts.runQuietly(folder, command)
-            else -> scripts.run(folder, command)
+            else -> scripts.run(folder, command, interactive = true)
         }
         if (outcome != null && scripts.state.value.lastOutcome == outcome) scripts.clearOutcome()
         val snapshot = read(folder)
@@ -104,7 +106,7 @@ class GamesRepository(
      * Makes [folder]'s games list once for this run of the app (root only), whichever screen or script asks first,
      * quietly in the background; later calls for the folder do nothing. Picker open and Try again call [refresh]
      * instead, on purpose, and show it. Null when nothing ran now; the result also reaches every reader through
-     * [changes].
+     * [changes]. Nobody asked for it, so it never asks whether to trust a version.
      */
     suspend fun makeListOnce(folder: String): GamesRead? = listOnce.run(folder) { refresh(folder, quiet = true) }
 

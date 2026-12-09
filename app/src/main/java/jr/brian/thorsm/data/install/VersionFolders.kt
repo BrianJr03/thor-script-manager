@@ -211,7 +211,7 @@ class VersionFolders(
      * the old or the new text, never half of it. Falls back to a plain write where the rename is refused.
      */
     private fun writeAtomically(file: File, text: String) {
-        val temp = File(file.parentFile, ".${file.name}$TEMP_SUFFIX")
+        val temp = File(file.parentFile, tempName(file.name))
         temp.writeText(text)
         if (!temp.renameTo(file)) {
             AppLog.w(TAG) { "rename to $file refused; writing it in place" }
@@ -269,6 +269,9 @@ class VersionFolders(
 
         private fun requireSafe(name: String): String =
             name.also { require(ShellSafe.isSafeName(it)) { "not a safe folder name: $it" } }
+
+        /** The temporary file ThorSM writes [name] through ([writeAtomically]), next to it. */
+        fun tempName(name: String): String = ".$name$TEMP_SUFFIX"
 
         /** Sorts tags like 8.10 after 8.9. */
         fun versionKey(tag: String): String =

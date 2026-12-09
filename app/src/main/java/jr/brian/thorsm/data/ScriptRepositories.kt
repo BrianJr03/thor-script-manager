@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import dagger.hilt.android.qualifiers.ApplicationContext
+import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.data.alerts.SeenReleases
 import jr.brian.thorsm.data.games.GamesRepository
 import jr.brian.thorsm.data.games.SeenGames
@@ -11,6 +12,9 @@ import jr.brian.thorsm.data.github.GitHubReleasesClient
 import jr.brian.thorsm.data.history.RunHistoryStore
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.install.VersionInstaller
+import jr.brian.thorsm.data.integrity.ScriptFileGate
+import jr.brian.thorsm.data.integrity.TrustPrompts
+import jr.brian.thorsm.data.integrity.VersionHashes
 import jr.brian.thorsm.data.profile.ActiveProfileStore
 import jr.brian.thorsm.data.profile.ProfileRegistry
 import jr.brian.thorsm.data.profile.ScriptProfile
@@ -20,6 +24,8 @@ import jr.brian.thorsm.di.AppScope
 import jr.brian.thorsm.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.withContext
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -32,6 +38,8 @@ class ProfileServices(
     val scripts: ScriptRepository,
     /** The games choice; null when the profile has none. */
     val games: GamesRepository?,
+    /** What each version folder's files were when ThorSM installed them, or when the user trusted them. */
+    val hashes: VersionHashes,
 )
 
 /**
@@ -68,17 +76,22 @@ class ScriptRepositories @Inject constructor(
     store: DataStore<Preferences>,
     root: RootShell,
     github: GitHubReleasesClient,
+    trust: TrustPrompts,
     @IoDispatcher io: CoroutineDispatcher,
     @AppScope scope: CoroutineScope,
 ) {
     private val services = PerProfile(registry, activeProfile) { profile ->
         val folders = VersionFolders(io, profile)
         val history = RunHistoryStore(store, profile)
-        val installer = VersionInstaller(context, github, folders, io)
+        val hashes = VersionHashes(folders, File(context.filesDir, "$HASHES_DIR/${profile.id}"), io) { file, e ->
+            AppLog.w(TAG, e) { "cannot read the record $file; its version counts as not installed by ThorSM" }
+        }
+        val installer = VersionInstaller(context, github, folders, hashes, io)
         val releases = ReleasesRepository(profile, github, installer, SeenReleases(store, profile.id))
-        val scripts = ScriptRepository(root, folders, history, scope)
+        val gate = ScriptFileGate(profile, hashes, trust) { folder -> withContext(io) { folders.shellPath(folder) } }
+        val scripts = ScriptRepository(root, folders, history, gate, scope)
         val games = if (profile.capabilities.games) GamesRepository(folders, scripts, SeenGames(store, profile.id), root, io) else null
-        ProfileServices(profile, folders, history, releases, scripts, games)
+        ProfileServices(profile, folders, history, releases, scripts, games, hashes)
     }
 
     /** [profileId]'s services. Throws for an id the registry doesn't know. */
@@ -88,4 +101,11 @@ class ScriptRepositories @Inject constructor(
     val active: ProfileServices get() = services.active
 
     fun repository(profileId: String): ScriptRepository = get(profileId).scripts
+
+    private companion object {
+        const val TAG = "ScriptRepositories"
+
+        /** The records of each profile's version folders, in the app's private files: `<files>/script_hashes/<id>/`. */
+        const val HASHES_DIR = "script_hashes"
+    }
 }
