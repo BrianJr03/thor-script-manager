@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-08
+
 ### Added
 - Settings can turn on a notification for new AynRamScript releases. ThorSM checks every few hours, even when closed, and the notification opens Versions.
 
