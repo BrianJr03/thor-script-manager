@@ -4,9 +4,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 /**
- * Color tokens. [Dark] is Command Panel's companion style (its CompanionPalette.Default on the stock TccColors); [ram]
- * is TccColors' RAM ring green, the accent for memory charts. Chart colors live in [seriesPalette] and
- * [markerPalette]; the AynRamScript names ([cache], [pressure], [normalFree], [drop], [plus]) are aliases into them.
+ * Color tokens. [Dark] is Command Panel's companion style (its CompanionPalette.Default on the stock TccColors) with an
+ * ice-blue accent; its [onAccent] is dark ink, which reads on the accent, [danger] and [ram] fills. [ram] is TccColors'
+ * RAM ring green, the accent for memory charts. Chart colors live in [seriesPalette] and [markerPalette]; the
+ * AynRamScript names ([cache], [pressure], [normalFree], [drop], [plus]) are aliases into them.
  */
 @Immutable
 data class ThorSmColors(
@@ -67,17 +68,18 @@ data class ThorSmColors(
         private const val MARKER_PLUS = 1
 
         private val RamGreen = Color(0xFF76CA40)
+        private val DarkInk = Color(0xFF0D0E12)
 
         val Dark = ThorSmColors(
-            bg = Color(0xFF0D0E12),
+            bg = DarkInk,
             rail = Color(0xFF0A0B0E),
             surface = Color(0xFF16181F),
             surfaceHigh = Color(0xFF20232C),
             border = Color(0xFF262A34),
-            accent = Color(0xFF7C6FFF),
-            accentSoft = Color(0x1F7C6FFF),
-            accentFocused = Color(0xFF9488FF),
-            onAccent = Color.White,
+            accent = Color(0xFF5AA9FF),
+            accentSoft = Color(0x285AA9FF),
+            accentFocused = Color(0xFF8AC2FF),
+            onAccent = DarkInk,
             textPrimary = Color(0xFFF1F2F6),
             textSecondary = Color(0xFF9AA1B2),
             textTertiary = Color(0xFF666D7E),

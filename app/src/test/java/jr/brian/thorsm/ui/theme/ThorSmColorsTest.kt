@@ -1,11 +1,18 @@
 package jr.brian.thorsm.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import kotlin.math.max
+import kotlin.math.min
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Pins the AynRamScript chart colors to their pre-palette values, so Performance looks the same. */
+/**
+ * Pins the AynRamScript chart colors to their pre-palette values, so Performance looks the same, and keeps the dark
+ * theme's accent labels readable.
+ */
 class ThorSmColorsTest {
     @Test
     fun darkAliasesKeepTheirColors() {
@@ -47,7 +54,37 @@ class ThorSmColorsTest {
         assertEquals(c.markerPalette[1], c.marker(c.markerPalette.size + 1))
     }
 
+    @Test
+    fun darkLabelsReadOnEveryButtonFill() {
+        val c = ThorSmColors.Dark
+        listOf(c.accent, c.accentFocused, c.danger, c.ram).forEach { fill ->
+            val ratio = contrast(c.onAccent, fill)
+            assertTrue("onAccent on $fill is $ratio", ratio >= MIN_TEXT_CONTRAST)
+        }
+    }
+
+    @Test
+    fun darkAccentTextReadsOnItsTint() {
+        val c = ThorSmColors.Dark
+        listOf(c.rail, c.surface).forEach { base ->
+            val tint = c.accentSoft.compositeOver(base)
+            listOf(c.accent, c.accentFocused).forEach { text ->
+                val ratio = contrast(text, tint)
+                assertTrue("$text on accentSoft over $base is $ratio", ratio >= MIN_TEXT_CONTRAST)
+            }
+        }
+    }
+
+    /** The WCAG contrast ratio between two opaque colors. */
+    private fun contrast(a: Color, b: Color): Float {
+        val la = a.luminance()
+        val lb = b.luminance()
+        return (max(la, lb) + LUMINANCE_OFFSET) / (min(la, lb) + LUMINANCE_OFFSET)
+    }
+
     private companion object {
         const val MIN_SERIES = 6
+        const val MIN_TEXT_CONTRAST = 4.5f
+        const val LUMINANCE_OFFSET = 0.05f
     }
 }
