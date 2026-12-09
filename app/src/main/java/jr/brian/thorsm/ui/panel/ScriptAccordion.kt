@@ -143,7 +143,8 @@ private fun AccordionHeader(
     val expanded = state.open
     val focused = focusState()
     val chevron by animateFloatAsState(if (expanded) HALF_TURN else 0f, ThorSmTheme.motion.standard(), label = "accordionChevron")
-    val status = runningLabel(active?.running)
+    val stopped = active?.stoppedUnexpectedly == true
+    val status = runningLabel(active?.running, stopped)
     val name = active?.name.orEmpty()
     val description = othersRunningDescription(state.othersRunning)
         ?.let { stringResource(R.string.panel_scripts_description_others, name, status, it) }
@@ -172,7 +173,7 @@ private fun AccordionHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
-        StatusDot(active?.running)
+        StatusDot(active?.running, stoppedUnexpectedly = stopped)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             Text(name, style = ThorSmTheme.type.subtitle, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (detail != null) {
@@ -181,7 +182,7 @@ private fun AccordionHeader(
             if (compact) OthersRunning(state.othersRunning)
         }
         if (!compact) OthersRunning(state.othersRunning)
-        RunningPill(active?.running)
+        RunningPill(active?.running, stoppedUnexpectedly = stopped)
         if (expandable) {
             Icon(
                 Icons.Filled.ExpandMore,
@@ -207,7 +208,7 @@ private fun AccordionRow(
     val spacing = ThorSmTheme.spacing
     val shape = ThorSmTheme.shapes.control
     val focused = focusState()
-    val status = runningLabel(option.running)
+    val status = runningLabel(option.running, option.stoppedUnexpectedly)
     val description = stringResource(
         if (current) R.string.panel_script_row_showing else R.string.switcher_row_description,
         option.name,
@@ -240,12 +241,12 @@ private fun AccordionRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
-            StatusDot(option.running)
+            StatusDot(option.running, stoppedUnexpectedly = option.stoppedUnexpectedly)
             ScriptNameAndVersion(option, Modifier.weight(1f))
             if (current) {
                 Text(stringResource(R.string.panel_script_showing), style = ThorSmTheme.type.label, color = colors.accentFocused)
             }
-            RunningPill(option.running)
+            RunningPill(option.running, stoppedUnexpectedly = option.stoppedUnexpectedly)
         }
     }
 }
@@ -296,7 +297,11 @@ private fun ScriptAccordionExpandedPreview() {
 @Composable
 private fun ScriptAccordionUnknownPreview() {
     PreviewSurface {
-        val scripts = listOf(PREVIEW_SCRIPTS[0].copy(running = false), PREVIEW_SCRIPTS[1].copy(running = null))
+        val scripts = listOf(
+            PREVIEW_SCRIPTS[0].copy(running = false),
+            PREVIEW_SCRIPTS[1].copy(running = false, stoppedUnexpectedly = true),
+            ScriptOption("otherscript", "OtherScript", running = null),
+        )
         ScriptAccordion(ScriptSwitcherUiState("aynramscript", scripts, open = true), PREVIEW_DETAIL, onIntent = {})
     }
 }

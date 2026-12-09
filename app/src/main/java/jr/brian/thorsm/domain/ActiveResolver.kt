@@ -65,7 +65,15 @@ data class ActiveState(
     val autostart: Boolean?,
     val installedVersion: String?,
     val installedTuning: String?,
-)
+    /** The active folder's status file says its last command was a start that came up. */
+    val statusRunning: Boolean = false,
+) {
+    /** Running, stopped, or stopped unexpectedly; null while it cannot be known. */
+    val runState: RunState? get() = RunState.of(running, statusRunning)
+
+    /** The status file says it runs but its process is gone: it was killed (a root service restart, say), not stopped. */
+    val stoppedUnexpectedly: Boolean get() = runState == RunState.STOPPED_UNEXPECTEDLY
+}
 
 /**
  * Decides which version is active and which ran last, from (a) each folder's dropcache_status.txt, (b) what is installed
@@ -96,6 +104,7 @@ class ActiveResolver(private val zone: ZoneId = ZoneId.systemDefault()) {
             autostart = probe?.autostart ?: activeStatus?.autostart,
             installedVersion = probe?.version,
             installedTuning = probe?.tuning,
+            statusRunning = activeStatus?.isRunningState == true,
         )
     }
 

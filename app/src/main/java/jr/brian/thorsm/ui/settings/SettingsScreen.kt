@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
+import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.settings.AppSettings
 import jr.brian.thorsm.data.update.AppUpdateState
 import jr.brian.thorsm.data.settings.DefaultPackage
@@ -62,6 +63,7 @@ fun SettingsScreen(
         }
         if (hasSecondDisplay) SecondDisplayCard(state.settings.useSecondDisplay, { onIntent(SettingsIntent.SetSecondDisplay(it)) })
         ReleaseAlertsSetting(snapshot.profile.name, state.settings.releaseAlerts, { onIntent(SettingsIntent.SetReleaseAlerts(it)) })
+        RestartIfStoppedCard(snapshot.profile.name, state.settings.restartIfStopped, { onIntent(SettingsIntent.SetRestartIfStopped(it)) })
         ControlsCard {
             Text(stringResource(R.string.settings_access), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
             InfoRow(
@@ -139,6 +141,31 @@ fun SecondDisplayCard(enabled: Boolean, onSet: (Boolean) -> Unit, modifier: Modi
 @Composable
 private fun SecondDisplayCardPreview() {
     PreviewSurface { SecondDisplayCard(enabled = true, onSet = {}) }
+}
+
+/**
+ * On/Off for starting [scriptName] again when the status check finds it stopped unexpectedly (at most once every 5
+ * minutes). Off by default.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RestartIfStoppedCard(scriptName: String, enabled: Boolean, onSet: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val colors = ThorSmTheme.colors
+    val spacing = ThorSmTheme.spacing
+    ControlsCard(modifier) {
+        Text(stringResource(R.string.settings_restart_if_stopped), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
+        Text(stringResource(R.string.settings_restart_if_stopped_body, scriptName), style = ThorSmTheme.type.body, color = colors.textSecondary)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            ChoiceChip(stringResource(R.string.value_on), enabled, { onSet(true) })
+            ChoiceChip(stringResource(R.string.value_off), !enabled, { onSet(false) })
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun RestartIfStoppedCardPreview() {
+    PreviewSurface { RestartIfStoppedCard(SaveScriptProfile.name, enabled = false, onSet = {}) }
 }
 
 @ThemePreviews

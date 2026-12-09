@@ -31,6 +31,7 @@ sealed interface SettingsIntent {
     data class SetLivePoll(val seconds: Int) : SettingsIntent
     data class SetSecondDisplay(val enabled: Boolean) : SettingsIntent
     data class SetReleaseAlerts(val enabled: Boolean) : SettingsIntent
+    data class SetRestartIfStopped(val enabled: Boolean) : SettingsIntent
     data class GrantStorage(val packageName: String) : SettingsIntent
     data object Refresh : SettingsIntent
 }
@@ -64,6 +65,7 @@ class SettingsViewModel @AssistedInject constructor(
                 is SettingsIntent.SetLivePoll -> store.setLivePollSeconds(intent.seconds)
                 is SettingsIntent.SetSecondDisplay -> store.setUseSecondDisplay(intent.enabled)
                 is SettingsIntent.SetReleaseAlerts -> store.setReleaseAlerts(intent.enabled, profileId)
+                is SettingsIntent.SetRestartIfStopped -> store.setRestartIfStopped(intent.enabled, profileId)
                 is SettingsIntent.GrantStorage -> repository.grantStorageWithRoot(intent.packageName)
                 SettingsIntent.Refresh -> repository.refresh()
             }

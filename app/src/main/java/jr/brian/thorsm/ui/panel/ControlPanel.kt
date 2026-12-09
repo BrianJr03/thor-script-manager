@@ -64,6 +64,7 @@ import jr.brian.thorsm.ui.code.CodePanel
 import jr.brian.thorsm.ui.commandLabel
 import jr.brian.thorsm.ui.components.InfoCard
 import jr.brian.thorsm.ui.components.Sparkline
+import jr.brian.thorsm.ui.components.StoppedUnexpectedlyCard
 import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.focus.PaddedBringIntoView
 import jr.brian.thorsm.ui.formatKb
@@ -131,6 +132,17 @@ fun ControlPanel(
                         snapshot.loaded && !snapshot.storageGranted -> PanelNote(stringResource(R.string.panel_need_access))
                         snapshot.loaded && folder == null -> PanelNote(stringResource(R.string.panel_need_install))
                         else -> {
+                            if (snapshot.active.stoppedUnexpectedly) {
+                                StoppedUnexpectedlyCard(
+                                    onStartAgain = { onIntent(ControlIntent.StartAgain) },
+                                    modifier = Modifier
+                                        .widthIn(max = spacing.panelGraphMaxWidth)
+                                        .fillMaxWidth()
+                                        .padding(bottom = spacing.lg),
+                                    enabled = snapshot.busy == null,
+                                    compact = true,
+                                )
+                            }
                             PanelMemory(snapshot.profile.capabilities.liveMemory, state.memory)
                             if (folder != null && snapshot.storageGranted) {
                                 val columns = if (wide) WIDE_COLUMNS else NARROW_COLUMNS
@@ -351,6 +363,16 @@ private fun ControlPanelExpandedPreview() {
 private fun ControlPanelSaveScriptPreview() {
     PreviewSurface {
         ControlPanel(ControlUiState(PREVIEW_SAVE_SNAPSHOT), {}, ScriptSwitcherUiState("savescript", PREVIEW_SCRIPTS), {})
+    }
+}
+
+@BottomScreenPreviews
+@Composable
+private fun ControlPanelStoppedUnexpectedlyPreview() {
+    PreviewSurface {
+        val snapshot = PREVIEW_SAVE_SNAPSHOT.copy(active = PREVIEW_SAVE_SNAPSHOT.active.copy(running = false, statusRunning = true))
+        val scripts = listOf(PREVIEW_SCRIPTS[0], PREVIEW_SCRIPTS[1].copy(running = false, stoppedUnexpectedly = true))
+        ControlPanel(ControlUiState(snapshot), {}, ScriptSwitcherUiState("savescript", scripts), {})
     }
 }
 

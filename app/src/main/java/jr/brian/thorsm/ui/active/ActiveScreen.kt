@@ -36,7 +36,9 @@ import jr.brian.thorsm.ui.components.InfoRow
 import jr.brian.thorsm.ui.components.LiveMemoryStrip
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.StatusPill
+import jr.brian.thorsm.ui.components.StoppedUnexpectedlyCard
 import jr.brian.thorsm.ui.components.ThorButton
+import jr.brian.thorsm.ui.components.runningLabel
 import jr.brian.thorsm.ui.components.sectionHints
 import jr.brian.thorsm.ui.formatDateTime
 import jr.brian.thorsm.ui.theme.PreviewSurface
@@ -83,6 +85,9 @@ fun ActiveScreen(
     SectionPane(onLeaveLeft, sectionHints(), modifier) {
         SectionHeader(stringResource(R.string.active_title), subtitle = stringResource(R.string.active_subtitle))
         snapshot.lastOutcome?.let { OutcomeBanner(it, onDismiss = { onIntent(ControlIntent.DismissOutcome) }) }
+        if (snapshot.active.stoppedUnexpectedly) {
+            StoppedUnexpectedlyCard(onStartAgain = { onIntent(ControlIntent.StartAgain) }, enabled = snapshot.busy == null)
+        }
         val target = snapshot.targetFolder
         if (snapshot.loaded && target == null) {
             NothingInstalledCard(onOpenBrowse)
@@ -111,12 +116,14 @@ private fun NothingInstalledCard(onOpenBrowse: () -> Unit) {
 }
 
 @Composable
-fun RunningPill(running: Boolean?, modifier: Modifier = Modifier) {
+fun RunningPill(running: Boolean?, modifier: Modifier = Modifier, stoppedUnexpectedly: Boolean = false) {
     val colors = ThorSmTheme.colors
-    when (running) {
-        true -> StatusPill(stringResource(R.string.state_running), colors.ram, modifier)
-        false -> StatusPill(stringResource(R.string.state_stopped), colors.textSecondary, modifier)
-        null -> StatusPill(stringResource(R.string.state_unknown), colors.warning, modifier)
+    val label = runningLabel(running, stoppedUnexpectedly)
+    when {
+        stoppedUnexpectedly -> StatusPill(label, colors.warning, modifier)
+        running == true -> StatusPill(label, colors.ram, modifier)
+        running == false -> StatusPill(label, colors.textSecondary, modifier)
+        else -> StatusPill(label, colors.warning, modifier)
     }
 }
 
@@ -127,7 +134,7 @@ private fun ActiveCard(active: ActiveState, rootAvailable: Boolean?, showMode: B
     InfoCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
             Text(active.activeFolder ?: none, style = ThorSmTheme.type.title, color = colors.textPrimary, modifier = Modifier.weight(1f))
-            RunningPill(active.running)
+            RunningPill(active.running, stoppedUnexpectedly = active.stoppedUnexpectedly)
         }
         InfoRow(stringResource(R.string.label_pid), active.pid?.toString() ?: none)
         if (showMode) InfoRow(stringResource(R.string.label_mode), modeLabel(active.mode))
@@ -204,6 +211,22 @@ private fun ActiveScreenPreview() {
             state = ControlUiState(PreviewData.snapshot),
             onIntent = {},
             tools = ToolsUiState(PreviewData.snapshot),
+            onToolsIntent = {},
+            onOpenBrowse = {},
+            onLeaveLeft = {},
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ActiveScreenStoppedUnexpectedlyPreview() {
+    PreviewSurface {
+        val snapshot = PreviewData.snapshot.copy(active = PreviewData.snapshot.active.copy(running = false, pid = null, statusRunning = true))
+        ActiveScreen(
+            state = ControlUiState(snapshot),
+            onIntent = {},
+            tools = ToolsUiState(snapshot),
             onToolsIntent = {},
             onOpenBrowse = {},
             onLeaveLeft = {},

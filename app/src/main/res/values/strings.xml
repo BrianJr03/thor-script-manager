@@ -54,6 +54,10 @@
     <string name="state_running">Running</string>
     <string name="state_stopped">Stopped</string>
     <string name="state_unknown">State unknown</string>
+    <string name="state_stopped_unexpectedly">Stopped unexpectedly</string>
+    <string name="action_start_again">Start again</string>
+    <string name="stopped_unexpectedly_body">It was running, then its process went away without a stop, for example when the Thor\'s root service restarted.</string>
+    <string name="stopped_unexpectedly_body_named">%1$s was running, then its process went away without a stop, for example when the Thor\'s root service restarted.</string>
     <string name="mode_plus">Plus</string>
     <string name="mode_basic">Basic</string>
     <string name="unit_gb">%1$.1f GB</string>
@@ -314,6 +318,8 @@
     <string name="settings_release_alerts">New script releases</string>
     <string name="settings_release_alerts_body">Get a notification when a new %1$s release is out. ThorSM checks GitHub every few hours, even when it\'s closed.</string>
     <string name="settings_release_alerts_blocked">Notifications are off for ThorSM in Android settings, so no alerts can show.</string>
+    <string name="settings_restart_if_stopped">Restart if it stops unexpectedly</string>
+    <string name="settings_restart_if_stopped_body">While ThorSM is open, it checks every 45 seconds and starts %1$s again when it stopped without a stop, at most once every 5 minutes. Autostart also brings it back after the Thor\'s root service restarts, even when ThorSM is closed.</string>
     <string name="action_open_notification_settings">Open notification settings</string>
     <string name="notif_channel_releases">New script releases</string>
     <string name="notif_channel_releases_body">When a new release of a script is out</string>

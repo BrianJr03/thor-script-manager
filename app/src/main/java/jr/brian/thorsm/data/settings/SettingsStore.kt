@@ -11,6 +11,7 @@ import jr.brian.thorsm.data.profile.ActiveProfileStore
 import jr.brian.thorsm.data.profile.ScriptProfile
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -35,6 +36,8 @@ data class AppSettings(
     val useSecondDisplay: Boolean = true,
     /** A notification when a new release of the script is out (checked in the background every few hours). */
     val releaseAlerts: Boolean = false,
+    /** Start the script again when the status check finds it stopped unexpectedly. */
+    val restartIfStopped: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_LIVE_POLL_SECONDS = 3
@@ -63,6 +66,7 @@ class SettingsStore @Inject constructor(
                 livePollSeconds = prefs[LIVE_POLL] ?: AppSettings.DEFAULT_LIVE_POLL_SECONDS,
                 useSecondDisplay = prefs[SECOND_DISPLAY] ?: true,
                 releaseAlerts = prefs[keys.releaseAlerts] ?: false,
+                restartIfStopped = prefs[keys.restartIfStopped] ?: false,
             )
         }
     }
@@ -87,6 +91,13 @@ class SettingsStore @Inject constructor(
 
     suspend fun setReleaseAlerts(enabled: Boolean, profileId: String = activeProfile.activeId) {
         store.edit { it[ProfileKeys(profileId).releaseAlerts] = enabled }
+    }
+
+    /** Whether [profileId] restarts when it stops unexpectedly, as it is now. */
+    suspend fun restartIfStopped(profileId: String): Boolean = store.data.first()[ProfileKeys(profileId).restartIfStopped] ?: false
+
+    suspend fun setRestartIfStopped(enabled: Boolean, profileId: String = activeProfile.activeId) {
+        store.edit { it[ProfileKeys(profileId).restartIfStopped] = enabled }
     }
 
     private companion object {

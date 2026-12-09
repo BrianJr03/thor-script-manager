@@ -37,6 +37,8 @@ data class BrowseCard(
     val updateAvailable: Boolean,
     /** Whether it runs; null while that isn't known. */
     val running: Boolean?,
+    /** Its status file says it runs, but its process is gone. */
+    val stoppedUnexpectedly: Boolean = false,
 )
 
 /** Builds Browse's cards from what each script's repositories hold. */
@@ -64,6 +66,7 @@ object BrowseCards {
             latest = latestOf(releases),
             updateAvailable = updateAvailable(installedTags, releases.releases),
             running = read?.active?.running,
+            stoppedUnexpectedly = read?.active?.stoppedUnexpectedly == true,
         )
     }
 

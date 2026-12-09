@@ -19,33 +19,35 @@ import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 
 /**
- * Whether a script runs: green while it runs, gray when it's stopped, amber while that isn't known. Decorative: the
- * row it sits in reads the state out ([runningLabel]).
+ * Whether a script runs: green while it runs, gray when it's stopped, amber while that isn't known or when it
+ * [stoppedUnexpectedly]. Decorative: the row it sits in reads the state out ([runningLabel]).
  */
 @Composable
-fun StatusDot(running: Boolean?, modifier: Modifier = Modifier) {
+fun StatusDot(running: Boolean?, modifier: Modifier = Modifier, stoppedUnexpectedly: Boolean = false) {
     Box(
         modifier
             .size(ThorSmTheme.spacing.sm)
             .clip(ThorSmTheme.shapes.pill)
-            .background(statusColor(running)),
+            .background(statusColor(running, stoppedUnexpectedly)),
     )
 }
 
 @Composable
-private fun statusColor(running: Boolean?): Color = when (running) {
-    true -> ThorSmTheme.colors.success
-    false -> ThorSmTheme.colors.textTertiary
-    null -> ThorSmTheme.colors.warning
+private fun statusColor(running: Boolean?, stoppedUnexpectedly: Boolean): Color = when {
+    stoppedUnexpectedly -> ThorSmTheme.colors.warning
+    running == true -> ThorSmTheme.colors.success
+    running == false -> ThorSmTheme.colors.textTertiary
+    else -> ThorSmTheme.colors.warning
 }
 
-/** Running, Stopped, or State unknown while it isn't known. */
+/** Running, Stopped, Stopped unexpectedly, or State unknown while it isn't known. */
 @Composable
-fun runningLabel(running: Boolean?): String = stringResource(
-    when (running) {
-        true -> R.string.state_running
-        false -> R.string.state_stopped
-        null -> R.string.state_unknown
+fun runningLabel(running: Boolean?, stoppedUnexpectedly: Boolean = false): String = stringResource(
+    when {
+        stoppedUnexpectedly -> R.string.state_stopped_unexpectedly
+        running == true -> R.string.state_running
+        running == false -> R.string.state_stopped
+        else -> R.string.state_unknown
     },
 )
 
@@ -86,6 +88,10 @@ private fun StatusDotPreview() {
                     StatusDot(running)
                     Text(runningLabel(running), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textPrimary)
                 }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                StatusDot(running = false, stoppedUnexpectedly = true)
+                Text(runningLabel(running = false, stoppedUnexpectedly = true), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textPrimary)
             }
         }
     }
