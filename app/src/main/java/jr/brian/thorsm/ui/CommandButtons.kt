@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -17,6 +18,7 @@ import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.profile.SaveScriptCommands
+import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.DialogAction
@@ -35,7 +37,12 @@ private val COMMAND_LABELS: Map<String, Int> = mapOf(
     AynRamScriptCommands.AUTOSTART_ON.id to R.string.command_autostart_on,
     AynRamScriptCommands.AUTOSTART_OFF.id to R.string.command_autostart_off,
     AynRamScriptCommands.UNINSTALL.id to R.string.command_uninstall,
-    SaveScriptCommands.BACKUP_NOW.id to R.string.command_backup_now,
+    SaveScriptCommands.BACKUP_NOW.id to R.string.command_backup,
+)
+
+/** Icons for built-in commands whose kind has none, by command id, so other commands of that kind stay as they are. */
+private val COMMAND_ICONS: Map<String, ImageVector> = mapOf(
+    SaveScriptCommands.BACKUP_NOW.id to Icons.Filled.SaveAlt,
 )
 
 /** The command's label; a command with no label of its own gets a generic one for its kind. */
@@ -64,7 +71,8 @@ fun commandButtonKind(command: ScriptCommandSpec): ButtonKind = when {
     else -> ButtonKind.Secondary
 }
 
-fun commandIcon(command: ScriptCommandSpec): ImageVector? = when (command.kind) {
+/** The command's own icon ([COMMAND_ICONS]), else its kind's; null for a kind that has none. */
+fun commandIcon(command: ScriptCommandSpec): ImageVector? = COMMAND_ICONS[command.id] ?: when (command.kind) {
     CommandKind.START -> if (command.mode == AynRamScriptCommands.MODE_PLUS) Icons.Filled.Bolt else Icons.Filled.PlayArrow
     CommandKind.STOP -> Icons.Filled.Stop
     CommandKind.REPORT -> Icons.Filled.Description
@@ -106,6 +114,16 @@ private fun CommandButtonsPreview() {
     PreviewSurface {
         Row(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
             AynRamScriptProfile.commands.take(PREVIEW_COMMANDS).forEach { CommandButton(it, onRun = {}) }
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun SaveScriptCommandButtonsPreview() {
+    PreviewSurface {
+        Row(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
+            SaveScriptProfile.commands.take(PREVIEW_COMMANDS).forEach { CommandButton(it, onRun = {}, big = true, stacked = true) }
         }
     }
 }

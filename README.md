@@ -67,7 +67,7 @@ content pane. The rail only shows the sections the active script can use.
 
 | Section | What it does |
 |---|---|
-| Active | The active script's controls (AynRamScript: Start plus, Start, Stop, Autostart on/off; SaveScript: Start, Stop, Back up now, Autostart on/off), then the active version, the one that ran last, running state, process and autostart. For AynRamScript also the watched apps (Choose apps), the mode (plus/basic) and a live memory strip. |
+| Active | The active script's controls (AynRamScript: Start plus, Start, Stop, Autostart on/off; SaveScript: Start, Stop, Back up, Autostart on/off), then the active version, the one that ran last, running state, process and autostart. For AynRamScript also the watched apps (Choose apps), the mode (plus/basic) and a live memory strip. |
 | Browse | Every script ThorSM supports (AynRamScript, SaveScript): what it does, its repo, the latest release, what's installed, whether an update is out and whether it runs. A opens its page: installed version folders and the GitHub releases with date and notes. Install a release and package, start a version, delete a folder, or Make active. Opening a page doesn't switch scripts. |
 | Code | Any installed version's scripts, a line at a time: the launcher, the control script, the files the running copy is made from, and the settings example. The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
 | Performance | AynRamScript only. Its log split into sessions. Charts over time for free memory, file cache, memory pressure and free memory outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
@@ -238,7 +238,7 @@ how long they're kept, and restore. Commands:
 - **Snapshots.** A snapshot is a dated archive of an emulator's save files on disk (memory cards, SRAM, PSP save data
   and similar). Snapshots are small and keep working across emulator updates. Save states are left out unless you
   turn them on in SaveScript's settings.
-- **Back up now** takes a snapshot of every enabled emulator right away. An emulator whose saves didn't change is
+- **Back up** takes a snapshot of every enabled emulator right away. An emulator whose saves didn't change is
   skipped.
 - **Start** runs the watcher in the background. It checks the enabled emulators every 5 seconds, takes a snapshot
   shortly after you close one, and takes one every 30 minutes (by default) while one stays open. **Stop** ends it.
