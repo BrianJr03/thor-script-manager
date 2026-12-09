@@ -38,9 +38,24 @@ private val COMMAND_LABELS: Map<String, Int> = mapOf(
     SaveScriptCommands.BACKUP_NOW.id to R.string.command_backup_now,
 )
 
-/** The command's label; a command no built-in profile has shows its arguments until profiles carry their own labels. */
-fun commandLabel(command: ScriptCommandSpec): UiText =
-    COMMAND_LABELS[command.id]?.let { UiText.Res(it) } ?: UiText.Raw(command.args)
+/** The command's label; a command with no label of its own gets a generic one for its kind. */
+fun commandLabel(command: ScriptCommandSpec): UiText = UiText.Res(COMMAND_LABELS[command.id] ?: kindLabel(command))
+
+/** A generic label for what [command] does, for commands [COMMAND_LABELS] doesn't name. */
+private fun kindLabel(command: ScriptCommandSpec): Int = when (command.kind) {
+    CommandKind.START -> R.string.command_start
+    CommandKind.STOP -> R.string.command_stop
+    CommandKind.REPORT -> R.string.command_report
+    CommandKind.ONESHOT -> R.string.command_kind_run
+    CommandKind.CONFIGURE -> R.string.command_kind_configure
+    CommandKind.RESTORE -> R.string.command_kind_restore
+    CommandKind.LIST -> R.string.command_kind_list
+    CommandKind.TOGGLE -> when (command.turnsOn) {
+        true -> R.string.command_kind_turn_on
+        false -> R.string.command_kind_turn_off
+        null -> R.string.command_kind_toggle
+    }
+}
 
 /** Plus starts in the RAM color and stop in the danger color; everything else is a plain button. */
 fun commandButtonKind(command: ScriptCommandSpec): ButtonKind = when {

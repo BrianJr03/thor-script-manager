@@ -67,6 +67,12 @@ class SettingsStore @Inject constructor(
         }
     }
 
+    /** True while any of [profileIds] has release alerts on. */
+    fun anyReleaseAlerts(profileIds: List<String>): Flow<Boolean> {
+        val keys = profileIds.map { ProfileKeys(it).releaseAlerts }
+        return store.data.map { prefs -> keys.any { prefs[it] == true } }
+    }
+
     suspend fun setDefaultPackage(value: DefaultPackage, profileId: String = activeProfile.activeId) {
         store.edit { it[ProfileKeys(profileId).defaultPackage] = value.name }
     }

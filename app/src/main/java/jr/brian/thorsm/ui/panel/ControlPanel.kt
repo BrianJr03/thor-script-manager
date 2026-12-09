@@ -13,11 +13,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -34,6 +39,7 @@ import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.ui.CommandButton
 import jr.brian.thorsm.ui.CommandDialogs
+import jr.brian.thorsm.ui.CommandPlacement
 import jr.brian.thorsm.ui.ControlIntent
 import jr.brian.thorsm.ui.ControlUiState
 import jr.brian.thorsm.ui.ControlViewModel
@@ -47,6 +53,7 @@ import jr.brian.thorsm.ui.components.GamepadHint
 import jr.brian.thorsm.ui.components.GamepadHints
 import jr.brian.thorsm.ui.components.InfoCard
 import jr.brian.thorsm.ui.components.Sparkline
+import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.focus.PaddedBringIntoView
 import jr.brian.thorsm.ui.formatKb
 import jr.brian.thorsm.ui.profileViewModel
@@ -75,8 +82,9 @@ fun ControlPanelRoute(modifier: Modifier = Modifier, requestInitialFocus: Boolea
 }
 
 /**
- * Compact control panel: running state, version/package, mode, a live free/file cache sparkline, and big Start plus /
- * Start / Stop / Report buttons for the active (or last run) version.
+ * Compact control panel: running state, version/package, mode, a live free/file cache sparkline, and big buttons for
+ * the script's commands on the active (or last run) version (Start plus / Start / Stop / Report for AynRamScript).
+ * Commands past the 2x2 grid go under More….
  */
 @Composable
 fun ControlPanel(
@@ -222,23 +230,60 @@ private fun PanelButtons(
 ) {
     val spacing = ThorSmTheme.spacing
     val run = { command: ScriptCommandSpec -> onIntent(ControlIntent.Run(folder, command)) }
-    val rows = listOf(
-        profile.commandsOf(CommandKind.START),
-        listOfNotNull(profile.firstCommand(CommandKind.STOP), profile.firstCommand(CommandKind.REPORT)),
-    ).filter { it.isNotEmpty() }
+    val grid = remember(profile) { CommandPlacement.panelGrid(CommandPlacement.panel(profile)) }
+    val moreFocus = remember { FocusRequester() }
+    var moreOpen by rememberSaveable(profile.id) { mutableStateOf(false) }
+    var returnToMore by remember { mutableStateOf(false) }
+    val slots = grid.buttons.map { PanelSlot.Command(it) } + listOfNotNull(PanelSlot.More.takeIf { grid.more.isNotEmpty() })
     Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-        rows.forEachIndexed { rowIndex, commands ->
+        slots.chunked(PANEL_COLUMNS).forEachIndexed { rowIndex, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                commands.forEachIndexed { index, command ->
-                    CommandButton(
-                        command, run, Modifier.weight(1f),
-                        enabled = !busy, big = true, focusRequester = startFocus.takeIf { rowIndex == 0 && index == 0 },
-                    )
+                row.forEachIndexed { index, slot ->
+                    val first = rowIndex == 0 && index == 0
+                    when (slot) {
+                        is PanelSlot.Command -> CommandButton(
+                            slot.command, run, Modifier.weight(1f),
+                            enabled = !busy, big = true, focusRequester = startFocus.takeIf { first },
+                        )
+                        PanelSlot.More -> ThorButton(
+                            stringResource(R.string.panel_more), { moreOpen = true }, Modifier.weight(1f),
+                            enabled = !busy, big = true, icon = Icons.Filled.MoreHoriz, focusRequester = moreFocus,
+                        )
+                    }
                 }
             }
         }
     }
+    if (moreOpen) {
+        val close = {
+            moreOpen = false
+            returnToMore = true
+        }
+        MoreCommandsDialog(
+            grid.more,
+            onRun = { command ->
+                close()
+                run(command)
+            },
+            onDismiss = close,
+            enabled = !busy,
+        )
+    }
+    if (returnToMore) {
+        LaunchedEffect(Unit) {
+            runCatching { moreFocus.requestFocus() }
+            returnToMore = false
+        }
+    }
 }
+
+/** One cell of the panel's grid: a command's big button, or More… for the commands that don't fit. */
+private sealed interface PanelSlot {
+    data class Command(val command: ScriptCommandSpec) : PanelSlot
+    data object More : PanelSlot
+}
+
+private const val PANEL_COLUMNS = 2
 
 @ThemePreviews
 @Composable
@@ -254,5 +299,16 @@ private fun ControlPanelPreview() {
 private fun ControlPanelTwoScriptsPreview() {
     PreviewSurface {
         ControlPanel(ControlUiState(PreviewData.snapshot), {}, scriptName = PreviewData.snapshot.profile.name)
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ControlPanelMorePreview() {
+    PreviewSurface {
+        val snapshot = PreviewData.snapshot
+        val extra = ScriptCommandSpec("PREVIEW_BACKUP", "backup", emptyList(), CommandKind.ONESHOT)
+        val profile = snapshot.profile.copy(commands = snapshot.profile.commands + extra)
+        ControlPanel(ControlUiState(snapshot.copy(profile = profile)), {})
     }
 }

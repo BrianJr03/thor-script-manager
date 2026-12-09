@@ -61,7 +61,7 @@ fun SettingsScreen(
             }
         }
         if (hasSecondDisplay) SecondDisplayCard(state.settings.useSecondDisplay, { onIntent(SettingsIntent.SetSecondDisplay(it)) })
-        ReleaseAlertsSetting(state.settings.releaseAlerts, { onIntent(SettingsIntent.SetReleaseAlerts(it)) })
+        ReleaseAlertsSetting(snapshot.profile.name, state.settings.releaseAlerts, { onIntent(SettingsIntent.SetReleaseAlerts(it)) })
         ControlsCard {
             Text(stringResource(R.string.settings_access), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
             InfoRow(
