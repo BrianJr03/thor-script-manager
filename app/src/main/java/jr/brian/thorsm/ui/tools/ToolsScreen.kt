@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.apps.AppEntry
+import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.ui.CommandDialogs
 import jr.brian.thorsm.ui.ControlIntent
 import jr.brian.thorsm.ui.ControlUiState
@@ -60,7 +61,7 @@ fun ToolsScreen(
     control: ControlUiState,
     onIntent: (ToolsIntent) -> Unit,
     onControl: (ControlIntent) -> Unit,
-    reportFile: (String) -> File,
+    reportFile: (String) -> File?,
     onLeaveLeft: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -77,7 +78,7 @@ fun ToolsScreen(
             returnFocus = reportButton
             ReportViewer(
                 report = report,
-                onShare = { shareReport(context, reportFile(report.folder)) },
+                onShare = { reportFile(report.folder)?.let { shareReport(context, it) } },
                 onClose = { onIntent(ToolsIntent.CloseReport) },
                 modifier = modifier,
             )
@@ -113,6 +114,7 @@ private fun ToolsHome(
     val colors = ThorSmTheme.colors
     val folder = state.folder
     val busy = state.snapshot.busy != null
+    val capabilities = state.snapshot.profile.capabilities
     SectionPane(onLeaveLeft, sectionHints(), modifier) {
         SectionHeader(
             stringResource(R.string.tools_title),
@@ -125,14 +127,18 @@ private fun ToolsHome(
                 ThorButton(stringResource(R.string.action_dismiss), { onIntent(ToolsIntent.DismissMessage) })
             }
         }
-        WatchedAppsCard(state.watched, enabled = folder != null && !busy, onOpen = { onIntent(ToolsIntent.OpenApps) }, openButton = appsButton)
-        ReportCard(
-            enabled = folder != null && !busy,
-            hasReport = state.report != null,
-            onReport = { onIntent(ToolsIntent.RunReport) },
-            onView = { onIntent(ToolsIntent.OpenReport) },
-            reportButton = reportButton,
-        )
+        if (capabilities.watchedApps) {
+            WatchedAppsCard(state.watched, enabled = folder != null && !busy, onOpen = { onIntent(ToolsIntent.OpenApps) }, openButton = appsButton)
+        }
+        if (capabilities.report) {
+            ReportCard(
+                enabled = folder != null && !busy,
+                hasReport = state.report != null,
+                onReport = { onIntent(ToolsIntent.RunReport) },
+                onView = { onIntent(ToolsIntent.OpenReport) },
+                reportButton = reportButton,
+            )
+        }
     }
 }
 

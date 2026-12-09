@@ -2,6 +2,9 @@ package jr.brian.thorsm.ui.tools
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
@@ -11,9 +14,7 @@ import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.apps.AppEntry
 import jr.brian.thorsm.data.apps.AppLabels
-import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.profile.CommandKind
-import jr.brian.thorsm.data.script.ScriptFiles
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +26,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
-import javax.inject.Inject
 
 data class AppsPicker(
     val folder: String,
@@ -67,13 +67,13 @@ sealed interface ToolsIntent {
     data object DismissMessage : ToolsIntent
 }
 
-@HiltViewModel
-class ToolsViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = ToolsViewModel.Factory::class)
+class ToolsViewModel @AssistedInject constructor(
+    @Assisted profileId: String,
     repositories: ScriptRepositories,
     private val labels: AppLabels,
 ) : ViewModel() {
-    // The selected script's; following a switch to another one comes with the script switcher.
-    private val services = repositories.active
+    private val services = repositories.get(profileId)
     private val repository = services.scripts
     private val folders = services.folders
     private val local = MutableStateFlow(ToolsLocal())
@@ -109,8 +109,8 @@ class ToolsViewModel @Inject constructor(
         }
     }
 
-    /** The report file, for sharing. */
-    fun reportFile(folder: String): File = File(folders.folder(folder), ScriptFiles.REPORT)
+    /** The report file, for sharing; null when the script writes none. */
+    fun reportFile(folder: String): File? = repository.profile.reportFile?.let { File(folders.folder(folder), it) }
 
     fun onIntent(intent: ToolsIntent) {
         val folder = repository.state.value.targetFolder
@@ -180,15 +180,21 @@ class ToolsViewModel @Inject constructor(
     private fun restart() {
         val picker = local.value.apps ?: return
         val snapshot = repository.state.value
-        val mode = if (snapshot.active.mode == MODE_BASIC) MODE_BASIC else MODE_PLUS
-        val command = snapshot.profile.startCommand(mode) ?: return
+        // The mode it last ran in, else the profile's first start.
+        val command = snapshot.active.mode?.let(snapshot.profile::startCommand)
+            ?: snapshot.profile.firstCommand(CommandKind.START)
+            ?: return
         local.update { it.copy(apps = null) }
         viewModelScope.launch { repository.run(picker.folder, command) }
     }
 
+
+    @AssistedFactory
+    interface Factory {
+        fun create(profileId: String): ToolsViewModel
+    }
+
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
-        const val MODE_PLUS = AynRamScriptCommands.MODE_PLUS
-        const val MODE_BASIC = AynRamScriptCommands.MODE_BASIC
     }
 }

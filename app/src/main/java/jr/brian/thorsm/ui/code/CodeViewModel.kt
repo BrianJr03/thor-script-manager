@@ -2,13 +2,17 @@ package jr.brian.thorsm.ui.code
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.code.CodeFocus
 import jr.brian.thorsm.data.code.CodeFocusStore
 import jr.brian.thorsm.data.code.CodeLine
 import jr.brian.thorsm.data.code.ShellExplainer
-import jr.brian.thorsm.data.script.ScriptFiles
+import jr.brian.thorsm.data.profile.CommandKind
+import jr.brian.thorsm.data.profile.ScriptProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,11 +23,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
 
 data class CodeLocal(
     val folder: String? = null,
-    val file: String = CODE_FILES.first(),
+    val file: String = "",
     val lines: List<CodeLine> = emptyList(),
     val loading: Boolean = false,
     val missing: Boolean = false,
@@ -31,6 +34,8 @@ data class CodeLocal(
 
 data class CodeUiState(
     val versions: List<String> = emptyList(),
+    /** The files the file chips offer, from [codeFiles]. */
+    val files: List<String> = emptyList(),
     val local: CodeLocal = CodeLocal(),
     val focused: CodeFocus? = null,
 )
@@ -43,34 +48,33 @@ sealed interface CodeIntent {
 }
 
 /**
- * The files the Code section shows, in the order they run: the launcher you pick, the control script it calls, the
- * script that keeps running, its limits, and the optional settings.
+ * The files the Code section shows for [profile], in the order they run: the launcher you pick first, the control
+ * script it calls, the files the running copy is made from, and the optional settings example.
  */
-val CODE_FILES = listOf(
-    ScriptFiles.RUN_PLUS,
-    ScriptFiles.CTL,
-    ScriptFiles.BODY,
-    ScriptFiles.TUNING,
-    ScriptFiles.CONF_EXAMPLE,
-)
+fun codeFiles(profile: ScriptProfile): List<String> = (
+    listOfNotNull(profile.firstCommand(CommandKind.START)?.launchers?.firstOrNull(), profile.entry) +
+        profile.runtime.fingerprintFiles +
+        listOfNotNull(profile.config?.example)
+    ).distinct()
 
-@HiltViewModel
-class CodeViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = CodeViewModel.Factory::class)
+class CodeViewModel @AssistedInject constructor(
+    @Assisted profileId: String,
     repositories: ScriptRepositories,
     private val focusStore: CodeFocusStore,
 ) : ViewModel() {
-    // The selected script's; following a switch to another one comes with the script switcher.
-    private val services = repositories.active
+    private val services = repositories.get(profileId)
     private val repository = services.scripts
     private val folders = services.folders
-    private val local = MutableStateFlow(CodeLocal())
+    private val files = codeFiles(services.profile)
+    private val local = MutableStateFlow(CodeLocal(file = files.firstOrNull().orEmpty()))
     private val explainer = ShellExplainer()
 
     val state: StateFlow<CodeUiState> = combine(repository.state, local, focusStore.focused) { snapshot, l, f ->
-        CodeUiState(snapshot.versions.map { it.folderName }, l, f)
+        CodeUiState(snapshot.versions.map { it.folderName }, files, l, f)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
         // Start from what is already known, so the first frame isn't an empty section.
-        CodeUiState(repository.state.value.versions.map { it.folderName }, local.value, focusStore.focused.value),
+        CodeUiState(repository.state.value.versions.map { it.folderName }, files, local.value, focusStore.focused.value),
     )
 
     init {
@@ -95,6 +99,12 @@ class CodeViewModel @Inject constructor(
         val text = folders.readFile(folder, file)
         val lines = if (text == null) emptyList() else withContext(Dispatchers.Default) { explainer.explain(text) }
         local.update { it.copy(lines = lines, loading = false, missing = text == null) }
+    }
+
+
+    @AssistedFactory
+    interface Factory {
+        fun create(profileId: String): CodeViewModel
     }
 
     private companion object {

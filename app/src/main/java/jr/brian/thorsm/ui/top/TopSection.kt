@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import jr.brian.thorsm.R
+import jr.brian.thorsm.data.profile.ProfileCapabilities
 
 /** The rail sections of the top screen in rail order: A to Z, then Uninstall last (L1/R1 step through them in this order). */
 enum class TopSection(val route: String, @param:StringRes val labelRes: Int, val icon: ImageVector) {
@@ -22,6 +23,29 @@ enum class TopSection(val route: String, @param:StringRes val labelRes: Int, val
     VERSIONS("versions", R.string.section_versions, Icons.Filled.Download),
     UNINSTALL("uninstall", R.string.section_uninstall, Icons.Filled.DeleteForever);
 
-    fun previous(): TopSection = entries[(ordinal - 1 + entries.size) % entries.size]
-    fun next(): TopSection = entries[(ordinal + 1) % entries.size]
+    /** Whether a profile with [capabilities] has anything to show in this section. */
+    fun isSupported(capabilities: ProfileCapabilities): Boolean = when (this) {
+        PERFORMANCE -> capabilities.performanceLog
+        TOOLS -> capabilities.tools
+        UNINSTALL -> capabilities.uninstall
+        ACTIVE, CODE, SETTINGS, VERSIONS -> true
+    }
+
+    companion object {
+        /** The sections a profile with [capabilities] shows, in rail order. */
+        fun visibleFor(capabilities: ProfileCapabilities): List<TopSection> = entries.filter { it.isSupported(capabilities) }
+    }
+}
+
+/** The section before this one in [sections], wrapping around (L1). */
+fun TopSection.previousIn(sections: List<TopSection>): TopSection = stepIn(sections, -1)
+
+/** The section after this one in [sections], wrapping around (R1). */
+fun TopSection.nextIn(sections: List<TopSection>): TopSection = stepIn(sections, 1)
+
+private fun TopSection.stepIn(sections: List<TopSection>, step: Int): TopSection {
+    if (sections.isEmpty()) return this
+    val index = sections.indexOf(this)
+    if (index < 0) return sections.first()
+    return sections[(index + step + sections.size) % sections.size]
 }

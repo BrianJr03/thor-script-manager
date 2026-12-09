@@ -40,6 +40,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.ui.ControlViewModel
 import jr.brian.thorsm.ui.active.ActiveScreen
 import jr.brian.thorsm.ui.code.CodeScreen
@@ -53,6 +54,7 @@ import jr.brian.thorsm.ui.panel.ControlPanelRoute
 import jr.brian.thorsm.ui.performance.PerformanceIntent
 import jr.brian.thorsm.ui.performance.PerformanceScreen
 import jr.brian.thorsm.ui.performance.PerformanceViewModel
+import jr.brian.thorsm.ui.profileViewModel
 import jr.brian.thorsm.ui.settings.SettingsScreen
 import jr.brian.thorsm.ui.settings.SettingsViewModel
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -64,8 +66,10 @@ import jr.brian.thorsm.ui.versions.VersionsScreen
 import jr.brian.thorsm.ui.versions.VersionsViewModel
 
 /**
- * The top screen: a rail ([TopSection], A to Z then Uninstall) and the section's content pane.
- * L1/R1 step through the sections; B / Back in the pane returns to the rail. Y hides the rail (full screen) in any
+ * The top screen: a rail ([TopSection], A to Z then Uninstall, only those the selected script supports) and the
+ * section's content pane. With more than one script, the rail's switcher picks which one the screens show; each
+ * script keeps its own ViewModels and scroll positions. L1/R1 step through the sections; B / Back in the pane returns
+ * to the rail. Y hides the rail (full screen) in any
  * section; Left at the content's edge brings it back. On a single-screen device the control panel
  * sits on the right ([singleScreen]). [requestedSection] switches to a section from outside (a notification), and
  * [onSectionRequestHandled] clears it.
@@ -80,7 +84,13 @@ fun TopScreen(
     requestedSection: TopSection? = null,
     onSectionRequestHandled: () -> Unit = {},
 ) {
-    var current by rememberSaveable { mutableStateOf(TopSection.ACTIVE) }
+    val switcherVm: ScriptSwitcherViewModel = hiltViewModel()
+    val switcher by switcherVm.state.collectAsStateWithLifecycle()
+    val profile by switcherVm.activeProfile.collectAsStateWithLifecycle()
+    val sections = remember(profile) { TopSection.visibleFor(profile.capabilities) }
+    var chosen by rememberSaveable { mutableStateOf(TopSection.ACTIVE) }
+    // A section the selected script doesn't support (after a switch) shows Active instead.
+    val current = if (chosen in sections) chosen else TopSection.ACTIVE
     val railFocus = remember { TopSection.entries.associateWith { FocusRequester() } }
     val tracker = remember { FocusedBounds() }
     val pane = remember { FocusRequester() }
@@ -96,7 +106,7 @@ fun TopScreen(
     fun go(section: TopSection) {
         if (section == current) return
         tracker.lastInPane = null
-        current = section
+        chosen = section
     }
     fun focusRail() {
         runCatching { railFocus.getValue(current).requestFocus() }
@@ -124,6 +134,13 @@ fun TopScreen(
     // Registered after the two above, so B leaves full screen before anything else.
     BackHandler(enabled = fullscreen) { fullscreen = false }
     LaunchedEffect(Unit) { focusRail() }
+    // Another script's controls replace this one's: forget the control focus was on, so Right from the rail doesn't
+    // reach for one that is gone.
+    LaunchedEffect(profile.id) {
+        tracker.lastInPane = null
+        tracker.rect = null
+        chosen = current
+    }
     LaunchedEffect(requestedSection) {
         val section = requestedSection ?: return@LaunchedEffect
         go(section)
@@ -153,8 +170,8 @@ fun TopScreen(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .onPreviewKeyEvent { e ->
                     val target = when (e.key) {
-                        Key.ButtonL1, Key.PageUp -> current.previous()
-                        Key.ButtonR1, Key.PageDown -> current.next()
+                        Key.ButtonL1, Key.PageUp -> current.previousIn(sections)
+                        Key.ButtonR1, Key.PageDown -> current.nextIn(sections)
                         else -> return@onPreviewKeyEvent false
                     }
                     if (e.type == KeyEventType.KeyDown) {
@@ -178,6 +195,7 @@ fun TopScreen(
             ) {
                 Rail(
                     current = current,
+                    sections = sections,
                     focusRequesters = railFocus,
                     onSelect = ::go,
                     // Back to the control last used in this section, else the pane's first control (top-left). A plain
@@ -185,6 +203,11 @@ fun TopScreen(
                     onRight = {
                         if (!tracker.returnToPane() && runCatching { pane.requestFocus() }.isFailure) {
                             focusManager.moveFocus(FocusDirection.Right)
+                        }
+                    },
+                    switcher = switcher.active?.takeIf { switcher.visible }?.let { option ->
+                        { pillModifier ->
+                            ScriptSwitcherPill(option, onOpen = { switcherVm.onIntent(ScriptSwitcherIntent.Open) }, modifier = pillModifier)
                         }
                     },
                 )
@@ -200,6 +223,7 @@ fun TopScreen(
                 CompositionLocalProvider(LocalInContentPane provides true, LocalFullscreen provides fullscreen) {
                     SectionsHost(
                         current,
+                        profileId = profile.id,
                         inlineExplanation = inlineExplanation,
                         hasSecondDisplay = hasSecondDisplay,
                         // Left at the content's edge: to the rail, bringing it back first in full screen.
@@ -214,11 +238,20 @@ fun TopScreen(
             }
         }
     }
+    if (switcher.open) {
+        ScriptSwitcherDialog(
+            options = switcher.options,
+            activeId = switcher.activeId,
+            onSelect = { switcherVm.onIntent(ScriptSwitcherIntent.Select(it)) },
+            onDismiss = { switcherVm.onIntent(ScriptSwitcherIntent.Close) },
+        )
+    }
 }
 
 @Composable
 private fun SectionsHost(
     current: TopSection,
+    profileId: String,
     inlineExplanation: Boolean,
     hasSecondDisplay: Boolean,
     onLeaveLeft: () -> Unit,
@@ -227,13 +260,14 @@ private fun SectionsHost(
 ) {
     // Only the current section is composed, with no transition: during even a zero-length NavHost transition both
     // sections drew for a frame, so titles overlapped. The view models belong to the activity, so a section shows its
-    // last state right away instead of an empty one while it loads again. The holder keeps each section's scroll.
+    // last state right away instead of an empty one while it loads again. The holder keeps each section's scroll, per
+    // script. The view models are per script too ([profileViewModel]), so a switch shows the other script's state.
     val holder = rememberSaveableStateHolder()
-    holder.SaveableStateProvider(current.route) {
+    holder.SaveableStateProvider("$profileId/${current.route}") {
         when (current) {
             TopSection.ACTIVE -> {
-                val vm: ControlViewModel = hiltViewModel()
-                val tools: ToolsViewModel = hiltViewModel()
+                val vm = profileViewModel<ControlViewModel, ControlViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
+                val tools = profileViewModel<ToolsViewModel, ToolsViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 val toolsState by tools.state.collectAsStateWithLifecycle()
                 ActiveScreen(
@@ -246,33 +280,33 @@ private fun SectionsHost(
                 )
             }
             TopSection.VERSIONS -> {
-                val vm: VersionsViewModel = hiltViewModel()
-                val control: ControlViewModel = hiltViewModel()
+                val vm = profileViewModel<VersionsViewModel, VersionsViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
+                val control = profileViewModel<ControlViewModel, ControlViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 val controlState by control.state.collectAsStateWithLifecycle()
                 VersionsScreen(state, controlState, vm::onIntent, control::onIntent, onLeaveLeft)
             }
             TopSection.PERFORMANCE -> {
-                val vm: PerformanceViewModel = hiltViewModel()
+                val vm = profileViewModel<PerformanceViewModel, PerformanceViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 // The log grows while the script runs; read it again each time the section opens.
                 LaunchedEffect(Unit) { vm.onIntent(PerformanceIntent.Reload) }
                 PerformanceScreen(state, vm::onIntent, onLeaveLeft)
             }
             TopSection.TOOLS -> {
-                val vm: ToolsViewModel = hiltViewModel()
-                val control: ControlViewModel = hiltViewModel()
+                val vm = profileViewModel<ToolsViewModel, ToolsViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
+                val control = profileViewModel<ControlViewModel, ControlViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 val controlState by control.state.collectAsStateWithLifecycle()
                 ToolsScreen(state, controlState, vm::onIntent, control::onIntent, vm::reportFile, onLeaveLeft)
             }
             TopSection.UNINSTALL -> {
-                val vm: ControlViewModel = hiltViewModel()
+                val vm = profileViewModel<ControlViewModel, ControlViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 UninstallScreen(state, vm::onIntent, onLeaveLeft)
             }
             TopSection.CODE -> {
-                val vm: CodeViewModel = hiltViewModel()
+                val vm = profileViewModel<CodeViewModel, CodeViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 CodeScreen(
                     state = state,
@@ -282,7 +316,7 @@ private fun SectionsHost(
                 )
             }
             TopSection.SETTINGS -> {
-                val vm: SettingsViewModel = hiltViewModel()
+                val vm = profileViewModel<SettingsViewModel, SettingsViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
                 val updates: AppUpdateViewModel = hiltViewModel()
                 val state by vm.state.collectAsStateWithLifecycle()
                 val updateState by updates.state.collectAsStateWithLifecycle()

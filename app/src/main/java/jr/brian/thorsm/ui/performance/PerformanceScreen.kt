@@ -48,7 +48,7 @@ fun PerformanceScreen(
 ) {
     SectionPane(onLeaveLeft, sectionHints(), modifier) {
         SectionHeader(stringResource(R.string.performance_title), subtitle = stringResource(R.string.performance_subtitle))
-        LiveMemoryStrip(state.memory)
+        if (state.showLiveMemory) LiveMemoryStrip(state.memory)
         SourceRow(state, onReload = { onIntent(PerformanceIntent.Reload) })
         val local = state.local
         when {

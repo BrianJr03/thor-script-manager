@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.profile.CommandKind
+import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.domain.ActiveSource
 import jr.brian.thorsm.domain.ActiveState
@@ -63,6 +64,7 @@ fun ActiveScreen(
     modifier: Modifier = Modifier,
 ) {
     val snapshot = state.snapshot
+    val capabilities = snapshot.profile.capabilities
     val appsButton = remember { FocusRequester() }
     var returnFocus by remember { mutableStateOf(false) }
     val picker = tools.local.apps
@@ -86,13 +88,15 @@ fun ActiveScreen(
             NothingInstalledCard(onOpenVersions)
         } else {
             if (target != null) {
-                WatchedAppsCard(tools.watched, enabled = snapshot.busy == null, onOpen = { onToolsIntent(ToolsIntent.OpenApps) }, openButton = appsButton)
+                if (capabilities.watchedApps) {
+                    WatchedAppsCard(tools.watched, enabled = snapshot.busy == null, onOpen = { onToolsIntent(ToolsIntent.OpenApps) }, openButton = appsButton)
+                }
                 ActiveControls(target, snapshot, onIntent)
             }
-            ActiveCard(snapshot.active, snapshot.rootAvailable)
+            ActiveCard(snapshot.active, snapshot.rootAvailable, showMode = capabilities.modes)
             LastRanCard(snapshot.active.lastRanFolder, snapshot.active.lastRanAt)
         }
-        LiveMemoryStrip(state.memory)
+        if (capabilities.liveMemory) LiveMemoryStrip(state.memory)
     }
     CommandDialogs(state, onIntent)
 }
@@ -117,7 +121,7 @@ fun RunningPill(running: Boolean?, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ActiveCard(active: ActiveState, rootAvailable: Boolean?) {
+private fun ActiveCard(active: ActiveState, rootAvailable: Boolean?, showMode: Boolean) {
     val colors = ThorSmTheme.colors
     val none = stringResource(R.string.value_none)
     InfoCard {
@@ -126,7 +130,7 @@ private fun ActiveCard(active: ActiveState, rootAvailable: Boolean?) {
             RunningPill(active.running)
         }
         InfoRow(stringResource(R.string.label_pid), active.pid?.toString() ?: none)
-        InfoRow(stringResource(R.string.label_mode), modeLabel(active.mode))
+        if (showMode) InfoRow(stringResource(R.string.label_mode), modeLabel(active.mode))
         InfoRow(stringResource(R.string.label_autostart), autostartLabel(active.autostart))
         InfoRow(
             stringResource(R.string.label_installed_copy),

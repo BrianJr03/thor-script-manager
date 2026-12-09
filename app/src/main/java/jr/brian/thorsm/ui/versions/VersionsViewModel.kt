@@ -2,6 +2,9 @@ package jr.brian.thorsm.ui.versions
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
@@ -20,7 +23,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class InstallDialog(
     val release: Release,
@@ -61,14 +63,14 @@ sealed interface VersionsIntent {
     data object DismissMessage : VersionsIntent
 }
 
-@HiltViewModel
-class VersionsViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = VersionsViewModel.Factory::class)
+class VersionsViewModel @AssistedInject constructor(
+    @Assisted private val profileId: String,
     repositories: ScriptRepositories,
     private val settings: SettingsStore,
     private val memInfo: MemInfoReader,
 ) : ViewModel() {
-    // The selected script's; following a switch to another one comes with the script switcher.
-    private val services = repositories.active
+    private val services = repositories.get(profileId)
     private val scripts = services.scripts
     private val releases = services.releases
     private val folders = services.folders
@@ -109,7 +111,7 @@ class VersionsViewModel @Inject constructor(
         if (available.isEmpty()) return
         val memTotalKb = local.value.memTotalKb
         val byRam = ScriptPackage.forMemTotal(memTotalKb)
-        val defaultPackage = settings.settings.first().defaultPackage
+        val defaultPackage = settings.settingsFor(profileId).first().defaultPackage
         val preferred = ScriptPackage.fromKey(defaultPackage.variantKey(folders.profile, memTotalKb)) ?: ScriptPackage.AUTO
         val selected = preferred.takeIf { it in available } ?: available.first()
         local.update { it.copy(install = InstallDialog(release, selected, byRam, folders.root.name)) }
@@ -178,6 +180,12 @@ class VersionsViewModel @Inject constructor(
             local.update { it.copy(message = message) }
             scripts.refresh()
         }
+    }
+
+
+    @AssistedFactory
+    interface Factory {
+        fun create(profileId: String): VersionsViewModel
     }
 
     private companion object {

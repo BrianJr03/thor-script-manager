@@ -64,6 +64,7 @@ val AynRamScriptProfile = ScriptProfile(
         cmdlineMatch = "dropcache_body",
         modeFile = "dropcache.mode",
         logFile = "dropcache_log.txt",
+        logFormat = LogFormat.DROPCACHE,
         bootHook = "/data/boot_start.sh",
         bootMatch = "dropcache_body",
         fingerprintFiles = listOf("dropcache_body.sh", "dropcache_tuning.sh"),

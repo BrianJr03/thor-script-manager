@@ -21,9 +21,11 @@ import dagger.hilt.android.AndroidEntryPoint
 import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.system.DisplayTopology
 import jr.brian.thorsm.ui.StorageGate
+import jr.brian.thorsm.ui.profileViewModel
 import jr.brian.thorsm.ui.settings.SettingsIntent
 import jr.brian.thorsm.ui.settings.SettingsViewModel
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.top.ScriptSwitcherViewModel
 import jr.brian.thorsm.ui.top.TopScreen
 import jr.brian.thorsm.ui.top.TopSection
 import jr.brian.thorsm.ui.update.AppUpdateDialog
@@ -61,7 +63,9 @@ class MainActivity : ComponentActivity() {
         val bottom = DisplayTopology(this).bottomDisplay
         setContent {
             ThorSmTheme {
-                val vm: SettingsViewModel = hiltViewModel()
+                val switcher: ScriptSwitcherViewModel = hiltViewModel()
+                val profile by switcher.activeProfile.collectAsStateWithLifecycle()
+                val vm = profileViewModel<SettingsViewModel, SettingsViewModel.Factory>(profile.id) { factory, id -> factory.create(id) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 val useSecondDisplay by vm.useSecondDisplay.collectAsStateWithLifecycle()
                 // The panel closes itself when the setting goes off (PanelActivity watches it).

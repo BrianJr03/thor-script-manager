@@ -31,6 +31,7 @@ import jr.brian.thorsm.data.meminfo.MemInfo
 import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.data.profile.ScriptProfile
+import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.ui.CommandButton
 import jr.brian.thorsm.ui.CommandDialogs
 import jr.brian.thorsm.ui.ControlIntent
@@ -48,20 +49,28 @@ import jr.brian.thorsm.ui.components.InfoCard
 import jr.brian.thorsm.ui.components.Sparkline
 import jr.brian.thorsm.ui.focus.PaddedBringIntoView
 import jr.brian.thorsm.ui.formatKb
+import jr.brian.thorsm.ui.profileViewModel
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.top.ScriptSwitcherViewModel
 
-/** The control panel with its own [ControlViewModel]: the bottom screen, or a side panel on a single screen. */
+/**
+ * The control panel with its own [ControlViewModel]: the bottom screen, or a side panel on a single screen. It shows
+ * the script picked on the rail, and names it when there is more than one.
+ */
 @Composable
 fun ControlPanelRoute(modifier: Modifier = Modifier, requestInitialFocus: Boolean = false, inline: Boolean = false) {
-    val vm: ControlViewModel = hiltViewModel()
+    val switcher: ScriptSwitcherViewModel = hiltViewModel()
+    val profile by switcher.activeProfile.collectAsStateWithLifecycle()
+    val switcherState by switcher.state.collectAsStateWithLifecycle()
+    val vm = profileViewModel<ControlViewModel, ControlViewModel.Factory>(profile.id) { factory, id -> factory.create(id) }
     val state by vm.state.collectAsStateWithLifecycle()
     // While the top screen's Code section is open, the bottom screen explains its focused line.
     if (state.codeOpen && !inline) {
         CodePanel(state.codeFocus, modifier.background(ThorSmTheme.colors.bg))
     } else {
-        ControlPanel(state, vm::onIntent, modifier, requestInitialFocus)
+        ControlPanel(state, vm::onIntent, modifier, requestInitialFocus, scriptName = profile.name.takeIf { switcherState.visible })
     }
 }
 
@@ -75,6 +84,8 @@ fun ControlPanel(
     onIntent: (ControlIntent) -> Unit,
     modifier: Modifier = Modifier,
     requestInitialFocus: Boolean = false,
+    /** The script's name, shown in place of the app's when there is more than one script. */
+    scriptName: String? = null,
 ) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
@@ -89,12 +100,12 @@ fun ControlPanel(
             // The Thor's bottom screen is wider than tall: info on the left, the big buttons on the right.
             val wide = maxWidth > maxHeight
             val info: @Composable ColumnScope.() -> Unit = {
-                PanelHeader(state)
+                PanelHeader(state, scriptName)
                 when {
                     snapshot.loaded && !snapshot.storageGranted -> PanelNote(stringResource(R.string.panel_need_access))
                     snapshot.loaded && folder == null -> PanelNote(stringResource(R.string.panel_need_install))
                     else -> {
-                        PanelMemory(state.memory)
+                        if (snapshot.profile.capabilities.liveMemory) PanelMemory(state.memory)
                         PanelOutcome(snapshot.lastOutcome, snapshot.busy?.command)
                     }
                 }
@@ -138,11 +149,11 @@ fun ControlPanel(
 }
 
 @Composable
-private fun PanelHeader(state: ControlUiState) {
+private fun PanelHeader(state: ControlUiState, scriptName: String?) {
     val colors = ThorSmTheme.colors
     val active = state.snapshot.active
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.app_title), style = ThorSmTheme.type.subtitle, color = colors.ram, modifier = Modifier.weight(1f))
+        Text(scriptName ?: stringResource(R.string.app_title), style = ThorSmTheme.type.subtitle, color = colors.ram, modifier = Modifier.weight(1f))
         RunningPill(active.running)
     }
     Text(
@@ -150,11 +161,13 @@ private fun PanelHeader(state: ControlUiState) {
         style = ThorSmTheme.type.display,
         color = colors.textPrimary,
     )
-    Text(
-        stringResource(R.string.panel_mode_line, modeLabel(active.mode), autostartLabel(active.autostart)),
-        style = ThorSmTheme.type.body,
-        color = colors.textSecondary,
-    )
+    if (state.snapshot.profile.capabilities.modes) {
+        Text(
+            stringResource(R.string.panel_mode_line, modeLabel(active.mode), autostartLabel(active.autostart)),
+            style = ThorSmTheme.type.body,
+            color = colors.textSecondary,
+        )
+    }
 }
 
 @Composable
@@ -233,5 +246,13 @@ private fun ControlPanelPreview() {
     PreviewSurface {
         val memory = (0 until 30).map { MemInfo(15_621_188, 2_500_000L + it * 50_000L, 9_000_000, 4_000_000L - it * 40_000L, 0) }
         ControlPanel(ControlUiState(PreviewData.snapshot, memory), {})
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ControlPanelTwoScriptsPreview() {
+    PreviewSurface {
+        ControlPanel(ControlUiState(PreviewData.snapshot), {}, scriptName = PreviewData.snapshot.profile.name)
     }
 }

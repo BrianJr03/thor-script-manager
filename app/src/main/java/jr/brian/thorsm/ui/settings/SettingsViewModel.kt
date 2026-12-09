@@ -2,6 +2,9 @@ package jr.brian.thorsm.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
@@ -15,7 +18,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
@@ -33,18 +35,18 @@ sealed interface SettingsIntent {
     data object Refresh : SettingsIntent
 }
 
-@HiltViewModel
-class SettingsViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = SettingsViewModel.Factory::class)
+class SettingsViewModel @AssistedInject constructor(
+    @Assisted private val profileId: String,
     private val store: SettingsStore,
     repositories: ScriptRepositories,
     private val root: RootShell,
 ) : ViewModel() {
-    // The selected script's; following a switch to another one comes with the script switcher.
-    private val services = repositories.active
+    private val services = repositories.get(profileId)
     private val repository = services.scripts
     private val folders = services.folders
 
-    val state: StateFlow<SettingsUiState> = combine(store.settings, repository.state) { s, snapshot ->
+    val state: StateFlow<SettingsUiState> = combine(store.settingsFor(profileId), repository.state) { s, snapshot ->
         SettingsUiState(s, snapshot, folders.root.absolutePath, root.lastError)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
         // Start from what is already known, so the first frame doesn't report a missing root shell.
@@ -58,14 +60,20 @@ class SettingsViewModel @Inject constructor(
     fun onIntent(intent: SettingsIntent) {
         viewModelScope.launch {
             when (intent) {
-                is SettingsIntent.SetDefaultPackage -> store.setDefaultPackage(intent.value)
+                is SettingsIntent.SetDefaultPackage -> store.setDefaultPackage(intent.value, profileId)
                 is SettingsIntent.SetLivePoll -> store.setLivePollSeconds(intent.seconds)
                 is SettingsIntent.SetSecondDisplay -> store.setUseSecondDisplay(intent.enabled)
-                is SettingsIntent.SetReleaseAlerts -> store.setReleaseAlerts(intent.enabled)
+                is SettingsIntent.SetReleaseAlerts -> store.setReleaseAlerts(intent.enabled, profileId)
                 is SettingsIntent.GrantStorage -> repository.grantStorageWithRoot(intent.packageName)
                 SettingsIntent.Refresh -> repository.refresh()
             }
         }
+    }
+
+
+    @AssistedFactory
+    interface Factory {
+        fun create(profileId: String): SettingsViewModel
     }
 
     private companion object {

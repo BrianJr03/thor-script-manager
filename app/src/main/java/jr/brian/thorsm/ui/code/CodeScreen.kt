@@ -133,7 +133,7 @@ private fun CodePickers(state: CodeUiState, onIntent: (CodeIntent) -> Unit, onLe
             )
         }
         Spacer(Modifier.width(spacing.lg))
-        CODE_FILES.forEach { file ->
+        state.files.forEach { file ->
             ChoiceChip(
                 label = file,
                 selected = file == state.local.file,
