@@ -217,12 +217,21 @@ class ToolsViewModel @AssistedInject constructor(
                         local.update { it.copy(games = null, gameDrafts = emptyMap(), gamesFocusBack = null) }
                     }
                     readGames(folder)
-                    // Then make the list again, so new games and new choices show without opening anything.
-                    if (folder != null && repository.state.value.rootAvailable == true) refreshGames(folder)
+                    // Then make the list once for this run, if nothing has yet (the app start, the bottom screen).
+                    // Its result comes back through the changes below. Not cancelled with this folder's collection.
+                    if (folder != null) viewModelScope.launch { games.makeListOnce(folder) }
                 }
             }
         }
         if (games != null) {
+            // The list was made again, a choice saved or games shown, here or on the bottom screen: read it again,
+            // unless a refresh of this screen's own is about to bring it.
+            viewModelScope.launch {
+                games.changes.drop(1).collect {
+                    val shown = gamesLocal.value
+                    if (!shown.loading) shown.folder?.let { readGames(it) }
+                }
+            }
             // The bottom screen's games note asked for a picker for this script: open it once its version is known.
             viewModelScope.launch {
                 val folders = repository.state.map { it.targetFolder }.distinctUntilChanged()

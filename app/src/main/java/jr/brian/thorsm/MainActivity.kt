@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import jr.brian.thorsm.core.AppLog
+import jr.brian.thorsm.data.games.GamesListStarter
 import jr.brian.thorsm.system.DisplayTopology
 import jr.brian.thorsm.ui.StorageGate
 import jr.brian.thorsm.ui.focus.LocalRightStickScroll
@@ -35,6 +36,7 @@ import jr.brian.thorsm.ui.top.TopScreen
 import jr.brian.thorsm.ui.top.TopSection
 import jr.brian.thorsm.ui.update.AppUpdateDialog
 import jr.brian.thorsm.ui.update.AppUpdateViewModel
+import javax.inject.Inject
 
 /**
  * The top screen. Moves itself to display 0 if it was launched elsewhere (like Command Panel's MainActivity), then
@@ -50,8 +52,13 @@ class MainActivity : ComponentActivity() {
     /** Right-stick scrolling for long text (release notes); fed by [dispatchGenericMotionEvent]. */
     private val rightStick = RightStickScroll()
 
+    @Inject lateinit var gamesLists: GamesListStarter
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // SaveScript's games list, whichever script is selected, so the screens can say when games need choosing. Here
+        // rather than in the Application, so the background release check never runs it.
+        gamesLists.start()
         val currentDisplay = display?.displayId ?: Display.DEFAULT_DISPLAY
         AppLog.i(TAG) { "onCreate on display $currentDisplay" }
         if (currentDisplay != Display.DEFAULT_DISPLAY) {
@@ -154,9 +161,18 @@ class MainActivity : ComponentActivity() {
         private const val EXTRA_GAMES_PICKER = "jr.brian.thorsm.extra.GAMES_PICKER"
 
         /**
+         * Starts [intent] (one of ThorSM's screens) on the top screen, the default display, also from the bottom screen:
+         * without a display Android starts it, or moves the running one, onto the caller's display.
+         */
+        fun startOnTopScreen(context: Context, intent: Intent) {
+            val options = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
+            context.startActivity(intent, options.toBundle())
+        }
+
+        /**
          * Opens ThorSM on [section] (or brings it forward and goes there). For Browse, [browseProfileId] names the script
          * whose page to show; the active script stays as it is. With [gamesPicker], a games picker opens there and keeps
-         * the focus ([SectionRequest.gamesPicker]).
+         * the focus ([SectionRequest.gamesPicker]). From the bottom screen, start it with [startOnTopScreen].
          */
         fun openSectionIntent(
             context: Context,

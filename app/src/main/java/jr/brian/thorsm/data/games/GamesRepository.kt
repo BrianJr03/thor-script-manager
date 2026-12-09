@@ -8,6 +8,7 @@ import jr.brian.thorsm.data.ScriptRepository
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.profile.GamesSpec
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
+import jr.brian.thorsm.data.root.RootShell
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,8 +40,11 @@ class GamesRepository(
     private val folders: VersionFolders,
     private val scripts: ScriptRepository,
     private val seen: SeenGames,
+    private val root: RootShell,
     private val io: CoroutineDispatcher,
 ) {
+    // Root is asked directly: the snapshot's root flag is only filled while the script is on screen.
+    private val listOnce = OncePerFolder(ready = { root.isAvailable() })
     private val profile = folders.profile
     val spec: GamesSpec = requireNotNull(profile.games) { "${profile.id} has no games choice" }
     private val command: ScriptCommandSpec = requireNotNull(profile.gamesCommand(spec)) { "${profile.id} has no games command" }
@@ -76,7 +80,7 @@ class GamesRepository(
      * games screens show it themselves.
      */
     suspend fun refresh(folder: String): GamesRead {
-        val outcome = if (scripts.state.value.rootAvailable == true) scripts.run(folder, command) else null
+        val outcome = if (root.isAvailable()) scripts.run(folder, command) else null
         if (outcome != null && scripts.state.value.lastOutcome == outcome) scripts.clearOutcome()
         val snapshot = read(folder)
         val error = when {
@@ -89,6 +93,13 @@ class GamesRepository(
         _changes.update { it + 1 }
         return GamesRead(snapshot, error)
     }
+
+    /**
+     * Makes [folder]'s games list once for this run of the app (root only), whichever screen or script asks first;
+     * later calls for the folder do nothing. Picker open and Try again call [refresh] instead, on purpose. Null when
+     * nothing ran now; the result also reaches every reader through [changes].
+     */
+    suspend fun makeListOnce(folder: String): GamesRead? = listOnce.run(folder) { refresh(folder) }
 
     /**
      * Saves [ticked] as [emulator]'s games line in [folder] ([VersionFolders.writeGames]); [listed] is every key the list

@@ -42,6 +42,13 @@ class ScriptSwitcherTest {
     }
 
     @Test
+    fun `only the scripts whose games need the user are marked, whichever is selected`() {
+        val state = ScriptSwitcherUiState.of(listOf(ayn, other), ayn.id, emptyMap(), open = true, gamesToChoose = setOf(other.id))
+        assertEquals(listOf(false, true), state.options.map { it.gamesToChoose })
+        assertTrue(ScriptSwitcherUiState.of(listOf(ayn, other), ayn.id, emptyMap(), open = true).options.none { it.gamesToChoose })
+    }
+
+    @Test
     fun `AynRamScript keeps every section`() {
         assertEquals(TopSection.entries, TopSection.visibleFor(ayn.capabilities))
     }

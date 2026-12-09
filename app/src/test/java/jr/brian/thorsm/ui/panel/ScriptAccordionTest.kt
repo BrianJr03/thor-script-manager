@@ -9,6 +9,7 @@ import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.settings.TestDataStores
 import jr.brian.thorsm.data.status.ScriptStatus
 import jr.brian.thorsm.data.status.ScriptStatusSource
+import jr.brian.thorsm.ui.tools.GamesWarningSource
 import jr.brian.thorsm.ui.top.ScriptSwitcherIntent
 import jr.brian.thorsm.ui.top.ScriptSwitcherUiState
 import jr.brian.thorsm.ui.top.ScriptSwitcherViewModel
@@ -16,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -147,15 +149,30 @@ class ScriptAccordionTest {
         assertEquals(1, statuses.checks)
     }
 
+    @Test
+    fun `a script whose games need choosing is marked in the list, selected or not`() {
+        val warnings = MutableStateFlow(setOf(save.id))
+        withSwitcher(both, warnings) { vm, _, _ ->
+            val marked = vm.state.first { state -> state.options.any { it.gamesToChoose } }
+            assertEquals(listOf(false, true), marked.options.map { it.gamesToChoose })
+            warnings.value = emptySet()
+            assertTrue(vm.state.first { state -> state.options.none { it.gamesToChoose } }.options.none { it.gamesToChoose })
+        }
+    }
+
     private fun withSwitcher(
         profiles: List<ScriptProfile>,
+        warnings: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet()),
         block: suspend (ScriptSwitcherViewModel, ActiveProfileStore, FakeStatuses) -> Unit,
     ) {
         TestDataStores.use(tmp.root.resolve("thorsm.preferences_pb")) { store, scope ->
             val registry = ProfileRegistry(profiles)
             val activeStore = ActiveProfileStore(store, registry, scope)
             val statuses = FakeStatuses(profiles.associate { it.id to ScriptStatus(running = true, version = null) })
-            val vm = ScriptSwitcherViewModel(registry, activeStore, statuses, CodeFocusStore())
+            val games = object : GamesWarningSource {
+                override val profiles: StateFlow<Set<String>> = warnings
+            }
+            val vm = ScriptSwitcherViewModel(registry, activeStore, statuses, CodeFocusStore(), games)
             withTimeout(TIMEOUT_MS) { block(vm, activeStore, statuses) }
         }
     }

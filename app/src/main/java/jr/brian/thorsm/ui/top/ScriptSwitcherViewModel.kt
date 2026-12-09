@@ -9,6 +9,7 @@ import jr.brian.thorsm.data.profile.ProfileRegistry
 import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.status.ScriptStatus
 import jr.brian.thorsm.data.status.ScriptStatusSource
+import jr.brian.thorsm.ui.tools.GamesWarningSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +20,8 @@ import javax.inject.Inject
 
 /**
  * One script in the switcher. [running] is null while unknown; [version] is the one it runs or would run;
- * [stoppedUnexpectedly]: its process went away without a stop.
+ * [stoppedUnexpectedly]: its process went away without a stop; [gamesToChoose]: its games need the user (SaveScript:
+ * games to choose, or new games left out).
  */
 data class ScriptOption(
     val id: String,
@@ -27,6 +29,7 @@ data class ScriptOption(
     val running: Boolean?,
     val version: String? = null,
     val stoppedUnexpectedly: Boolean = false,
+    val gamesToChoose: Boolean = false,
 )
 
 data class ScriptSwitcherUiState(
@@ -45,17 +48,24 @@ data class ScriptSwitcherUiState(
     val othersRunning: Int get() = options.count { it.id != activeId && it.running == true }
 
     companion object {
-        /** The state for [profiles] with [activeId] selected; [statuses] holds what is known of each one. */
+        /**
+         * The state for [profiles] with [activeId] selected; [statuses] holds what is known of each one, and
+         * [gamesToChoose] the ids of those whose games need the user.
+         */
         fun of(
             profiles: List<ScriptProfile>,
             activeId: String,
             statuses: Map<String, ScriptStatus>,
             open: Boolean,
+            gamesToChoose: Set<String> = emptySet(),
         ): ScriptSwitcherUiState = ScriptSwitcherUiState(
             activeId = activeId,
             options = profiles.map { profile ->
                 val status = statuses[profile.id]
-                ScriptOption(profile.id, profile.name, status?.running, status?.version, status?.stoppedUnexpectedly == true)
+                ScriptOption(
+                    profile.id, profile.name, status?.running, status?.version, status?.stoppedUnexpectedly == true,
+                    gamesToChoose = profile.id in gamesToChoose,
+                )
             },
             open = open && profiles.size > 1,
         )
@@ -84,18 +94,20 @@ class ScriptSwitcherViewModel @Inject constructor(
     private val activeStore: ActiveProfileStore,
     private val statuses: ScriptStatusSource,
     private val codeFocus: CodeFocusStore,
+    gamesWarnings: GamesWarningSource,
 ) : ViewModel() {
     private val open = MutableStateFlow(false)
 
     val activeProfile: StateFlow<ScriptProfile> = activeStore.active
 
-    val state: StateFlow<ScriptSwitcherUiState> = combine(activeStore.active, statuses.statuses, open) { active, known, isOpen ->
-        ScriptSwitcherUiState.of(registry.profiles, active.id, known, isOpen)
-    }.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-        ScriptSwitcherUiState.of(registry.profiles, activeStore.activeId, emptyMap(), open = false),
-    )
+    val state: StateFlow<ScriptSwitcherUiState> =
+        combine(activeStore.active, statuses.statuses, open, gamesWarnings.profiles) { active, known, isOpen, games ->
+            ScriptSwitcherUiState.of(registry.profiles, active.id, known, isOpen, games)
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            ScriptSwitcherUiState.of(registry.profiles, activeStore.activeId, emptyMap(), open = false),
+        )
 
     fun onIntent(intent: ScriptSwitcherIntent) {
         when (intent) {

@@ -77,7 +77,7 @@ class ScriptRepositories @Inject constructor(
         val installer = VersionInstaller(context, github, folders, io)
         val releases = ReleasesRepository(profile, github, installer, SeenReleases(store, profile.id))
         val scripts = ScriptRepository(root, folders, history, scope)
-        val games = if (profile.capabilities.games) GamesRepository(folders, scripts, SeenGames(store, profile.id), io) else null
+        val games = if (profile.capabilities.games) GamesRepository(folders, scripts, SeenGames(store, profile.id), root, io) else null
         ProfileServices(profile, folders, history, releases, scripts, games)
     }
 

@@ -10,6 +10,7 @@
 - Release notes in Browse show in full and scroll with touch or the right stick.
 - Choose which games SaveScript backs up for each emulator.
 - The bottom screen says when games aren't backed up yet.
+- The bottom screen's script list shows when SaveScript's games need choosing.
 - After installing a new version, ThorSM tells you the old one keeps running until you start the new one, and offers to start it, or hide the notice until a newer version.
 
 ### Changed
@@ -25,6 +26,7 @@
 - Sharing a report now works for every script.
 - The share sheet now shows a preview of the report.
 - The bottom screen no longer shows the white navigation bar; swipe up from the bottom edge to bring it back.
+- SaveScript's games list is ready at launch, whichever script is selected.
 - Start again uses the mode the script was running in, also after a boot start.
 - Tapping Active in the rail always opens it.
 

@@ -5,6 +5,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +43,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -150,6 +155,7 @@ fun ThorTextField(
                 .focusProperties { canFocus = enabled }
                 .focusControl(focused) { if (enabled) editing = true }
                 .onTap(enabled) { editing = true }
+                .tapToEdit(enabled && !editing) { editing = true }
                 .padding(horizontal = spacing.lg, vertical = spacing.sm),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -200,6 +206,22 @@ fun ThorTextField(
         if (errorMessage != null) {
             Text(errorMessage, style = type.caption, color = colors.danger)
         }
+    }
+}
+
+/**
+ * A tap anywhere on the field starts editing while [active] (not editing yet). It's taken before the text inside sees
+ * it: that text can't take focus until editing starts, yet it would still use up the tap, so a tap on the text did
+ * nothing. While editing, taps go to the text as usual (placing the cursor).
+ */
+private fun Modifier.tapToEdit(active: Boolean, onTap: () -> Unit): Modifier = pointerInput(active) {
+    if (!active) return@pointerInput
+    awaitEachGesture {
+        val down = awaitFirstDown(pass = PointerEventPass.Initial)
+        down.consume()
+        val up = waitForUpOrCancellation(pass = PointerEventPass.Initial) ?: return@awaitEachGesture
+        up.consume()
+        onTap()
     }
 }
 
