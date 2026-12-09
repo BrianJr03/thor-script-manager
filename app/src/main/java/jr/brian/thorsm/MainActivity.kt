@@ -1,6 +1,7 @@
 package jr.brian.thorsm
 
 import android.app.ActivityOptions
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -11,6 +12,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,6 +25,7 @@ import jr.brian.thorsm.ui.settings.SettingsIntent
 import jr.brian.thorsm.ui.settings.SettingsViewModel
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.top.TopScreen
+import jr.brian.thorsm.ui.top.TopSection
 import jr.brian.thorsm.ui.update.AppUpdateDialog
 import jr.brian.thorsm.ui.update.AppUpdateViewModel
 
@@ -33,6 +37,9 @@ import jr.brian.thorsm.ui.update.AppUpdateViewModel
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    /** A section to open from outside (a release alert opens Versions); cleared once [TopScreen] shows it. */
+    private var requestedSection by mutableStateOf<TopSection?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val currentDisplay = display?.displayId ?: Display.DEFAULT_DISPLAY
@@ -41,7 +48,7 @@ class MainActivity : ComponentActivity() {
             val moved = runCatching {
                 val opts = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
                 startActivity(
-                    Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                    Intent(this, MainActivity::class.java).putExtras(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
                     opts.toBundle(),
                 )
             }.isSuccess
@@ -49,6 +56,7 @@ class MainActivity : ComponentActivity() {
             finish()
             return
         }
+        if (savedInstanceState == null) requestedSection = sectionOf(intent)
         enableEdgeToEdge()
         val bottom = DisplayTopology(this).bottomDisplay
         setContent {
@@ -78,6 +86,8 @@ class MainActivity : ComponentActivity() {
                         // Code explains the focused line on the bottom screen; without it, under the code.
                         inlineExplanation = bottom == null || useSecondDisplay == false,
                         onOpenAllFilesSettings = ::openAllFilesSettings,
+                        requestedSection = requestedSection,
+                        onSectionRequestHandled = { requestedSection = null },
                     )
                 }
                 // Checks for a newer ThorSM on launch (release builds, at most every few hours) and offers it.
@@ -88,6 +98,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        sectionOf(intent)?.let { requestedSection = it }
+    }
+
     private fun openAllFilesSettings() {
         val forApp = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts(SCHEME_PACKAGE, packageName, null))
         runCatching { startActivity(forApp) }
@@ -95,8 +110,18 @@ class MainActivity : ComponentActivity() {
             .onFailure { AppLog.w(TAG, it) { "cannot open all-files access settings" } }
     }
 
-    private companion object {
-        const val TAG = "MainActivity"
-        const val SCHEME_PACKAGE = "package"
+    companion object {
+        private const val TAG = "MainActivity"
+        private const val SCHEME_PACKAGE = "package"
+        private const val EXTRA_SECTION = "jr.brian.thorsm.extra.SECTION"
+
+        /** Opens ThorSM on [section] (or brings it forward and switches to it). */
+        fun openSectionIntent(context: Context, section: TopSection): Intent =
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_SECTION, section.name)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        private fun sectionOf(intent: Intent?): TopSection? =
+            intent?.getStringExtra(EXTRA_SECTION)?.let { name -> TopSection.entries.firstOrNull { it.name == name } }
     }
 }

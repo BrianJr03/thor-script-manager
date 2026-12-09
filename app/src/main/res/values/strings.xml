@@ -256,6 +256,17 @@
     <string name="settings_live_poll_value">Every %1$d s</string>
     <string name="settings_second_display">Second display</string>
     <string name="settings_second_display_body">Show the control panel and Code\'s line explanations on the bottom screen. Off leaves the bottom screen to other apps. Everything is still on this screen.</string>
+    <string name="settings_release_alerts">New script releases</string>
+    <string name="settings_release_alerts_body">Get a notification when a new AynRamScript release is out. ThorSM checks GitHub every few hours, even when it\'s closed.</string>
+    <string name="settings_release_alerts_blocked">Notifications are off for ThorSM in Android settings, so no alerts can show.</string>
+    <string name="action_open_notification_settings">Open notification settings</string>
+    <string name="notif_channel_releases">New script releases</string>
+    <string name="notif_channel_releases_body">When a new AynRamScript release is out</string>
+    <string name="notif_release_title">AynRamScript %1$s is out</string>
+    <plurals name="notif_release_body">
+        <item quantity="one">Open Versions to install it.</item>
+        <item quantity="other">%1$d new releases. Open Versions to install them.</item>
+    </plurals>
     <string name="settings_access">Access</string>
     <string name="settings_root_fallback">Without the root shell, ThorSM shows which file to pick in Run script as Root and watches the status file.</string>
     <string name="settings_storage">All files access</string>

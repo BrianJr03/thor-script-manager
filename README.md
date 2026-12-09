@@ -46,7 +46,7 @@ menu (see [Root shell](#root-shell-and-the-pserverbinder-fallback)).
 | Active | The watched apps (Choose apps), controls for the installed version (Start plus, Start, Stop, Autostart on/off), then the active version, the one that ran last, running state, process, mode (plus/basic) and autostart. Live memory strip. |
 | Code | Any installed version's scripts, a line at a time (the launcher, `dropcache_ctl.sh`, `dropcache_body.sh`, `dropcache_tuning.sh`, `dropcache.conf.example`). The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
 | Performance | The active script's log split into sessions. Charts over time for free memory, file cache, `psi_full10` and free outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
-| Settings | Package to install by default, live memory refresh rate, second display on/off, root and storage status, install folder. |
+| Settings | Package to install by default, live memory refresh rate, second display on/off, new script release notifications, root and storage status, install folder. |
 | Tools | The watched-apps picker (runs `apps`, edits `APPS=` in `dropcache.conf`, offers a restart) and Report (runs `report`, shows `dropcache_report.txt`, Share). |
 | Versions | Installed version folders, and the GitHub releases with date and notes. Install a release and package, start a version, delete a folder. |
 | Uninstall | What uninstalling does, and the button for it (runs `uninstall` after a confirmation). Version folders stay. |
@@ -131,6 +131,7 @@ one first; ThorSM asks before doing that.
 |---|---|
 | `MANAGE_EXTERNAL_STORAGE` (all files access) | Install into `Download/AynRamScript` (where Run script as Root can pick the files) and read the status and report files there. Requested on first run. With the root shell, "Grant with root" sets the appop in both package and uid mode, like the Settings toggle (MediaProvider checks the package mode). |
 | `INTERNET` | The GitHub releases API (public, no auth, 60 requests an hour) and the release zips. |
+| `POST_NOTIFICATIONS` | Only when New script releases is turned on in Settings: a notification when a new AynRamScript release is out. ThorSM checks GitHub every 6 hours in the background (WorkManager, only with a network), and tapping the notification opens Versions. |
 
 ## Root shell and the PServerBinder fallback
 

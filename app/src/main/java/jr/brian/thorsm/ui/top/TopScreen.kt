@@ -67,7 +67,8 @@ import jr.brian.thorsm.ui.versions.VersionsViewModel
  * The top screen: a rail ([TopSection], A to Z then Uninstall) and the section's content pane.
  * L1/R1 step through the sections; B / Back in the pane returns to the rail. Y hides the rail (full screen) in any
  * section; Left at the content's edge brings it back. On a single-screen device the control panel
- * sits on the right ([singleScreen]).
+ * sits on the right ([singleScreen]). [requestedSection] switches to a section from outside (a notification), and
+ * [onSectionRequestHandled] clears it.
  */
 @Composable
 fun TopScreen(
@@ -76,6 +77,8 @@ fun TopScreen(
     inlineExplanation: Boolean,
     onOpenAllFilesSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    requestedSection: TopSection? = null,
+    onSectionRequestHandled: () -> Unit = {},
 ) {
     var current by rememberSaveable { mutableStateOf(TopSection.ACTIVE) }
     val railFocus = remember { TopSection.entries.associateWith { FocusRequester() } }
@@ -121,6 +124,12 @@ fun TopScreen(
     // Registered after the two above, so B leaves full screen before anything else.
     BackHandler(enabled = fullscreen) { fullscreen = false }
     LaunchedEffect(Unit) { focusRail() }
+    LaunchedEffect(requestedSection) {
+        val section = requestedSection ?: return@LaunchedEffect
+        go(section)
+        if (fullscreen) showRail() else focusRail()
+        onSectionRequestHandled()
+    }
     // The rail's items only exist again once it is composed; focus them a frame later.
     LaunchedEffect(fullscreen, focusRailWhenShown) {
         if (!fullscreen && focusRailWhenShown) {

@@ -24,6 +24,8 @@ data class AppSettings(
     val livePollSeconds: Int = DEFAULT_LIVE_POLL_SECONDS,
     /** ThorSM uses the bottom display (control panel, Code's explanations). Off: it stays on the top screen only. */
     val useSecondDisplay: Boolean = true,
+    /** A notification when a new AynRamScript release is out (checked in the background every few hours). */
+    val releaseAlerts: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_LIVE_POLL_SECONDS = 3
@@ -39,6 +41,7 @@ class SettingsStore @Inject constructor(private val store: DataStore<Preferences
             defaultPackage = DefaultPackage.entries.firstOrNull { it.name == prefs[DEFAULT_PACKAGE] } ?: DefaultPackage.AUTO,
             livePollSeconds = prefs[LIVE_POLL] ?: AppSettings.DEFAULT_LIVE_POLL_SECONDS,
             useSecondDisplay = prefs[SECOND_DISPLAY] ?: true,
+            releaseAlerts = prefs[RELEASE_ALERTS] ?: false,
         )
     }
 
@@ -54,9 +57,14 @@ class SettingsStore @Inject constructor(private val store: DataStore<Preferences
         store.edit { it[SECOND_DISPLAY] = enabled }
     }
 
+    suspend fun setReleaseAlerts(enabled: Boolean) {
+        store.edit { it[RELEASE_ALERTS] = enabled }
+    }
+
     private companion object {
         val DEFAULT_PACKAGE = stringPreferencesKey("default_package")
         val LIVE_POLL = intPreferencesKey("live_poll_seconds")
         val SECOND_DISPLAY = booleanPreferencesKey("use_second_display")
+        val RELEASE_ALERTS = booleanPreferencesKey("script_release_alerts")
     }
 }

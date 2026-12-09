@@ -1,6 +1,7 @@
 package jr.brian.thorsm.data
 
 import jr.brian.thorsm.core.AppLog
+import jr.brian.thorsm.data.alerts.SeenReleases
 import jr.brian.thorsm.data.github.GitHubReleasesClient
 import jr.brian.thorsm.data.github.Release
 import jr.brian.thorsm.data.install.VersionInstaller
@@ -26,6 +27,7 @@ data class InstallProgress(val tag: String, val pkg: ScriptPackage, val bytes: L
 class ReleasesRepository @Inject constructor(
     private val github: GitHubReleasesClient,
     private val installer: VersionInstaller,
+    private val seen: SeenReleases,
 ) {
     private val _state = MutableStateFlow(ReleasesState())
     val state: StateFlow<ReleasesState> = _state.asStateFlow()
@@ -34,11 +36,20 @@ class ReleasesRepository @Inject constructor(
         if (_state.value.loading || (!force && _state.value.releases.isNotEmpty())) return
         _state.update { it.copy(loading = true, error = null) }
         github.releases()
-            .onSuccess { list -> _state.update { it.copy(releases = list, loading = false) } }
+            .onSuccess { list ->
+                _state.update { it.copy(releases = list, loading = false) }
+                seen.markSeen(list)
+            }
             .onFailure { e ->
                 AppLog.w(TAG, e) { "releases failed" }
                 _state.update { it.copy(loading = false, error = e.message ?: e.javaClass.simpleName) }
             }
+    }
+
+    /** A list fetched elsewhere (the background release check), so Versions shows it without fetching again. */
+    suspend fun offer(list: List<Release>) {
+        _state.update { if (it.loading) it else it.copy(releases = list, error = null) }
+        seen.markSeen(list)
     }
 
     /** Installs [pkg] of [release] and returns the folder name. */

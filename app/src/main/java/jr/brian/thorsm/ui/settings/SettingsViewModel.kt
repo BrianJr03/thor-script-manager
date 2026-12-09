@@ -29,6 +29,7 @@ sealed interface SettingsIntent {
     data class SetDefaultPackage(val value: DefaultPackage) : SettingsIntent
     data class SetLivePoll(val seconds: Int) : SettingsIntent
     data class SetSecondDisplay(val enabled: Boolean) : SettingsIntent
+    data class SetReleaseAlerts(val enabled: Boolean) : SettingsIntent
     data class GrantStorage(val packageName: String) : SettingsIntent
     data object Refresh : SettingsIntent
 }
@@ -58,6 +59,7 @@ class SettingsViewModel @Inject constructor(
                 is SettingsIntent.SetDefaultPackage -> store.setDefaultPackage(intent.value)
                 is SettingsIntent.SetLivePoll -> store.setLivePollSeconds(intent.seconds)
                 is SettingsIntent.SetSecondDisplay -> store.setUseSecondDisplay(intent.enabled)
+                is SettingsIntent.SetReleaseAlerts -> store.setReleaseAlerts(intent.enabled)
                 is SettingsIntent.GrantStorage -> repository.grantStorageWithRoot(intent.packageName)
                 SettingsIntent.Refresh -> repository.refresh()
             }
