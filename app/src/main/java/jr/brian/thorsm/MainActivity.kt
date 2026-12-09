@@ -131,7 +131,11 @@ class MainActivity : ComponentActivity() {
 
     /** Opens the section [intent] names, if any. A release alert names Browse and its script; it never switches scripts. */
     private fun openRequested(intent: Intent?) {
-        SectionRequest.of(intent?.getStringExtra(EXTRA_SECTION), intent?.getStringExtra(EXTRA_BROWSE_PROFILE))?.let { request = it }
+        SectionRequest.of(
+            intent?.getStringExtra(EXTRA_SECTION),
+            intent?.getStringExtra(EXTRA_BROWSE_PROFILE),
+            gamesPicker = intent?.getBooleanExtra(EXTRA_GAMES_PICKER, false) == true,
+        )?.let { request = it }
     }
 
     private fun openAllFilesSettings() {
@@ -147,15 +151,23 @@ class MainActivity : ComponentActivity() {
         private const val EXTRA_SECTION = "jr.brian.thorsm.extra.SECTION"
         // The same key alerts from 1.3.0 used, so one still on screen opens that script's page.
         private const val EXTRA_BROWSE_PROFILE = "jr.brian.thorsm.extra.PROFILE"
+        private const val EXTRA_GAMES_PICKER = "jr.brian.thorsm.extra.GAMES_PICKER"
 
         /**
          * Opens ThorSM on [section] (or brings it forward and goes there). For Browse, [browseProfileId] names the script
-         * whose page to show; the active script stays as it is.
+         * whose page to show; the active script stays as it is. With [gamesPicker], a games picker opens there and keeps
+         * the focus ([SectionRequest.gamesPicker]).
          */
-        fun openSectionIntent(context: Context, section: TopSection, browseProfileId: String? = null): Intent =
+        fun openSectionIntent(
+            context: Context,
+            section: TopSection,
+            browseProfileId: String? = null,
+            gamesPicker: Boolean = false,
+        ): Intent =
             Intent(context, MainActivity::class.java)
                 .putExtra(EXTRA_SECTION, section.name)
                 .apply { browseProfileId?.let { putExtra(EXTRA_BROWSE_PROFILE, it) } }
+                .apply { if (gamesPicker) putExtra(EXTRA_GAMES_PICKER, true) }
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

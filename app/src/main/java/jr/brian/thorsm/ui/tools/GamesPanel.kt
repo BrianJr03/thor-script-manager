@@ -53,15 +53,33 @@ data class GamesPanelState(
     val showNew: Boolean,
 )
 
-/** Shares the open games picker's focused game with the bottom screen. Null while no picker is on screen. */
+/** A request from the bottom screen to open [emulator]'s games picker for script [profileId] on the top screen. */
+data class GamesOpen(val profileId: String, val emulator: String)
+
+/**
+ * The games choice between the two screens: the open picker's focused game for the bottom screen ([panel], null while
+ * no picker is on screen), and the bottom screen's request to open a picker on the top screen ([open]).
+ */
 @Singleton
 class GamesFocusStore @Inject constructor() {
     private val _panel = MutableStateFlow<GamesPanelState?>(null)
     val panel: StateFlow<GamesPanelState?> = _panel.asStateFlow()
 
+    private val _open = MutableStateFlow<GamesOpen?>(null)
+
+    /** A picker to open on the top screen, until the screen for its script takes it. */
+    val open: StateFlow<GamesOpen?> = _open.asStateFlow()
+
     fun show(panel: GamesPanelState?) {
         _panel.value = panel
     }
+
+    fun requestOpen(request: GamesOpen) {
+        _open.value = request
+    }
+
+    /** True for the one caller that takes [request] while it's still the one waiting, which then opens it. */
+    fun take(request: GamesOpen): Boolean = _open.compareAndSet(request, null)
 }
 
 /** The bottom screen's view of [GamesFocusStore]. */
