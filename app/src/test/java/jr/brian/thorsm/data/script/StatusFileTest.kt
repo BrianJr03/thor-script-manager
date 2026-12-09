@@ -42,6 +42,38 @@ class StatusFileTest {
     }
 
     @Test
+    fun `the mode of 8_5 and 8_6 lines, with and without the watched apps`() {
+        val lines = mapOf(
+            // 8.5 and 8.6 after their own window: the watched apps and autostart follow the mode.
+            "running (pid 13679), plus. Watching app.gamenative com.droiddeck.launcher dev.bananative.android " +
+                "dev.eden.eden_emulator.nightly dev.nxnative.android.peanuts gamehub.lite xendroid.compose " +
+                "xendroid.compose.fork xyz.aethersx2.android, autostart on" to "plus",
+            "running (pid 18342), basic. Watching app.gamenative com.droiddeck.launcher, autostart off" to "basic",
+            // Started without the window (a boot start, Run script as Root on a device without it).
+            "running (pid 18342), plus" to "plus",
+            "running (pid 18342), basic" to "basic",
+            // An empty watch list.
+            "running (pid 18342), basic. Watching , autostart on" to "basic",
+        )
+        lines.forEach { (state, mode) ->
+            val status = StatusFile.parse("AYNRAMSCRIPT\n2026-12-09 16:28:37  $state\nautostart: on\n")!!
+            assertEquals(state, mode, status.mode)
+        }
+    }
+
+    @Test
+    fun `lines that aren't a start have no mode`() {
+        listOf(
+            "running (pid 4242)",
+            "not running",
+            "stopped (pid 18342)",
+            "report written to /sdcard/Download/AYNRAMSCRIPT/8.6-auto/dropcache_report.txt",
+            "window closed, nothing started or changed",
+            "start failed: the running copy (pid 18342) did not stop. Reboot and try again.",
+        ).forEach { state -> assertNull(state, StatusFile(null, state, null, "").mode) }
+    }
+
+    @Test
     fun `garbage is null`() {
         assertNull(StatusFile.parse("hello"))
         assertNull(StatusFile.parse(""))

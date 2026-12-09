@@ -27,6 +27,8 @@
 - The share sheet now shows a preview of the report.
 - The bottom screen no longer shows the white navigation bar; swipe up from the bottom edge to bring it back.
 - SaveScript's games list is ready at launch, whichever script is selected.
+- Start again uses the mode the script was running in, also after a boot start.
+- Tapping Active in the rail always opens it.
 
 ## [1.3.0] - 2026-12-08
 

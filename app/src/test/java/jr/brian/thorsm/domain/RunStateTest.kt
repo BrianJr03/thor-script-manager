@@ -93,6 +93,14 @@ class RunStateTest {
     }
 
     @Test
+    fun `after a boot start, start again keeps the mode the 8_6 status line names`() {
+        val basic = StatusFile(at, "running (pid 18342), basic. Watching app.gamenative com.droiddeck.launcher, autostart on", true, "")
+        val plus = StatusFile(at, "running (pid 18342), plus. Watching app.gamenative, autostart on", true, "")
+        assertEquals(AynRamScriptCommands.START, StartAgain.command(AynRamScriptProfile, "8.6-auto", emptyList(), basic.mode))
+        assertEquals(AynRamScriptCommands.START_PLUS, StartAgain.command(AynRamScriptProfile, "8.6-auto", emptyList(), plus.mode))
+    }
+
+    @Test
     fun `a profile with no start has nothing to start again`() {
         val noStart = SaveScriptProfile.copy(commands = SaveScriptProfile.commands.filter { it.kind != CommandKind.START })
         assertNull(StartAgain.command(noStart, "v0.1.1", emptyList(), statusMode = null))
