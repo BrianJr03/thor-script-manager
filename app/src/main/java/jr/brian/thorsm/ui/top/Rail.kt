@@ -30,6 +30,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
+import jr.brian.thorsm.BuildConfig
+import jr.brian.thorsm.R
+import jr.brian.thorsm.ui.components.StatusPill
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
@@ -90,7 +93,14 @@ fun Rail(
                     .onFocusChanged { if (it.isFocused) focusedIndex = index else if (focusedIndex == index) focusedIndex = -1 },
             )
         }
+        if (BuildConfig.DEBUG) DebugBuildPill(Modifier.align(Alignment.CenterHorizontally))
     }
+}
+
+/** Marks a debug build, so it can't be mistaken for the installed release next to it. */
+@Composable
+private fun DebugBuildPill(modifier: Modifier = Modifier) {
+    StatusPill(stringResource(R.string.rail_debug_build), ThorSmTheme.colors.warning, modifier.padding(top = ThorSmTheme.spacing.sm))
 }
 
 @Composable

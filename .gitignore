@@ -12,3 +12,7 @@ local.properties
 *.keystore
 keystore.properties
 *.apk
+
+# Local Claude Code files
+CLAUDE.md
+.claude/worktrees/
