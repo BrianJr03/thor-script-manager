@@ -1,6 +1,7 @@
 package jr.brian.thorsm.ui.tools
 
 import jr.brian.thorsm.core.UiText
+import jr.brian.thorsm.data.games.EmulatorScan
 import jr.brian.thorsm.data.games.GameKind
 import jr.brian.thorsm.data.games.GamesSnapshot
 
@@ -14,6 +15,8 @@ data class GameRow(
     val bytes: Long,
     /** When it was last played (its data last changed), in milliseconds since 1970. */
     val playedAtMillis: Long,
+    /** Where its data is on the device. */
+    val path: String,
     /** In the list, but ThorSM hasn't shown it before. */
     val new: Boolean,
     /** In the saved games line, so SaveScript backs it up. */
@@ -36,6 +39,8 @@ data class GamesState(
     val listed: Boolean = false,
     /** When SaveScript wrote the list, in milliseconds since 1970; null without one. */
     val listedAtMillis: Long? = null,
+    /** What SaveScript found for this emulator; null when the list doesn't say (older SaveScript). */
+    val scan: EmulatorScan? = null,
     /** The list is being made again; [rows] holds the last one meanwhile. */
     val loading: Boolean = false,
     val saving: Boolean = false,
@@ -68,6 +73,7 @@ fun GamesSnapshot.states(): Map<String, GamesState> = chosen.mapValues { (emulat
             name = unit.name,
             bytes = unit.bytes,
             playedAtMillis = unit.mtime * MILLIS_PER_SECOND,
+            path = unit.path,
             new = unit.key !in seenKeys,
             ticked = unit.key in ticked,
         )
@@ -78,6 +84,7 @@ fun GamesSnapshot.states(): Map<String, GamesState> = chosen.mapValues { (emulat
         noChoiceYet = keys == null,
         listed = list != null,
         listedAtMillis = list?.time?.times(MILLIS_PER_SECOND),
+        scan = list?.scans?.get(emulator),
     )
 }
 

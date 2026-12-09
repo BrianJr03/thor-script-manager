@@ -61,6 +61,7 @@ import jr.brian.thorsm.ui.profileViewModel
 import jr.brian.thorsm.ui.settings.SettingsScreen
 import jr.brian.thorsm.ui.settings.SettingsViewModel
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.tools.LocalDetailsOnBottomScreen
 import jr.brian.thorsm.ui.tools.ToolsScreen
 import jr.brian.thorsm.ui.tools.ToolsViewModel
 import jr.brian.thorsm.ui.uninstall.UninstallScreen
@@ -231,7 +232,12 @@ fun TopScreen(
                     .focusRequester(pane)
                     .verticalFocusTrap(trapLeft = true),
             ) {
-                CompositionLocalProvider(LocalInContentPane provides true, LocalFullscreen provides fullscreen) {
+                CompositionLocalProvider(
+                    LocalInContentPane provides true,
+                    LocalFullscreen provides fullscreen,
+                    // The games picker's details go where Code's explanations go.
+                    LocalDetailsOnBottomScreen provides !inlineExplanation,
+                ) {
                     SectionsHost(
                         current,
                         profileId = profile.id,

@@ -139,6 +139,38 @@ class GamesListParserTest {
     }
 
     @Test
+    fun `EMU lines say what SaveScript found, and an emulator with only an EMU line is listed`() {
+        val parsed = requireNotNull(
+            GamesListParser.parse(
+                list(
+                    "EMU\tppsspp\tscanned",
+                    "EMU\tmelonds\tno_folder",
+                    "EMU\tazahar\tnot_installed\tfields for later",
+                    "EMU\tdolphin\tdisabled",
+                    game("ppsspp", "ULUS10041DATA00", "save", 1, 1, "$PSP/ULUS10041DATA00"),
+                    game("retroarch", "Emerald", "save", 1, 1, "$RA/saves/Emerald.srm"),
+                    "EMU\tbad id\tscanned",
+                    "EMU\tppsspp\tsleeping",
+                    "EMU\tppsspp",
+                ),
+            ),
+        )
+        assertEquals(
+            mapOf(
+                "ppsspp" to EmulatorScan.SCANNED,
+                "melonds" to EmulatorScan.NO_FOLDER,
+                "azahar" to EmulatorScan.NOT_INSTALLED,
+                "dolphin" to EmulatorScan.DISABLED,
+            ),
+            parsed.scans,
+        )
+        assertEquals(listOf("ppsspp", "melonds", "azahar", "dolphin", "retroarch"), parsed.emulators)
+        assertEquals(listOf(8, 9, 10), parsed.skipped.map { it.number })
+        // Without EMU lines (SaveScript before them), nothing is known about what was found.
+        assertTrue(requireNotNull(GamesListParser.parse(list(game("a", "k", "save", 1, 1, "/p")))).scans.isEmpty())
+    }
+
+    @Test
     fun `fractional times are cut to whole seconds, and CRLF and a byte order mark are fine`() {
         val text = "﻿$HEADER\r\n" + "GAME\tdolphin\tGALE01\tsave\t16384\t1765000000.75\t/p/GALE01.gci\t-\r\n"
         val parsed = requireNotNull(GamesListParser.parse(text))
