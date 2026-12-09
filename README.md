@@ -3,13 +3,13 @@
 [![Android CI](https://github.com/BrianJr03/thor-script-manager/actions/workflows/android-ci.yml/badge.svg)](https://github.com/BrianJr03/thor-script-manager/actions/workflows/android-ci.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-An installer and manager for [AynRamScript](https://github.com/asa07-salihg/AynRamScript) on AYN Thor dual-screen
-handhelds. Install any release from GitHub, keep several versions side by side, start and stop them, see which one is
-running, and chart what the script does with memory. Built for the gamepad first, on both screens; touch works too.
+A manager for root shell scripts on AYN Thor dual-screen handhelds. It comes with two: AynRamScript, which manages
+memory while you play, and SaveScript, which backs up your emulator saves. For each script you can install any release
+from GitHub, keep several versions side by side, start and stop them, see which one is running, and read what the
+code does. Built for the gamepad first, on both screens; touch works too.
 
-Thor Script Manager (ThorSM for short) never changes the script itself (`dropcache_body.sh`, `dropcache_ctl.sh`,
-`dropcache_tuning.sh`). The only edit is the path inside the small launcher files, so each version folder runs its own
-copy.
+Thor Script Manager (ThorSM for short) never changes a script itself. The only edit is the path inside the small
+launcher files, so each version folder runs its own copy.
 
 | Top screen | Bottom screen |
 |---|---|
@@ -20,42 +20,66 @@ copy.
 
 ![Code in full screen](docs/screenshots/code-fullscreen.png)
 
+## Built-in scripts
+
+| Script | What it does |
+|---|---|
+| [AynRamScript](https://github.com/asa07-salihg/AynRamScript) by asa07-salihg | Manages memory while a watched app or game is open: drops the file cache when free memory runs low and, in plus mode, turns on the RAM the Thor's power saving parks. [More](#aynramscript) |
+| [SaveScript](https://github.com/BrianJr03/save-script) by BrianJr03 | Keeps dated backups (snapshots) of your emulator saves, so a corrupted or overwritten save can be brought back. [More](#savescript) |
+
 ## Install
 
 1. Download `thor-script-manager-<version>.apk` from [Releases](https://github.com/BrianJr03/thor-script-manager/releases)
    and install it on the handheld.
-2. Open it. On first run it asks for **all files access**, which it needs to install into `Download/AynRamScript`. On
-   the Thor, **Grant with root** turns it on directly; otherwise **Open settings** takes you to the switch.
-3. Go to **Browse**, open AynRamScript, pick a release and a package (Auto, 16 GB, 12 GB or 8 GB; the dialog shows
-   which one matches your RAM), and install it.
-4. Press **Start plus** (Y on the version, or the big button on the bottom screen).
-
-Start plus is the mode AynRamScript recommends: cache control (drop the file cache when free memory runs low while a
-watched app is open) plus switching on the RAM the Thor's power saving parks, in the zone the GPU can use, and giving
-it back when the app closes. Start is cache control only.
+2. Open it. On first run it asks for **all files access**, which it needs to install scripts into your Download
+   folder. On the Thor, **Grant with root** turns it on directly; otherwise **Open settings** takes you to the switch.
+3. Go to **Browse** and open a script. Pick a release (for AynRamScript also a package: Auto, 16 GB, 12 GB or 8 GB;
+   the dialog shows which one matches your RAM) and install it.
+4. If it isn't the active script yet, press **Make active**. Then start it from **Active** or with the big buttons on
+   the bottom screen: **Start plus** for AynRamScript, **Start** for SaveScript.
 
 Requires Android 13 or newer. Made for the AYN Thor; other handhelds work through the firmware's Run script as Root
-menu (see [Root shell](#root-shell-and-the-pserverbinder-fallback)).
+menu (see [Root shell](#root-shell-and-run-script-as-root)).
+
+## Scripts, Browse and the switcher
+
+ThorSM shows one script at a time: the active script. Active, Code, Performance, Settings, Tools, Uninstall and the
+bottom screen all follow it.
+
+- **Switcher.** With more than one script, a pill at the top of the rail shows the active script and whether it's
+  running. Press A on it to pick another.
+- **Browse** lists every built-in script, whether it's active or not. Open one to install, start or delete its
+  versions, or press **Make active** to switch to it. Browsing alone doesn't switch.
+- **Each script keeps its own** versions, install folder, run history, package choice and release alerts. Live
+  memory refresh and the second display apply to the whole app.
+- **Buttons come from the script.** Active and the bottom screen show the commands the active script has. The bottom
+  screen shows up to four big buttons, with the rest under More….
+- **Sections a script can't use are hidden.** SaveScript has no Performance section or live memory readings, for
+  example.
+- **Scripts run side by side.** AynRamScript and SaveScript can both run at once. Only one version of each script
+  runs at a time.
 
 ## Screens
 
-**Top screen** (display 0): a rail with seven sections (A to Z, then Uninstall last) and a content pane.
+**Top screen** (display 0): the script switcher, a rail with up to seven sections (A to Z, then Uninstall last) and a
+content pane. The rail only shows the sections the active script can use.
 
 | Section | What it does |
 |---|---|
-| Active | The watched apps (Choose apps), controls for the installed version (Start plus, Start, Stop, Autostart on/off), then the active version, the one that ran last, running state, process, mode (plus/basic) and autostart. Live memory strip. |
+| Active | The active script's controls (AynRamScript: Start plus, Start, Stop, Autostart on/off; SaveScript: Start, Stop, Back up now, Autostart on/off), then the active version, the one that ran last, running state, process and autostart. For AynRamScript also the watched apps (Choose apps), the mode (plus/basic) and a live memory strip. |
 | Browse | Every script ThorSM supports (AynRamScript, SaveScript): what it does, its repo, the latest release, what's installed, whether an update is out and whether it runs. A opens its page: installed version folders and the GitHub releases with date and notes. Install a release and package, start a version, delete a folder, or Make active. Opening a page doesn't switch scripts. |
-| Code | Any installed version's scripts, a line at a time (the launcher, `dropcache_ctl.sh`, `dropcache_body.sh`, `dropcache_tuning.sh`, `dropcache.conf.example`). The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
-| Performance | The active script's log split into sessions. Charts over time for free memory, file cache, `psi_full10` and free outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
-| Settings | Package to install by default, live memory refresh rate, second display on/off, new script release notifications, root and storage status, install folder. |
-| Tools | The watched-apps picker (runs `apps`, edits `APPS=` in `dropcache.conf`, offers a restart) and Report (runs `report`, shows `dropcache_report.txt`, Share). |
-| Uninstall | What uninstalling does, and the button for it (runs `uninstall` after a confirmation). Version folders stay. |
+| Code | Any installed version's scripts, a line at a time: the launcher, the control script, the files the running copy is made from, and the settings example. The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
+| Performance | AynRamScript only. Its log split into sessions. Charts over time for free memory, file cache, memory pressure and free memory outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
+| Settings | Package to install by default (for scripts with packages), live memory refresh rate, second display on/off, new release notifications for the active script, root and storage status, install folder, app updates. |
+| Tools | The watched-apps picker (AynRamScript) and Report: runs the script's report, shows it, Share. |
+| Uninstall | What uninstalling the active script does, and the button for it (after a confirmation). Version folders stay. |
 
-**Bottom screen** (the first non-zero display): a compact control panel with the running state, version and package,
-mode, a live free/file cache sparkline, and big Start plus / Start / Stop / Report buttons. It runs in its own task
-(`PanelActivity`) and shares state with the top screen through one Hilt singleton (`ScriptRepository`), so both
-screens always agree. On a single-screen device the panel sits on the right of the top screen instead. With Second
-display off in Settings, ThorSM leaves the bottom screen alone; Code shows its explanations under the code.
+**Bottom screen** (the first non-zero display): a compact control panel for the active script, with its running
+state, the version, and the script's buttons: up to four big ones, with the rest under More…. For AynRamScript it
+also shows the mode, autostart and live free memory and file cache readings. It runs in its own task and shares state
+with the top screen, so both screens always agree. On a single-screen device the panel sits on the right of the top
+screen instead. With Second display off in Settings, ThorSM leaves the bottom screen alone; Code shows its
+explanations under the code.
 
 ## Gamepad
 
@@ -72,95 +96,172 @@ display off in Settings, ThorSM leaves the bottom screen alone; Code shows its e
 
 Every control has a visible focus ring. The report viewer scrolls with the D-pad.
 
-## Folder layout
+## How it works
+
+### Folders and installs
+
+Each script installs into its own folder in Download, with one folder per version:
 
 ```
-/sdcard/Download/AynRamScript/
-├── 8.3-16gb/                  one folder per <tag>-<package>
-│   ├── dropcache_ctl.sh        unchanged
-│   ├── dropcache_body.sh       unchanged
-│   ├── dropcache_tuning.sh     unchanged
-│   ├── dropcache_run_plus.sh   launcher, path rewritten to this folder
-│   ├── dropcache_run_basic.sh  " (dropcache_run.sh before 8.6)
-│   ├── dropcache_stop.sh       "
-│   ├── ...                     the other launchers
-│   ├── dropcache.conf          your settings (created by the apps picker, copied on upgrade)
-│   ├── dropcache_status.txt    written by the script on every command
-│   └── dropcache_report.txt    written by Report
-└── 8.4-auto/
+/sdcard/Download/
+├── AynRamScript/
+│   ├── 8.5-16gb/      one folder per <tag>-<package>
+│   └── 8.6-auto/
+└── SaveScript/
+    └── v0.1.0/        one folder per <tag> (one package for every device)
 ```
 
-Install steps: download `AynRamScript-<package>.zip` from the release (8.0 names it `AynRamScript-8.0-<package>.zip`;
-both are recognized), unpack the `AYNRAMSCRIPT/` contents in the app's private cache, rewrite what `sh` runs in each launcher (the
-`/sdcard/.../dropcache_ctl.sh` path, or from 8.6 the `"$(find ... -name dropcache_ctl.sh ...)"` lookup) to
-`'/sdcard/Download/AynRamScript/<tag>-<package>/dropcache_ctl.sh'` and strip CRLF, then copy the files into the version folder. A reinstall keeps `dropcache.conf` and the status, report and
-app list files. After installing, ThorSM offers to copy `dropcache.conf` from the active (or last run) version.
-
-The watched-apps picker (Tools) lists installed apps by name, with the ones already watched first. Watched apps that
-are no longer installed are left out and dropped from `APPS=` at the next save.
+Install steps: download the release zip, unpack the script's folder from it in the app's private cache, rewrite what
+`sh` runs in each launcher (a fixed path, or a `find` lookup) to `'<version folder>/<control script>'` and strip CRLF,
+then copy the files into the version folder. A reinstall keeps the script's user files (its settings, status, report
+and list files). After installing, ThorSM offers to copy the settings file from the active (or last run) version.
 
 The active version can't be deleted. Start another version or uninstall first.
 
-**Manual install.** Shared storage is case-insensitive, so an existing manual install at `Download/AYNRAMSCRIPT` is the
-same folder as `Download/AynRamScript`. ThorSM then uses the folder under its name on disk (for example
-`/sdcard/Download/AYNRAMSCRIPT/8.4-16gb/`), shows the manual install as "Manual install", can start and stop it, but
-never deletes it; the version folders are subfolders next to its files.
+A script's install folder is matched in any case, since shared storage is case-insensitive. Nothing is renamed on
+shared storage: the Thor's MediaProvider refuses directory renames from apps.
 
-Nothing is renamed on shared storage: the Thor's MediaProvider refuses directory renames from apps.
+### Active, last ran and running
 
-The running copy lives where the script puts it: `/data/local/tmp/dropcache_body.sh`, `dropcache_tuning.sh`,
-`dropcache.conf`, `dropcache_log.txt`, `dropcache.mode`, the lock in `dropcache.lock/pid`, and the autostart line in
-`/data/boot_start.sh`. Only one copy runs at a time, system-wide, so starting a different version stops the running
-one first; ThorSM asks before doing that.
+- **Active**: with root, the version whose files match the script's running copy (MD5), else the version (and
+  package) written in that copy. Without root, the version started most recently.
+- **Last ran**: the newest start, from line 2 of each folder's status file (`running (pid N)`) and the app's own run
+  history (DataStore), kept per script.
+- **Running**: the pid in the script's lock file is alive and its `/proc/<pid>/cmdline` contains the script's match
+  word. Without root this shows as unknown.
+- **Autostart**: whether `/data/boot_start.sh` contains the script's match word. Both scripts add their own line to
+  that file, and ThorSM checks each script's line on its own.
 
-## Active and last ran
+| | AynRamScript | SaveScript |
+|---|---|---|
+| Running copy | `/data/local/tmp` | `/data/local/tmp/savescript` |
+| Files compared (MD5) | `dropcache_body.sh`, `dropcache_tuning.sh` | `savescript_ctl.sh`, `savescript_watch.sh`, `savescript_service.sh` |
+| Version | `VERSION=` in `dropcache_body.sh`, package from `TUNING=` in `dropcache_tuning.sh` | `VERSION=` in `savescript_ctl.sh` (release tag `v<VERSION>`) |
+| Lock | `dropcache.lock/pid` | `watch.lock/pid` |
+| Match word | `dropcache_body` | `savescript_watch` |
+| Status file | `dropcache_status.txt` | `savescript_status.txt` |
 
-- **Active**: with root, the version whose `dropcache_body.sh` and `dropcache_tuning.sh` match the copy in
-  `/data/local/tmp` (MD5), else `VERSION=` and `TUNING=` from those files. Without root, the version started most
-  recently.
-- **Last ran**: the newest start, from line 2 of each folder's `dropcache_status.txt` (`running (pid N), plus`) and the
-  app's own run history (DataStore).
-- **Running**: the pid in `/data/local/tmp/dropcache.lock/pid` is alive and its `/proc/<pid>/cmdline` contains
-  `dropcache_body`. Without root this shows as unknown.
-- **Mode**: `/data/local/tmp/dropcache.mode`, else the status line, else the last start in the history.
-- **Autostart**: whether `/data/boot_start.sh` contains `dropcache_body`.
-
-## Permissions
-
-| Permission | Why |
-|---|---|
-| `MANAGE_EXTERNAL_STORAGE` (all files access) | Install into `Download/AynRamScript` (where Run script as Root can pick the files) and read the status and report files there. Requested on first run. With the root shell, "Grant with root" sets the appop in both package and uid mode, like the Settings toggle (MediaProvider checks the package mode). |
-| `INTERNET` | The GitHub releases API (public, no auth, 60 requests an hour) and the release zips. |
-| `POST_NOTIFICATIONS` | Only when New script releases is turned on in Settings: a notification when a new AynRamScript release is out. ThorSM checks GitHub every 6 hours in the background (WorkManager, only with a network), and tapping the notification opens that script's page in Browse. |
-
-## Root shell and the PServerBinder fallback
+### Root shell and Run script as Root
 
 On the AYN Thor, ThorSM runs commands through the firmware's `PServerBinder` service (ported from Command Panel's
 `VendorRootShell`): service `PServerBinder`, transaction `0`, request `[command, waitFlag]`, reply as UTF-8 bytes. A
-command is `sh '<version folder>/dropcache_ctl.sh' start plus|start|stop|report|apps|autostart on|off|uninstall`.
-
-From 8.5, `start` opens AynRamScript's own window (`dropcache_picker.dex`, watched apps and autostart) and waits up to
-200 seconds for an answer; no argument or `dropcache.conf` setting skips it. When the version folder has that file,
-ThorSM runs Start in the background (`... start plus > /dev/null 2>&1 &`), asks the user to answer the window, and
-watches `dropcache_status.txt` for the result, the same way as the fallback below.
+command is `sh '<version folder>/<control script>' <command>`, for example
+`sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' start plus`. Each script's commands are listed under
+[AynRamScript](#aynramscript) and [SaveScript](#savescript).
 
 PServerBinder limits, measured on a Thor (firmware 1.0.0.377): it returns only the first line of stdout, cut at 64 KiB,
 and a command of much more than 256 characters returns nothing. ThorSM keeps each command short, runs longer ones
 from a script in its private files, joins multi-line output into one line (`tr '\n' '\036'`), and reads the log in
 60 KB chunks.
 
-Handhelds without `PServerBinder` (Retroid, for example) fall back to the firmware menu. ThorSM shows the exact file to
-pick, for example:
+Handhelds without `PServerBinder` (Retroid, for example) fall back to the firmware menu. ThorSM shows the exact
+launcher to pick, for example:
 
 ```
 Settings > Handheld Settings > Run script as Root
-/sdcard/Download/AynRamScript/8.4-auto/dropcache_run_plus.sh
+/sdcard/Download/AynRamScript/8.6-auto/dropcache_run_plus.sh
 ```
 
 (The menu is called Odin Settings or Thor Settings on some firmware, and sits under Advanced on Retroid.) ThorSM then
-watches that folder's `dropcache_status.txt` every 2 seconds, for up to 10 minutes, and updates both screens and the
-run history as soon as the script writes to it. Without root, Performance reads the last 25 log lines from the status
-file instead of the full log.
+watches that folder's status file every 2 seconds, for up to 10 minutes, and updates both screens and the run history
+as soon as the script writes to it. A command needs a launcher in the version folder to run this way.
+
+### AynRamScript
+
+[AynRamScript](https://github.com/asa07-salihg/AynRamScript) by asa07-salihg manages memory while a watched app is
+open. Commands: `dropcache_ctl.sh start plus|start|stop|report|apps|autostart on|off|uninstall`.
+
+- **Start plus** is the mode AynRamScript recommends: cache control (drop the file cache when free memory runs low
+  while a watched app is open) plus switching on the RAM the Thor's power saving parks, in the zone the GPU can use,
+  and giving it back when the app closes. **Start** is cache control only. The mode comes from
+  `/data/local/tmp/dropcache.mode`, else the status line, else the last start in the run history.
+- **Packages.** Each release comes as Auto, 16 GB, 12 GB and 8 GB (`AynRamScript-<package>.zip`; 8.0 names it
+  `AynRamScript-8.0-<package>.zip`, and both are recognized). Auto picks its limits when the script starts. The install
+  dialog marks the package that matches the device's RAM, using the same limits as Auto: 16 GB from 14,000,000 kB of
+  MemTotal, 12 GB from 10,000,000 kB, 8 GB below that. Settings chooses which one the dialog selects first: Auto, or
+  the one that matches this device's RAM.
+- **Watched apps.** The script only acts while one of these apps is open. The picker (Choose apps, in Active or Tools)
+  runs `apps` and lists installed apps by name, with the ones already watched first. Save writes the `APPS=` line in
+  `dropcache.conf` (starting it from `dropcache.conf.example` when missing) and offers a restart. Watched apps that are
+  no longer installed are left out and dropped from `APPS=` at the next save.
+- **The script's window (8.5 and later).** `start` opens AynRamScript's own window (`dropcache_picker.dex`: watched
+  apps and autostart) and waits up to 200 seconds for an answer; no argument or `dropcache.conf` setting skips it.
+  When the version folder has that file, ThorSM runs Start in the background (`... start plus > /dev/null 2>&1 &`),
+  asks you to answer the window, and watches `dropcache_status.txt` for the result. With no answer, the script starts
+  by itself with the apps it already watches.
+- **Performance** charts `dropcache_log.txt`. Without root it reads the last 25 log lines from the status file instead
+  of the full log.
+
+A version folder:
+
+```
+/sdcard/Download/AynRamScript/8.6-auto/
+├── dropcache_ctl.sh          the control script, unchanged
+├── dropcache_body.sh         unchanged
+├── dropcache_tuning.sh       unchanged
+├── dropcache_picker.dex      the script's window (8.5 and later)
+├── dropcache_run_plus.sh     launcher, rewritten to run this folder's dropcache_ctl.sh
+├── dropcache_run_basic.sh    " (dropcache_run.sh before 8.6)
+├── dropcache_stop.sh         "
+├── ...                       the other launchers
+├── dropcache.conf            your settings (written by the apps picker, offered to the next version you install)
+├── dropcache_apps.txt        written by apps, read by the picker
+├── dropcache_status.txt      written by the script on every command
+└── dropcache_report.txt      written by Report
+```
+
+**Launchers.** Up to 8.5, a release ships a launcher for each command (`dropcache_run_plus.sh`, `dropcache_run.sh`,
+`dropcache_stop.sh`, `dropcache_report.sh`, `dropcache_apps.sh`, the autostart pair and `dropcache_uninstall.sh`), each
+running `sh /sdcard/Download/AYNRAMSCRIPT/dropcache_ctl.sh <command>`. 8.6 ships five (`dropcache_run_plus.sh`,
+`dropcache_run_basic.sh`, `dropcache_stop.sh`, `dropcache_report.sh` and `dropcache_uninstall.sh`), and each finds the
+control script itself: `sh "$(find /sdcard/Download/ /sdcard/ -maxdepth 3 -name dropcache_ctl.sh ... | head -n 1)"`.
+ThorSM replaces the whole path or `find` lookup with the version folder's own `dropcache_ctl.sh`. Without root on 8.6
+and later, there is no launcher for apps or autostart: set them in the script's window from `dropcache_run_plus.sh`.
+
+**Manual install.** Shared storage is case-insensitive, so an existing manual install at `Download/AYNRAMSCRIPT` is the
+same folder as `Download/AynRamScript`. ThorSM then uses the folder under its name on disk (for example
+`/sdcard/Download/AYNRAMSCRIPT/8.4-16gb/`), shows the manual install as "Manual install", can start and stop it, but
+never deletes it; the version folders are subfolders next to its files.
+
+**Running copy.** It lives where the script puts it: `/data/local/tmp/dropcache_body.sh`, `dropcache_tuning.sh`,
+`dropcache.conf`, `dropcache_log.txt`, `dropcache.mode`, the lock in `dropcache.lock/pid`, and the autostart line in
+`/data/boot_start.sh`. Starting a different version stops the running one first; ThorSM asks before doing that.
+
+### SaveScript
+
+[SaveScript](https://github.com/BrianJr03/save-script) keeps versioned backups of emulator saves. Its
+[README](https://github.com/BrianJr03/save-script#readme) has the details: emulators, settings, where snapshots go,
+how long they're kept, and restore. Commands:
+`savescript_ctl.sh start|stop|now all|report|list|autostart on|off|uninstall`.
+
+- **Snapshots.** A snapshot is a dated archive of an emulator's save files on disk (memory cards, SRAM, PSP save data
+  and similar). Snapshots are small and keep working across emulator updates. Save states are left out unless you
+  turn them on in SaveScript's settings.
+- **Back up now** takes a snapshot of every enabled emulator right away. An emulator whose saves didn't change is
+  skipped.
+- **Start** runs the watcher in the background. It checks the enabled emulators every 5 seconds, takes a snapshot
+  shortly after you close one, and takes one every 30 minutes (by default) while one stays open. **Stop** ends it.
+- **Autostart** starts the watcher at every boot. AynRamScript's autostart uses the same boot file,
+  `/data/boot_start.sh`. SaveScript only adds or removes its own line and leaves the rest of the file alone, and
+  ThorSM tells the two lines apart, so both scripts can autostart. If AynRamScript ever drops SaveScript's line while
+  rewriting that file, SaveScript's next start puts it back.
+- **Report** (in Tools) writes `savescript_report.txt`: settings, tools, save folders and the log.
+- **Uninstall** stops the watcher, turns autostart off and removes the running copy. Your snapshots and version
+  folders stay.
+- **Coming to ThorSM:** restoring a snapshot, and a browser for your snapshots. Until then, see SaveScript's README
+  for restoring by hand.
+
+Its settings live in `savescript.conf` in the version folder; without one, the values in `savescript.conf.example`
+apply. Its launchers find `savescript_ctl.sh` with `find`, like AynRamScript 8.6, and ThorSM rewrites them the same
+way.
+
+## Permissions
+
+| Permission | Why |
+|---|---|
+| `MANAGE_EXTERNAL_STORAGE` (all files access) | Install each script into its folder in Download (where Run script as Root can pick the files) and read the status and report files there. Requested on first run. With the root shell, "Grant with root" sets the appop in both package and uid mode, like the Settings toggle (MediaProvider checks the package mode). |
+| `INTERNET` | The GitHub releases API (public, no auth, 60 requests an hour) and the release zips, for each script and for ThorSM itself. |
+| `POST_NOTIFICATIONS` | Only when New script releases is turned on in Settings, which is set per script: a notification when a new release of that script is out. ThorSM checks GitHub every 6 hours in the background (WorkManager, only with a network), and tapping the notification opens that script's page in Browse. |
 
 ## Build
 
@@ -209,21 +310,24 @@ version, write `RELEASE_NOTES.md`, push, then run Build Release with the new tag
 
 | Path | What |
 |---|---|
-| `data/log/DropcacheLogParser.kt` | Pure Kotlin parser: log lines to events and sessions. Tested against the real logs from AynRamScript's `research/data` (`app/src/test/resources/logs`). |
-| `data/install/` | Version folders, the installer and the launcher rewrite (tested with the real 8.3 zip). |
-| `data/script/` | Script file names, commands, status file and root probe parsers. |
+| `data/profile/` | One `ScriptProfile` per built-in script (`AynRamScriptProfile.kt`, `SaveScriptProfile.kt`), listed in `ProfileRegistry.kt`: its repo, zip layout, launchers, commands and running copy. `ProfileCapabilities.kt` decides which sections and cards a script shows. |
+| `data/log/DropcacheLogParser.kt` | Pure Kotlin parser for AynRamScript's log: lines to events and sessions. Tested against the real logs from AynRamScript's `research/data` (`app/src/test/resources/logs`). |
+| `data/install/` | Version folders, the installer and the launcher rewrite (tested with the real 8.3 and 8.6 zips). |
+| `data/script/` | Script file names, command lines, packages, status file and root probe parsers. |
 | `data/root/` | `VendorRootShell` (PServerBinder) and a suspending wrapper. |
 | `domain/ActiveResolver.kt` | Decides active and last ran. |
-| `data/ScriptRepository.kt` | The shared state both screens show; polls while visible, runs commands, watches the status file. |
+| `data/ScriptRepositories.kt`, `data/ScriptRepository.kt` | One repository per script: the shared state both screens show; polls while visible, runs commands, watches the status file. |
+| `ui/CommandPlacement.kt` | Which of a script's commands become buttons, in what order, and which go under More…. |
 | `ui/focus/GamepadFocus.kt` | `focusControl`, `FocusedBounds`, `paneDpadNavigation` ported from Command Panel. |
-| `data/code/ShellExplainer.kt` | Explains script lines for any version: shell patterns, what a line touches in the system, and a curated description of each AynRamScript function and setting, falling back to the author's own comment above a function. Tested against the real 8.3 scripts. |
-| `ui/top`, `ui/panel` | Top screen (rail + sections) and the bottom control panel. |
+| `data/code/ShellExplainer.kt` | Explains script lines for any script and version: shell patterns, what a line touches in the system, and a curated description of each AynRamScript function and setting, falling back to the author's own comment above a function. Tested against the real 8.3 scripts. |
+| `ui/top`, `ui/panel` | Top screen (switcher, rail and sections) and the bottom control panel (`PanelActivity`, in its own task). |
 
 ## Credits and license
 
-- [AynRamScript](https://github.com/asa07-salihg/AynRamScript) by asa07-salihg (MIT) is the script this app manages.
-  The unit tests use its real logs from `research/data` and its 8.3 `auto` release zip
+- [AynRamScript](https://github.com/asa07-salihg/AynRamScript) by asa07-salihg (MIT) is one of the scripts this app
+  manages. The unit tests use its real logs from `research/data` and its 8.3 and 8.6 `auto` release zips
   (`app/src/test/resources`), redistributed under its MIT license.
+- [SaveScript](https://github.com/BrianJr03/save-script) (MIT) is the save backup script this app manages.
 - The PServerBinder root shell, display topology and gamepad focus helpers are ported from
   [Command Panel](https://github.com/BrianJr03/command-panel).
 
