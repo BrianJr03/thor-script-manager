@@ -3,10 +3,11 @@ package jr.brian.thorsm.ui.performance
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import jr.brian.thorsm.data.ScriptRepository
+import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.log.DropcacheLogParser
 import jr.brian.thorsm.data.log.ScriptSession
 import jr.brian.thorsm.data.meminfo.MemInfo
+import jr.brian.thorsm.data.meminfo.MemoryMonitor
 import jr.brian.thorsm.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,16 +47,19 @@ sealed interface PerformanceIntent {
 
 @HiltViewModel
 class PerformanceViewModel @Inject constructor(
-    private val repository: ScriptRepository,
+    repositories: ScriptRepositories,
+    private val memoryMonitor: MemoryMonitor,
     @param:IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
+    // The selected script's; following a switch to another one comes with the script switcher.
+    private val repository = repositories.active.scripts
     private val local = MutableStateFlow(PerformanceLocal())
 
-    val state: StateFlow<PerformanceUiState> = combine(local, repository.memory, repository.state) { l, m, s ->
+    val state: StateFlow<PerformanceUiState> = combine(local, memoryMonitor.memory, repository.state) { l, m, s ->
         PerformanceUiState(l, m, s.active.activeFolder ?: s.active.lastRanFolder)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
         // Start from what is already known, so the first frame isn't an empty section.
-        repository.state.value.let { s -> PerformanceUiState(local.value, repository.memory.value, s.active.activeFolder ?: s.active.lastRanFolder) },
+        repository.state.value.let { s -> PerformanceUiState(local.value, memoryMonitor.memory.value, s.active.activeFolder ?: s.active.lastRanFolder) },
     )
 
     fun onIntent(intent: PerformanceIntent) {

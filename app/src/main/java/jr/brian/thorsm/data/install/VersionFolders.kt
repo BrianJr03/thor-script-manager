@@ -11,28 +11,30 @@ import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.profile.StatusFormat
 import jr.brian.thorsm.data.script.ScriptPackage
 import jr.brian.thorsm.data.script.StatusFile
-import jr.brian.thorsm.di.IoDispatcher
 import jr.brian.thorsm.domain.InstalledVersion
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
- * The version folders under /sdcard/Download/AynRamScript, read and edited through all-files access.
+ * One profile's version folders under /sdcard/Download/<install folder> (Download/AynRamScript), read and edited
+ * through all-files access. One per profile.
  *
  * Shared storage is case-insensitive, so a manual install at Download/AYNRAMSCRIPT is the same folder as the install
- * root. Its files sit directly in the root and it shows up as [LEGACY_FOLDER] (never deleted by the app); the managed
- * versions are its subfolders.
+ * root. Its files sit directly in the root and it shows up as the profile's legacy folder ([LEGACY_FOLDER] for
+ * AynRamScript, never deleted by the app); the managed versions are its subfolders.
  */
-@Singleton
-class VersionFolders @Inject constructor(@param:IoDispatcher private val io: CoroutineDispatcher) {
+class VersionFolders(
+    private val io: CoroutineDispatcher,
     /** The script these folders hold. */
-    val profile: ScriptProfile = AynRamScriptProfile
+    val profile: ScriptProfile = AynRamScriptProfile,
+    /** Shared storage's Download folder; a test passes its own. */
+    private val downloadDir: () -> File = { File(Environment.getExternalStorageDirectory(), DOWNLOAD_DIR) },
+) {
     private val runtime = profile.runtime
-    private val config = requireNotNull(profile.config)
+    private val config = profile.config
+    private val legacyFolder = profile.legacyFolder
 
     /**
      * The install root under its real on-disk name. When a manual Download/AYNRAMSCRIPT exists it is the same folder,
@@ -40,7 +42,7 @@ class VersionFolders @Inject constructor(@param:IoDispatcher private val io: Cor
      */
     val root: File
         get() {
-            val download = File(Environment.getExternalStorageDirectory(), DOWNLOAD_DIR)
+            val download = downloadDir()
             val existing = download.listFiles()?.filter { it.isDirectory }?.map { it.name }.orEmpty()
             return File(download, rootName(existing, profile.installDir))
         }
@@ -48,10 +50,10 @@ class VersionFolders @Inject constructor(@param:IoDispatcher private val io: Cor
     fun hasAccess(): Boolean = Environment.isExternalStorageManager()
 
     /** The version folder [name]. Names come from [scan] or an install, so one that fails [ShellSafe.isSafeName] is a bug. */
-    fun folder(name: String): File = if (name == LEGACY_FOLDER) root else File(root, requireSafe(name))
+    fun folder(name: String): File = if (name == legacyFolder) root else File(root, requireSafe(name))
 
     /** [name] as the root shell and Run script as Root see it, e.g. `/sdcard/Download/AYNRAMSCRIPT/8.4-16gb`. */
-    fun shellPath(name: String): String = shellPath(root.name, name)
+    fun shellPath(name: String): String = shellPath(root.name, name, legacyFolder)
 
     suspend fun scan(): List<InstalledVersion> = withContext(io) {
         val dirs = root.listFiles()?.filter { it.isDirectory && File(it, profile.entry).isFile }.orEmpty()
@@ -61,13 +63,13 @@ class VersionFolders @Inject constructor(@param:IoDispatcher private val io: Cor
                 }
             }
         val managed = dirs.map { read(it.name, it) }
-        val legacy = if (File(root, profile.entry).isFile) listOf(read(LEGACY_FOLDER, root)) else emptyList()
+        val legacy = if (legacyFolder != null && File(root, profile.entry).isFile) listOf(read(legacyFolder, root)) else emptyList()
         (managed + legacy).sortedWith(compareByDescending<InstalledVersion> { versionKey(it.tag) }.thenBy { it.folderName })
     }
 
     private fun read(name: String, dir: File): InstalledVersion {
-        val (tag, pkg) = if (name == LEGACY_FOLDER) {
-            legacyTag(dir) to ScriptPackage.fromKey(valueOf(dir, runtime.variant))
+        val (tag, pkg) = if (name == legacyFolder) {
+            (valueOf(dir, runtime.version) ?: name) to ScriptPackage.fromKey(valueOf(dir, runtime.variant))
         } else {
             InstalledVersion.splitFolderName(name)
         }
@@ -79,12 +81,10 @@ class VersionFolders @Inject constructor(@param:IoDispatcher private val io: Cor
             status = readText(File(dir, profile.status.file))?.let(::parseStatus),
             bodyMd5 = md5(File(dir, runtime.fingerprintFiles[0])),
             tuningMd5 = md5(File(dir, runtime.fingerprintFiles[1])),
-            hasConf = File(dir, config.file).isFile,
+            hasConf = config != null && File(dir, config.file).isFile,
             installedAtMillis = File(dir, profile.entry).lastModified(),
         )
     }
-
-    private fun legacyTag(dir: File): String = valueOf(dir, runtime.version) ?: LEGACY_FOLDER
 
     /** [value]'s `KEY=` line in [dir]'s copy of its file. */
     private fun valueOf(dir: File, value: KeyedValue?): String? {
@@ -109,7 +109,7 @@ class VersionFolders @Inject constructor(@param:IoDispatcher private val io: Cor
 
     suspend fun delete(folder: String): Result<Unit> = withContext(io) {
         runCatching {
-            require(folder != LEGACY_FOLDER) { "the manual install is not managed by the app" }
+            require(folder != legacyFolder) { "the manual install is not managed by the app" }
             val dir = folder(folder)
             require(dir.parentFile == root) { "not a version folder: $dir" }
             check(dir.deleteRecursively()) { "could not delete $dir" }
@@ -119,21 +119,23 @@ class VersionFolders @Inject constructor(@param:IoDispatcher private val io: Cor
     /** Copies the settings file (dropcache.conf) from [from] to [to]. */
     suspend fun copyConf(from: String, to: String): Result<Unit> = withContext(io) {
         runCatching {
-            File(folder(from), config.file).copyTo(File(folder(to), config.file), overwrite = true)
+            val file = requireNotNull(config) { "${profile.id} has no settings file" }.file
+            File(folder(from), file).copyTo(File(folder(to), file), overwrite = true)
             Unit
         }
     }
 
     /** The apps in [folder]'s dropcache.conf, or the script's default when it has no APPS line. */
     suspend fun watchedApps(folder: String): List<String> =
-        readFile(folder, config.file)?.let(ConfEditor::apps) ?: listOf(ConfEditor.DEFAULT_APP)
+        config?.let { readFile(folder, it.file) }?.let(ConfEditor::apps) ?: listOf(ConfEditor.DEFAULT_APP)
 
     /** Writes the APPS line into [folder]'s dropcache.conf, starting it from dropcache.conf.example when missing. */
     suspend fun writeWatchedApps(folder: String, apps: List<String>): Result<Unit> = withContext(io) {
         runCatching {
             val dir = folder(folder)
-            val conf = File(dir, config.file)
-            val base = readText(conf) ?: config.example?.let { readText(File(dir, it)) }.orEmpty()
+            val spec = requireNotNull(config) { "${profile.id} has no settings file" }
+            val conf = File(dir, spec.file)
+            val base = readText(conf) ?: spec.example?.let { readText(File(dir, it)) }.orEmpty()
             conf.writeText(ConfEditor.withApps(base, apps))
         }
     }
@@ -178,10 +180,13 @@ class VersionFolders @Inject constructor(@param:IoDispatcher private val io: Cor
         fun rootName(existingDirs: List<String>, installDir: String): String =
             existingDirs.firstOrNull { it.equals(installDir, ignoreCase = true) } ?: installDir
 
-        /** [name] under the install root [rootName] as the root shell sees it. Both must pass [ShellSafe.isSafeName]. */
-        fun shellPath(rootName: String, name: String): String {
+        /**
+         * [name] under the install root [rootName] as the root shell sees it; [legacyFolder] is the root itself. Both
+         * names must pass [ShellSafe.isSafeName].
+         */
+        fun shellPath(rootName: String, name: String, legacyFolder: String? = LEGACY_FOLDER): String {
             val rootPath = "$SHELL_DOWNLOAD/${requireSafe(rootName)}"
-            return if (name == LEGACY_FOLDER) rootPath else "$rootPath/${requireSafe(name)}"
+            return if (name == legacyFolder) rootPath else "$rootPath/${requireSafe(name)}"
         }
 
         private fun requireSafe(name: String): String =

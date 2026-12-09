@@ -1,0 +1,78 @@
+package jr.brian.thorsm.data.profile
+
+import jr.brian.thorsm.core.ShellSafe
+
+/**
+ * Checks that a profile's names and paths are safe to put in root shell commands and file paths: names are single
+ * safe path segments ([ShellSafe.isSafeName]), runtime paths are absolute and free of shell metacharacters, and ids are
+ * unique. Built-in profiles are checked at startup; a profile loaded from a manifest later must pass the same checks.
+ */
+object ProfileValidator {
+    private val ABSOLUTE_PATH = Regex("""/[A-Za-z0-9._/-]+""")
+    private val SHELL_WORD = Regex("""[A-Za-z0-9._-]+""")
+    private val CONFIG_KEY = Regex("""[A-Za-z_][A-Za-z0-9_]*""")
+    private val ARGS = Regex("""[A-Za-z0-9._ -]+""")
+    private const val PARENT_DIR = ".."
+    private const val ZIP_ROOT_END = "/"
+
+    /** Every problem with [profiles], one line each; empty when all are fine. */
+    fun problems(profiles: List<ScriptProfile>): List<String> {
+        val duplicates = profiles.groupBy { it.id }.filterValues { it.size > 1 }.keys.map { "duplicate profile id $it" }
+        return duplicates + profiles.flatMap(::problems)
+    }
+
+    /** Every problem with [profile], each line starting with its id. */
+    fun problems(profile: ScriptProfile): List<String> = buildList {
+        fun name(what: String, value: String?) {
+            if (value != null && !ShellSafe.isSafeName(value)) add("${profile.id}: $what '$value' is not a safe file name")
+        }
+        fun path(what: String, value: String?) {
+            if (value != null && !isSafeAbsolutePath(value)) add("${profile.id}: $what '$value' is not a safe absolute path")
+        }
+        fun word(what: String, value: String?, pattern: Regex = SHELL_WORD) {
+            if (value != null && !pattern.matches(value)) add("${profile.id}: $what '$value' is not a plain word")
+        }
+
+        name("id", profile.id)
+        name("install folder", profile.installDir)
+        name("legacy folder", profile.legacyFolder)
+        name("entry", profile.entry)
+        if (!profile.zipRoot.endsWith(ZIP_ROOT_END)) add("${profile.id}: zip root '${profile.zipRoot}' must end with /")
+        name("zip root", profile.zipRoot.removeSuffix(ZIP_ROOT_END))
+        profile.launchers.forEach { name("launcher", it) }
+        profile.scriptFiles.forEach { name("script file", it) }
+        profile.userFiles.forEach { name("user file", it) }
+        name("status file", profile.status.file)
+        name("config file", profile.config?.file)
+        name("config example", profile.config?.example)
+        name("report file", profile.reportFile)
+        name("apps list file", profile.appsListFile)
+        name("window file", profile.windowFile)
+        profile.variants.forEach { name("variant", it.key) }
+        if (profile.autoVariant != null && profile.variant(profile.autoVariant) == null) {
+            add("${profile.id}: auto variant '${profile.autoVariant}' is not one of its variants")
+        }
+
+        val runtime = profile.runtime
+        path("runtime folder", runtime.dir)
+        path("boot hook", runtime.bootHook)
+        listOfNotNull(runtime.pidFile, runtime.modeFile, runtime.logFile).forEach { path("runtime file", runtime.path(it)) }
+        runtime.fingerprintFiles.forEach { name("fingerprint file", it) }
+        listOfNotNull(runtime.version, runtime.variant).forEach {
+            name("value file", it.file)
+            word("value key", it.key, CONFIG_KEY)
+        }
+        word("cmdline match", runtime.cmdlineMatch)
+        word("boot match", runtime.bootMatch)
+
+        profile.commands.groupBy { it.id }.filterValues { it.size > 1 }.keys.forEach { add("${profile.id}: duplicate command id $it") }
+        profile.commands.forEach { command ->
+            word("command id", command.id)
+            word("command args", command.args, ARGS)
+            command.launchers.forEach { name("command launcher", it) }
+        }
+    }
+
+    private fun isSafeAbsolutePath(path: String): Boolean =
+        ABSOLUTE_PATH.matches(path) && path.split('/').none { it == PARENT_DIR }
+}

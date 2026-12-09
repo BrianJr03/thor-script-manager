@@ -5,13 +5,12 @@ import jr.brian.thorsm.data.alerts.SeenReleases
 import jr.brian.thorsm.data.github.GitHubReleasesClient
 import jr.brian.thorsm.data.github.Release
 import jr.brian.thorsm.data.install.VersionInstaller
+import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.script.ScriptPackage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import javax.inject.Inject
-import javax.inject.Singleton
 
 data class ReleasesState(
     val releases: List<Release> = emptyList(),
@@ -22,12 +21,12 @@ data class ReleasesState(
 
 data class InstallProgress(val tag: String, val pkg: ScriptPackage, val bytes: Long, val total: Long)
 
-/** GitHub releases (fetched on demand) and the install in progress. */
-@Singleton
-class ReleasesRepository @Inject constructor(
+/** One profile's GitHub releases (fetched on demand) and the install in progress. */
+class ReleasesRepository(
+    private val profile: ScriptProfile,
     private val github: GitHubReleasesClient,
     private val installer: VersionInstaller,
-    private val seen: SeenReleases,
+    val seen: SeenReleases,
 ) {
     private val _state = MutableStateFlow(ReleasesState())
     val state: StateFlow<ReleasesState> = _state.asStateFlow()
@@ -35,7 +34,7 @@ class ReleasesRepository @Inject constructor(
     suspend fun load(force: Boolean = false) {
         if (_state.value.loading || (!force && _state.value.releases.isNotEmpty())) return
         _state.update { it.copy(loading = true, error = null) }
-        github.releases()
+        github.releases(profile)
             .onSuccess { list ->
                 _state.update { it.copy(releases = list, loading = false) }
                 seen.markSeen(list)

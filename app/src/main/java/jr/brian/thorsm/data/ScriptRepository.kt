@@ -6,8 +6,6 @@ import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.history.RunHistoryStore
 import jr.brian.thorsm.data.install.VersionFolders
-import jr.brian.thorsm.data.meminfo.MemInfo
-import jr.brian.thorsm.data.meminfo.MemInfoReader
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
@@ -15,10 +13,7 @@ import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.root.RootShell
 import jr.brian.thorsm.data.script.CommandLines
 import jr.brian.thorsm.data.script.RuntimeProbe
-import jr.brian.thorsm.data.script.ScriptFiles
 import jr.brian.thorsm.data.script.StatusFile
-import jr.brian.thorsm.data.settings.SettingsStore
-import jr.brian.thorsm.di.AppScope
 import jr.brian.thorsm.domain.ActiveResolver
 import jr.brian.thorsm.domain.ActiveSource
 import jr.brian.thorsm.domain.ActiveState
@@ -31,7 +26,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -39,8 +33,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** Everything both screens show about the script. One instance, so the top and bottom screens stay in sync. */
 data class ScriptSnapshot(
@@ -120,16 +112,18 @@ data class LogText(val text: String, val fromRoot: Boolean)
 
 data class ReportText(val folder: String, val text: String, val timeMillis: Long)
 
-@Singleton
-class ScriptRepository @Inject constructor(
+/**
+ * One script profile's versions, state and commands. One instance per profile ([ScriptRepositories]), shared by both
+ * screens so they stay in sync.
+ */
+class ScriptRepository(
     private val root: RootShell,
     private val folders: VersionFolders,
     private val history: RunHistoryStore,
-    private val memInfoReader: MemInfoReader,
-    private val settings: SettingsStore,
-    @param:AppScope private val scope: CoroutineScope,
+    private val scope: CoroutineScope,
 ) {
     private val resolver = ActiveResolver()
+    private val probeCommand = RuntimeProbe.command(folders.profile.runtime)
     private val commandLock = Mutex()
     private val refreshLock = Mutex()
     private var watchJob: Job? = null
@@ -139,11 +133,6 @@ class ScriptRepository @Inject constructor(
 
     private val _state = MutableStateFlow(ScriptSnapshot(profile = folders.profile))
     val state: StateFlow<ScriptSnapshot> = _state.asStateFlow()
-
-    private val _memory = MutableStateFlow<List<MemInfo>>(emptyList())
-
-    /** Recent /proc/meminfo readings, oldest first, sampled while anything collects this flow. */
-    val memory: StateFlow<List<MemInfo>> = _memory.asStateFlow()
 
     private val _report = MutableStateFlow<ReportText?>(null)
     val report: StateFlow<ReportText?> = _report.asStateFlow()
@@ -157,17 +146,6 @@ class ScriptRepository @Inject constructor(
                 }
             }
         }
-        scope.launch {
-            combine(
-                _memory.subscriptionCount.map { it > 0 }.distinctUntilChanged(),
-                settings.settings.map { it.livePollSeconds }.distinctUntilChanged(),
-            ) { watched, seconds -> watched to seconds }.collectLatest { (watched, seconds) ->
-                while (watched) {
-                    memInfoReader.read()?.let { reading -> _memory.update { (it + reading).takeLast(MEMORY_SAMPLES) } }
-                    delay(seconds * MILLIS_PER_SECOND)
-                }
-            }
-        }
     }
 
     suspend fun refresh() = refreshLock.withLock {
@@ -175,7 +153,7 @@ class ScriptRepository @Inject constructor(
         val rootOk = root.isAvailable()
         val versions = if (granted) folders.scan() else emptyList()
         val probe = if (rootOk) {
-            root.exec(RuntimeProbe.COMMAND).getOrNull()?.let(RuntimeProbe::parse)
+            root.exec(probeCommand).getOrNull()?.let(RuntimeProbe::parse)
         } else {
             null
         }
@@ -292,8 +270,9 @@ class ScriptRepository @Inject constructor(
 
     /** The running copy's log through root, else the last 25 lines in the active (or last run) folder's status file. */
     suspend fun readLog(): Result<LogText> {
-        if (root.isAvailable()) {
-            root.readFile(ScriptFiles.RUN_LOG).getOrNull()?.takeIf { it.isNotBlank() }?.let {
+        val logFile = profile.runtime.logFile
+        if (logFile != null && root.isAvailable()) {
+            root.readFile(profile.runtime.path(logFile)).getOrNull()?.takeIf { it.isNotBlank() }?.let {
                 return Result.success(LogText(it, fromRoot = true))
             }
         }
@@ -307,7 +286,7 @@ class ScriptRepository @Inject constructor(
     }
 
     suspend fun loadReport(folder: String): ReportText? {
-        val text = folders.readFile(folder, ScriptFiles.REPORT) ?: return null
+        val text = profile.reportFile?.let { folders.readFile(folder, it) } ?: return null
         return ReportText(folder, text, System.currentTimeMillis()).also { _report.value = it }
     }
 
@@ -327,7 +306,5 @@ class ScriptRepository @Inject constructor(
         const val STATE_POLL_MS = 5_000L
         const val MANUAL_POLL_MS = 2_000L
         const val MANUAL_WATCH_MS = 10 * 60_000L
-        const val MEMORY_SAMPLES = 120
-        const val MILLIS_PER_SECOND = 1_000L
     }
 }

@@ -25,23 +25,34 @@ data class RuntimeProbe(
 
         /**
          * One `echo` that prints all fields on a single `|`-separated line (PServerBinder returns only the first line).
-         * Reads only; changes nothing. The two MD5s are of [RuntimeSpec.fingerprintFiles] in order.
+         * Reads only; changes nothing. The two MD5s are of the first two [RuntimeSpec.fingerprintFiles]. A field the
+         * profile has no file or match for prints empty, which [parse] reads as unknown.
          */
         fun command(runtime: RuntimeSpec): String = buildString {
-            val pid = "$(cat ${runtime.path(requireNotNull(runtime.pidFile))} 2>/dev/null)"
-            val (first, second) = runtime.fingerprintFiles
+            val pid = runtime.pidFile?.let { "$(cat ${runtime.path(it)} 2>/dev/null)" }
+            val match = runtime.cmdlineMatch
+            val fingerprints = runtime.fingerprintFiles
             append("echo \"")
             append("version=${keyedValue(runtime, runtime.version)}|")
             append("tuning=${keyedValue(runtime, runtime.variant)}|")
-            append("pid=$pid|")
+            append("pid=${pid.orEmpty()}|")
             // grep -c prints 1 when the pid's command line is the script, 0 (or nothing) otherwise.
-            append("running=$(grep -c ${requireNotNull(runtime.cmdlineMatch)} /proc/$pid/cmdline 2>/dev/null)|")
-            append("mode=$(cat ${runtime.path(requireNotNull(runtime.modeFile))} 2>/dev/null)|")
-            append("autostart=$(grep -c ${requireNotNull(runtime.bootMatch)} ${requireNotNull(runtime.bootHook)} 2>/dev/null)|")
-            append("body_md5=$(md5sum ${runtime.path(first)} 2>/dev/null | cut -c1-32)|")
-            append("tuning_md5=$(md5sum ${runtime.path(second)} 2>/dev/null | cut -c1-32)")
+            append("running=${if (pid != null && match != null) "$(grep -c $match /proc/$pid/cmdline 2>/dev/null)" else ""}|")
+            append("mode=${runtime.modeFile?.let { "$(cat ${runtime.path(it)} 2>/dev/null)" }.orEmpty()}|")
+            append("autostart=${bootCount(runtime)}|")
+            append("body_md5=${md5(runtime, fingerprints.getOrNull(0))}|")
+            append("tuning_md5=${md5(runtime, fingerprints.getOrNull(1))}")
             append("\"")
         }
+
+        private fun bootCount(runtime: RuntimeSpec): String {
+            val match = runtime.bootMatch ?: return ""
+            val hook = runtime.bootHook ?: return ""
+            return "$(grep -c $match $hook 2>/dev/null)"
+        }
+
+        private fun md5(runtime: RuntimeSpec, file: String?): String =
+            if (file == null) "" else "$(md5sum ${runtime.path(file)} 2>/dev/null | cut -c1-32)"
 
         private fun keyedValue(runtime: RuntimeSpec, value: KeyedValue?): String =
             if (value == null) "" else "$(grep -m1 '^${value.key}=' ${runtime.path(value.file)} 2>/dev/null | cut -d= -f2)"

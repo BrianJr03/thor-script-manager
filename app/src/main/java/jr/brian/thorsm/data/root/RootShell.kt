@@ -7,6 +7,8 @@ import jr.brian.thorsm.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,12 +36,22 @@ class RootShell @Inject constructor(
             ?: Result.failure(RootUnavailableException(VendorRootShell.lastError))
     }
 
-    /** A script file holding [command], named by its hash so repeated commands (the state probe) reuse it. */
+    /**
+     * A script file holding [command], named by the SHA-256 of its text ([scriptName]), so repeated commands (the state
+     * probe) reuse it and two different commands, from any profile, never share a file. A new file is written next to
+     * its final name and renamed into place, so a command running in parallel never reads half a script.
+     */
     private fun scriptFor(command: String): File {
-        val file = File(context.filesDir, "$SCRIPT_DIR/${Integer.toHexString(command.hashCode())}.sh")
+        val dir = File(context.filesDir, SCRIPT_DIR).apply { mkdirs() }
+        val file = File(dir, scriptName(command))
         if (!file.isFile || file.readText() != command) {
-            file.parentFile?.mkdirs()
-            file.writeText(command)
+            val partial = File.createTempFile(file.name, PARTIAL_SUFFIX, dir)
+            partial.writeText(command)
+            if (!partial.renameTo(file)) {
+                partial.delete()
+                // Another call wrote the same name first; its content is the same command.
+                if (!file.isFile) throw IOException("cannot write $file")
+            }
         }
         return file
     }
@@ -68,16 +80,25 @@ class RootShell @Inject constructor(
         return Result.success(text.toString())
     }
 
-    private companion object {
+    companion object {
+        private const val SCRIPT_SUFFIX = ".sh"
+        private const val PARTIAL_SUFFIX = ".partial"
+        private const val SHA_256 = "SHA-256"
+
+        /** The file name for [command]'s script: the hex SHA-256 of its UTF-8 text. */
+        fun scriptName(command: String): String =
+            MessageDigest.getInstance(SHA_256).digest(command.toByteArray()).joinToString("") { "%02x".format(it) } +
+                SCRIPT_SUFFIX
+
         /** Commands up to this length go to PServerBinder as they are; longer ones run from a script file. */
-        const val MAX_INLINE = 240
-        const val SCRIPT_DIR = "root"
+        private const val MAX_INLINE = 240
+        private const val SCRIPT_DIR = "root"
 
         /** ASCII record separator: never in the script's files or logs. */
-        const val SEPARATOR = '\u001e'
-        const val SEPARATOR_OCTAL = "036"
+        private const val SEPARATOR = '\u001e'
+        private const val SEPARATOR_OCTAL = "036"
         /** Below PServerBinder's 65535-character reply for the script's ASCII logs. */
-        const val CHUNK_BYTES = 60_000L
+        private const val CHUNK_BYTES = 60_000L
     }
 }
 

@@ -1,0 +1,84 @@
+package jr.brian.thorsm.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import dagger.hilt.android.qualifiers.ApplicationContext
+import jr.brian.thorsm.data.alerts.SeenReleases
+import jr.brian.thorsm.data.github.GitHubReleasesClient
+import jr.brian.thorsm.data.history.RunHistoryStore
+import jr.brian.thorsm.data.install.VersionFolders
+import jr.brian.thorsm.data.install.VersionInstaller
+import jr.brian.thorsm.data.profile.ActiveProfileStore
+import jr.brian.thorsm.data.profile.ProfileRegistry
+import jr.brian.thorsm.data.profile.ScriptProfile
+import jr.brian.thorsm.data.root.RootShell
+import jr.brian.thorsm.di.AppScope
+import jr.brian.thorsm.di.IoDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Everything that belongs to one script profile: its folders, history, releases and the repository screens use. */
+class ProfileServices(
+    val profile: ScriptProfile,
+    val folders: VersionFolders,
+    val history: RunHistoryStore,
+    val releases: ReleasesRepository,
+    val scripts: ScriptRepository,
+)
+
+/**
+ * One [T] per profile id, made by [create] on first use and kept for the app's life. Ids the registry doesn't know are
+ * refused.
+ */
+class PerProfile<T : Any>(
+    private val registry: ProfileRegistry,
+    private val activeProfile: ActiveProfileStore,
+    private val create: (ScriptProfile) -> T,
+) {
+    private val made = mutableMapOf<String, T>()
+
+    /** [profileId]'s instance. Throws for an id the registry doesn't know. */
+    fun get(profileId: String): T = synchronized(made) {
+        made.getOrPut(profileId) {
+            create(requireNotNull(registry.get(profileId)) { "unknown script profile $profileId" })
+        }
+    }
+
+    /** The selected profile's instance. */
+    val active: T get() = get(activeProfile.activeId)
+}
+
+/**
+ * One [ProfileServices] per profile, so both screens (and the background release check) share one [ScriptRepository]
+ * per script.
+ */
+@Singleton
+class ScriptRepositories @Inject constructor(
+    @ApplicationContext context: Context,
+    registry: ProfileRegistry,
+    activeProfile: ActiveProfileStore,
+    store: DataStore<Preferences>,
+    root: RootShell,
+    github: GitHubReleasesClient,
+    @IoDispatcher io: CoroutineDispatcher,
+    @AppScope scope: CoroutineScope,
+) {
+    private val services = PerProfile(registry, activeProfile) { profile ->
+        val folders = VersionFolders(io, profile)
+        val history = RunHistoryStore(store, profile)
+        val installer = VersionInstaller(context, github, folders, io)
+        val releases = ReleasesRepository(profile, github, installer, SeenReleases(store, profile.id))
+        ProfileServices(profile, folders, history, releases, ScriptRepository(root, folders, history, scope))
+    }
+
+    /** [profileId]'s services. Throws for an id the registry doesn't know. */
+    fun get(profileId: String): ProfileServices = services.get(profileId)
+
+    /** The selected profile's services. */
+    val active: ProfileServices get() = services.active
+
+    fun repository(profileId: String): ScriptRepository = get(profileId).scripts
+}

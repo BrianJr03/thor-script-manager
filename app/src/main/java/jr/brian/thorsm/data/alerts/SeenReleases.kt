@@ -3,29 +3,26 @@ package jr.brian.thorsm.data.alerts
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.longPreferencesKey
 import jr.brian.thorsm.data.github.Release
+import jr.brian.thorsm.data.settings.ProfileKeys
 import kotlinx.coroutines.flow.first
 import java.time.Instant
-import javax.inject.Inject
-import javax.inject.Singleton
 
-/** Which AynRamScript releases are no longer new: everything published up to the newest one seen in Versions or alerted. */
-@Singleton
-class SeenReleases @Inject constructor(private val store: DataStore<Preferences>) {
+/**
+ * Which of a profile's releases are no longer new: everything published up to the newest one seen in Versions or
+ * alerted. One per profile.
+ */
+class SeenReleases(private val store: DataStore<Preferences>, profileId: String) {
+    private val seenUpToKey = ProfileKeys(profileId).releaseSeenUpTo
 
     /** Publish time of the newest release seen, or null before the first list was ever loaded. */
-    suspend fun seenUpTo(): Instant? = store.data.first()[SEEN_UP_TO]?.let(Instant::ofEpochMilli)
+    suspend fun seenUpTo(): Instant? = store.data.first()[seenUpToKey]?.let(Instant::ofEpochMilli)
 
     suspend fun markSeen(releases: List<Release>) {
         val newest = releases.mapNotNull { it.publishedAt }.maxOrNull() ?: return
         store.edit { prefs ->
-            if (newest.toEpochMilli() > (prefs[SEEN_UP_TO] ?: Long.MIN_VALUE)) prefs[SEEN_UP_TO] = newest.toEpochMilli()
+            if (newest.toEpochMilli() > (prefs[seenUpToKey] ?: Long.MIN_VALUE)) prefs[seenUpToKey] = newest.toEpochMilli()
         }
-    }
-
-    private companion object {
-        val SEEN_UP_TO = longPreferencesKey("script_release_seen_up_to")
     }
 }
 
