@@ -13,20 +13,21 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import jr.brian.thorsm.MainActivity
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.AppLog
-import jr.brian.thorsm.data.ReleasesRepository
 import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.github.GitHubReleasesClient
 import jr.brian.thorsm.data.github.Release
+import jr.brian.thorsm.data.profile.ProfileRegistry
 import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.settings.SettingsStore
 import jr.brian.thorsm.ui.top.TopSection
 import kotlinx.coroutines.flow.first
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Checks the selected script's releases and posts a notification for any published since the newest one already seen.
- * Per-profile checks for every script come with the release alerts ticket.
+ * Checks the releases of every script with release alerts on, and posts one notification per script for any published
+ * since the newest one that script has seen (see [checkReleases]).
  */
 @Singleton
 class ScriptReleaseAlerts @Inject constructor(
@@ -34,24 +35,31 @@ class ScriptReleaseAlerts @Inject constructor(
     private val github: GitHubReleasesClient,
     private val repositories: ScriptRepositories,
     private val settings: SettingsStore,
+    private val registry: ProfileRegistry,
 ) {
-    suspend fun check(): Result<Unit> {
-        val services = repositories.active
-        return check(services.releases, services.profile)
+    private val steps = object : ReleaseCheckSteps {
+        override suspend fun alertsOn(profile: ScriptProfile): Boolean = settings.settingsFor(profile.id).first().releaseAlerts
+
+        override suspend fun fetch(profile: ScriptProfile): Result<List<Release>> =
+            github.releases(profile)
+                .onSuccess { AppLog.i(TAG) { "checked ${it.size} releases for ${profile.id}" } }
+                .onFailure { AppLog.w(TAG, it) { "release check failed for ${profile.id}" } }
+
+        override suspend fun seenUpTo(profile: ScriptProfile): Instant? = repositories.get(profile.id).releases.seen.seenUpTo()
+
+        // Versions shows the new list without fetching it again; this also marks it seen.
+        override suspend fun offer(profile: ScriptProfile, releases: List<Release>) =
+            repositories.get(profile.id).releases.offer(releases)
+
+        override fun notify(profile: ScriptProfile, fresh: List<Release>, notificationId: Int) =
+            postAlert(profile, fresh, notificationId)
     }
 
-    private suspend fun check(releases: ReleasesRepository, profile: ScriptProfile): Result<Unit> =
-        github.releases(profile).map { list ->
-            val fresh = newReleases(list, releases.seen.seenUpTo())
-            AppLog.i(TAG) { "checked ${list.size} releases, ${fresh.size} new" }
-            if (fresh.isNotEmpty() && settings.settingsFor(profile.id).first().releaseAlerts) notify(fresh)
-            // Versions shows the new list without fetching it again; this also marks it seen.
-            releases.offer(list)
-        }.onFailure { AppLog.w(TAG, it) { "release check failed for ${profile.id}" } }
+    suspend fun check(): Result<Unit> = checkReleases(registry.profiles, steps)
 
-    private fun notify(fresh: List<Release>) {
+    private fun postAlert(profile: ScriptProfile, fresh: List<Release>, notificationId: Int) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            AppLog.w(TAG) { "notifications not allowed, skipping alert" }
+            AppLog.w(TAG) { "notifications not allowed, skipping alert for ${profile.id}" }
             return
         }
         val manager = NotificationManagerCompat.from(context)
@@ -61,24 +69,24 @@ class ScriptReleaseAlerts @Inject constructor(
         )
         val open = PendingIntent.getActivity(
             context,
-            0,
-            MainActivity.openSectionIntent(context, TopSection.VERSIONS),
+            // One request code per script, so each alert keeps its own script in the intent.
+            notificationId,
+            MainActivity.openSectionIntent(context, TopSection.VERSIONS, profile.id),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val newest = fresh.first()
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_release)
-            .setContentTitle(context.getString(R.string.notif_release_title, newest.tag))
+            .setContentTitle(context.getString(R.string.notif_release_title, profile.name, newest.tag))
             .setContentText(context.resources.getQuantityString(R.plurals.notif_release_body, fresh.size, fresh.size))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        manager.notify(NOTIFICATION_ID, notification)
+        manager.notify(notificationId, notification)
     }
 
     private companion object {
         const val TAG = "ReleaseAlerts"
         const val CHANNEL_ID = "script_releases"
-        const val NOTIFICATION_ID = 1
     }
 }
