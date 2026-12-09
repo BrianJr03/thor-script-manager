@@ -140,9 +140,13 @@ fun GamesNoteRoute(profileId: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Brings the top screen forward on Active, the way a release alert opens Browse, with the games picker taking focus. */
+/**
+ * Brings the top screen forward on Active, the way a release alert opens Browse, with the games picker taking focus.
+ * On the top screen's display: started from the bottom screen's context, it would otherwise move there.
+ */
 private fun openActive(context: Context) {
-    runCatching { context.startActivity(MainActivity.openSectionIntent(context, TopSection.ACTIVE, gamesPicker = true)) }
+    val intent = MainActivity.openSectionIntent(context, TopSection.ACTIVE, gamesPicker = true)
+    runCatching { MainActivity.startOnTopScreen(context, intent) }
         .onFailure { AppLog.w(NOTE_TAG, it) { "cannot open Active for the games" } }
 }
 

@@ -161,9 +161,18 @@ class MainActivity : ComponentActivity() {
         private const val EXTRA_GAMES_PICKER = "jr.brian.thorsm.extra.GAMES_PICKER"
 
         /**
+         * Starts [intent] (one of ThorSM's screens) on the top screen, the default display, also from the bottom screen:
+         * without a display Android starts it, or moves the running one, onto the caller's display.
+         */
+        fun startOnTopScreen(context: Context, intent: Intent) {
+            val options = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
+            context.startActivity(intent, options.toBundle())
+        }
+
+        /**
          * Opens ThorSM on [section] (or brings it forward and goes there). For Browse, [browseProfileId] names the script
          * whose page to show; the active script stays as it is. With [gamesPicker], a games picker opens there and keeps
-         * the focus ([SectionRequest.gamesPicker]).
+         * the focus ([SectionRequest.gamesPicker]). From the bottom screen, start it with [startOnTopScreen].
          */
         fun openSectionIntent(
             context: Context,

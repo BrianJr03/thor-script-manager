@@ -84,10 +84,9 @@ class PanelActivity : ComponentActivity() {
 
     private fun returnFocusToTop() {
         runCatching {
-            val opts = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
-            startActivity(
+            MainActivity.startOnTopScreen(
+                this,
                 Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
-                opts.toBundle(),
             )
         }.onFailure { AppLog.w(TAG, it) { "cannot return focus to the top screen" } }
     }
