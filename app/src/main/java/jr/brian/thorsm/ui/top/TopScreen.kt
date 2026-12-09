@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -107,11 +108,16 @@ fun TopScreen(
     var focusPaneSoon by remember { mutableIntStateOf(0) }
     val motion = ThorSmTheme.motion
 
-    fun go(section: TopSection) {
-        if (section == current) return
-        tracker.lastInPane = null
-        chosen = section
+    // The rail keeps the first `::go` it gets, so [go] reads the shown section through [select], never [current].
+    val shownSection = rememberUpdatedState(current)
+    val select = remember {
+        SectionSelect({ shownSection.value }) { section ->
+            tracker.lastInPane = null
+            chosen = section
+        }
     }
+
+    fun go(section: TopSection) = select.select(section)
     fun focusRail() {
         runCatching { railFocus.getValue(current).requestFocus() }
     }
