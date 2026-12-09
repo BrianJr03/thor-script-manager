@@ -13,7 +13,6 @@ import jr.brian.thorsm.data.github.Release
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.meminfo.MemInfoReader
 import jr.brian.thorsm.data.script.ScriptPackage
-import jr.brian.thorsm.data.settings.DefaultPackage
 import jr.brian.thorsm.data.settings.SettingsStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -107,11 +106,10 @@ class VersionsViewModel @Inject constructor(
     private suspend fun openInstall(release: Release) {
         val available = ScriptPackage.entries.filter { it in release.assets }
         if (available.isEmpty()) return
-        val byRam = ScriptPackage.forMemTotal(local.value.memTotalKb)
-        val preferred = when (settings.settings.first().defaultPackage) {
-            DefaultPackage.AUTO -> ScriptPackage.AUTO
-            DefaultPackage.MATCH_RAM -> byRam
-        }
+        val memTotalKb = local.value.memTotalKb
+        val byRam = ScriptPackage.forMemTotal(memTotalKb)
+        val defaultPackage = settings.settings.first().defaultPackage
+        val preferred = ScriptPackage.fromKey(defaultPackage.variantKey(folders.profile, memTotalKb)) ?: ScriptPackage.AUTO
         val selected = preferred.takeIf { it in available } ?: available.first()
         local.update { it.copy(install = InstallDialog(release, selected, byRam, folders.root.name)) }
     }

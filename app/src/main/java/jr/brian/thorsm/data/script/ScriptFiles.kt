@@ -1,52 +1,55 @@
 package jr.brian.thorsm.data.script
 
-/** File names and fixed paths used by AynRamScript (see dropcache_ctl.sh). */
-object ScriptFiles {
-    /** The folder inside every release zip. */
-    const val ZIP_ROOT = "AYNRAMSCRIPT/"
+import jr.brian.thorsm.data.profile.AynRamScriptProfile
 
-    const val CTL = "dropcache_ctl.sh"
-    const val BODY = "dropcache_body.sh"
-    const val TUNING = "dropcache_tuning.sh"
-    const val CONF = "dropcache.conf"
-    const val CONF_EXAMPLE = "dropcache.conf.example"
-    const val STATUS = "dropcache_status.txt"
-    const val REPORT = "dropcache_report.txt"
-    const val APPS = "dropcache_apps.txt"
+/**
+ * AynRamScript's file names and fixed paths, read from [AynRamScriptProfile]. Kept as named values for the commands and
+ * screens that still speak AynRamScript; new code reads the profile.
+ */
+object ScriptFiles {
+    private val profile = AynRamScriptProfile
+    private val runtime = profile.runtime
+
+    /** The folder inside every release zip. */
+    val ZIP_ROOT: String = profile.zipRoot
+
+    val CTL: String = profile.entry
+    val BODY: String = runtime.fingerprintFiles[0]
+    val TUNING: String = runtime.fingerprintFiles[1]
+    val CONF: String = requireNotNull(profile.config).file
+    val CONF_EXAMPLE: String = requireNotNull(profile.config?.example)
+    val STATUS: String = profile.status.file
+    val REPORT: String = requireNotNull(profile.reportFile)
+    val APPS: String = requireNotNull(profile.appsListFile)
 
     /** AynRamScript's own app window (8.5 and later). While it is shipped, `start` opens it and waits for it. */
-    const val PICKER = "dropcache_picker.dex"
+    val PICKER: String = requireNotNull(profile.windowFile)
 
-    const val RUN_PLUS = "dropcache_run_plus.sh"
-    const val RUN = "dropcache_run.sh"
-    const val RUN_BASIC = "dropcache_run_basic.sh"
-    const val STOP = "dropcache_stop.sh"
-    const val REPORT_LAUNCHER = "dropcache_report.sh"
-    const val APPS_LAUNCHER = "dropcache_apps.sh"
-    const val AUTOSTART_ON = "dropcache_autostart_on.sh"
-    const val AUTOSTART_OFF = "dropcache_autostart_off.sh"
-    const val UNINSTALL = "dropcache_uninstall.sh"
+    val RUN_PLUS: String = profile.launchers[0]
+    val RUN: String = profile.launchers[1]
+    val RUN_BASIC: String = profile.launchers[2]
+    val STOP: String = profile.launchers[3]
+    val REPORT_LAUNCHER: String = profile.launchers[4]
+    val APPS_LAUNCHER: String = profile.launchers[5]
+    val AUTOSTART_ON: String = profile.launchers[6]
+    val AUTOSTART_OFF: String = profile.launchers[7]
+    val UNINSTALL: String = profile.launchers[8]
 
-    /**
-     * The 2-line launchers the user picks in Run script as Root. The only files the installer rewrites. Up to 8.5 a
-     * release ships all but [RUN_BASIC]; 8.6 ships [RUN_PLUS], [RUN_BASIC], [STOP], [REPORT_LAUNCHER] and [UNINSTALL].
-     */
-    val LAUNCHERS = listOf(
-        RUN_PLUS, RUN, RUN_BASIC, STOP, REPORT_LAUNCHER, APPS_LAUNCHER, AUTOSTART_ON, AUTOSTART_OFF, UNINSTALL,
-    )
+    /** The 2-line launchers the user picks in Run script as Root. The only files the installer rewrites. */
+    val LAUNCHERS: List<String> = profile.launchers
 
     /** The script itself. Never modified. */
-    val UNTOUCHED = setOf(CTL, BODY, TUNING)
+    val UNTOUCHED: Set<String> = profile.scriptFiles.toSet()
 
     /** Files that belong to the user, kept when a version is reinstalled. */
-    val USER_FILES = setOf(CONF, STATUS, REPORT, APPS)
+    val USER_FILES: Set<String> = profile.userFiles.toSet()
 
     // The running copy (root only).
-    const val RUN_DIR = "/data/local/tmp"
-    const val RUN_BODY = "$RUN_DIR/$BODY"
-    const val RUN_TUNING = "$RUN_DIR/$TUNING"
-    const val RUN_LOG = "$RUN_DIR/dropcache_log.txt"
-    const val RUN_LOCK_PID = "$RUN_DIR/dropcache.lock/pid"
-    const val RUN_MODE = "$RUN_DIR/dropcache.mode"
-    const val BOOT_FILE = "/data/boot_start.sh"
+    val RUN_DIR: String = runtime.dir
+    val RUN_BODY: String = runtime.path(BODY)
+    val RUN_TUNING: String = runtime.path(TUNING)
+    val RUN_LOG: String = runtime.path(requireNotNull(runtime.logFile))
+    val RUN_LOCK_PID: String = runtime.path(requireNotNull(runtime.pidFile))
+    val RUN_MODE: String = runtime.path(requireNotNull(runtime.modeFile))
+    val BOOT_FILE: String = requireNotNull(runtime.bootHook)
 }

@@ -2,23 +2,24 @@ package jr.brian.thorsm.data.script
 
 import androidx.annotation.StringRes
 import jr.brian.thorsm.R
+import jr.brian.thorsm.data.profile.AynRamScriptProfile
+import jr.brian.thorsm.data.profile.AynRamScriptVariants
+import jr.brian.thorsm.data.profile.ScriptVariant
 
-/** The four release packages. [key] is the asset suffix (`AynRamScript-<key>.zip`) and the TUNING= value. */
-enum class ScriptPackage(val key: String, @param:StringRes val labelRes: Int) {
-    AUTO("auto", R.string.package_auto),
-    GB16("16gb", R.string.package_16gb),
-    GB12("12gb", R.string.package_12gb),
-    GB8("8gb", R.string.package_8gb);
+/** AynRamScript's release packages, one per [AynRamScriptProfile] variant. [key] is the asset suffix and TUNING= value. */
+enum class ScriptPackage(val variant: ScriptVariant, @param:StringRes val labelRes: Int) {
+    AUTO(AynRamScriptVariants.AUTO, R.string.package_auto),
+    GB16(AynRamScriptVariants.GB16, R.string.package_16gb),
+    GB12(AynRamScriptVariants.GB12, R.string.package_12gb),
+    GB8(AynRamScriptVariants.GB8, R.string.package_8gb);
+
+    val key: String get() = variant.key
 
     companion object {
         fun fromKey(key: String?): ScriptPackage? = entries.firstOrNull { it.key == key }
 
-        /** The package the `auto` tuning would pick for this MemTotal (same limits as dropcache_tuning.sh). */
-        fun forMemTotal(memTotalKb: Long): ScriptPackage = when {
-            memTotalKb <= 0 -> AUTO
-            memTotalKb < 10_000_000 -> GB8
-            memTotalKb < 14_000_000 -> GB12
-            else -> GB16
-        }
+        /** The package the `auto` tuning would pick for this MemTotal (the variants' RAM ranges). */
+        fun forMemTotal(memTotalKb: Long): ScriptPackage =
+            fromKey(AynRamScriptProfile.variantForMemTotal(memTotalKb)) ?: AUTO
     }
 }

@@ -1,0 +1,116 @@
+package jr.brian.thorsm.data.profile
+
+/**
+ * Everything ThorSM needs to know about one root shell script: where its releases are, how a release zip is laid out,
+ * which files are launchers, which belong to the user, and how to tell what is installed and running.
+ *
+ * Plain data with no Android types, shaped so a `thorsm.json` manifest can map onto it later. File names are bare
+ * names inside a version folder unless the doc says otherwise.
+ */
+data class ScriptProfile(
+    val id: String,
+    val name: String,
+    /** GitHub `owner/name` that publishes the releases. */
+    val repo: String,
+    /** Release asset name with a `{variant}` placeholder, e.g. `AynRamScript-{variant}.zip`. See [variantKeyOf]. */
+    val assetPattern: String,
+    /** The folder inside every release zip, with a trailing `/`. Its contents are installed flat. */
+    val zipRoot: String,
+    /** The install root under Download: `Download/<installDir>/<tag>-<variant>/`. Matched case-insensitively. */
+    val installDir: String,
+    /** A manual install whose files sit right in the install root shows up as this folder name, if set. */
+    val legacyFolder: String?,
+    val variants: List<ScriptVariant>,
+    /** The variant that picks its own limits on the device; chosen when the RAM is unknown. */
+    val autoVariant: String?,
+    /** The control script every launcher and command runs. */
+    val entry: String,
+    /** The 2-line files the user picks in Run script as Root. The only files the installer rewrites. */
+    val launchers: List<String>,
+    /** The script itself. Never modified. */
+    val scriptFiles: List<String>,
+    /** Files that belong to the user, kept when a version is reinstalled. */
+    val userFiles: List<String>,
+    val status: StatusSpec,
+    val config: ConfigSpec?,
+    /** Written by the report command. */
+    val reportFile: String?,
+    /** Written by the apps command: the installed packages, for the watched-apps picker. */
+    val appsListFile: String?,
+    /** While a version folder ships this file, `start` opens the script's own window and waits for it. */
+    val windowFile: String?,
+    val runtime: RuntimeSpec,
+) {
+    /**
+     * The variant an asset name stands for, matched the way ThorSM always has: the name must end with the text after
+     * `{variant}` in [assetPattern], and the variant is what follows the last separator (the character before
+     * `{variant}`) in front of that, or all of it when the pattern starts with `{variant}`. The prefix itself isn't
+     * checked, since some releases put the tag in it (`AynRamScript-8.0-16gb.zip`).
+     */
+    fun variantKeyOf(assetName: String): String? {
+        val placeholder = assetPattern.indexOf(VARIANT_PLACEHOLDER)
+        if (placeholder < 0) return null
+        val suffix = assetPattern.substring(placeholder + VARIANT_PLACEHOLDER.length)
+        if (!assetName.endsWith(suffix)) return null
+        val stem = assetName.removeSuffix(suffix)
+        val key = if (placeholder == 0) stem else stem.substringAfterLast(assetPattern[placeholder - 1])
+        return variants.firstOrNull { it.key == key }?.key
+    }
+
+    /** The variant whose RAM range holds [memTotalKb], or [autoVariant] when the RAM is unknown or nothing matches. */
+    fun variantForMemTotal(memTotalKb: Long): String? {
+        if (memTotalKb <= 0) return autoVariant
+        return variants.firstOrNull { it.match?.matches(memTotalKb) == true }?.key ?: autoVariant
+    }
+
+    fun variant(key: String?): ScriptVariant? = variants.firstOrNull { it.key == key }
+
+    private companion object {
+        const val VARIANT_PLACEHOLDER = "{variant}"
+    }
+}
+
+/** One release package. [match] is null for a variant that isn't tied to the hardware (like `auto`). */
+data class ScriptVariant(val key: String, val label: String, val match: VariantMatch?)
+
+/** A hardware range a variant is built for. [minRamKb] is inclusive and [maxRamKb] exclusive (MemTotal, in kB). */
+data class VariantMatch(val minRamKb: Long? = null, val maxRamKb: Long? = null) {
+    fun matches(memTotalKb: Long): Boolean =
+        (minRamKb == null || memTotalKb >= minRamKb) && (maxRamKb == null || memTotalKb < maxRamKb)
+}
+
+data class StatusSpec(val file: String, val format: StatusFormat)
+
+enum class StatusFormat {
+    /** dropcache_status.txt: a title line, `<time>  <state>`, `autostart: on|off`, then the last lines of the log. */
+    AYNRAMSCRIPT,
+}
+
+/** The user's `KEY=value` settings file, and the example it starts from. */
+data class ConfigSpec(val file: String, val example: String?)
+
+/** A `KEY=value` line in one of the script's files, e.g. `VERSION=` in dropcache_body.sh. */
+data class KeyedValue(val file: String, val key: String)
+
+/**
+ * What is installed and running on the system. Relative names are inside [dir]; [bootHook] is absolute.
+ * Detection is pid file plus a /proc cmdline match, with MD5s of [fingerprintFiles] to find the folder they came from.
+ */
+data class RuntimeSpec(
+    val dir: String,
+    val pidFile: String?,
+    val cmdlineMatch: String?,
+    val modeFile: String?,
+    val logFile: String?,
+    val bootHook: String?,
+    val bootMatch: String?,
+    /** Files the script copies from the version folder into [dir]; the same names in both places. */
+    val fingerprintFiles: List<String>,
+    /** The installed version, read from the copy in [dir] (and from the folder for a manual install). */
+    val version: KeyedValue?,
+    /** The installed variant, read the same way. */
+    val variant: KeyedValue?,
+) {
+    /** [name] in [dir]. */
+    fun path(name: String): String = "$dir/$name"
+}
