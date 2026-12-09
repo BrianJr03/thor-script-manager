@@ -5,6 +5,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import jr.brian.thorsm.data.alerts.SeenReleases
+import jr.brian.thorsm.data.games.GamesRepository
+import jr.brian.thorsm.data.games.SeenGames
 import jr.brian.thorsm.data.github.GitHubReleasesClient
 import jr.brian.thorsm.data.history.RunHistoryStore
 import jr.brian.thorsm.data.install.VersionFolders
@@ -12,6 +14,7 @@ import jr.brian.thorsm.data.install.VersionInstaller
 import jr.brian.thorsm.data.profile.ActiveProfileStore
 import jr.brian.thorsm.data.profile.ProfileRegistry
 import jr.brian.thorsm.data.profile.ScriptProfile
+import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.data.root.RootShell
 import jr.brian.thorsm.di.AppScope
 import jr.brian.thorsm.di.IoDispatcher
@@ -27,6 +30,8 @@ class ProfileServices(
     val history: RunHistoryStore,
     val releases: ReleasesRepository,
     val scripts: ScriptRepository,
+    /** The games choice; null when the profile has none. */
+    val games: GamesRepository?,
 )
 
 /**
@@ -71,7 +76,9 @@ class ScriptRepositories @Inject constructor(
         val history = RunHistoryStore(store, profile)
         val installer = VersionInstaller(context, github, folders, io)
         val releases = ReleasesRepository(profile, github, installer, SeenReleases(store, profile.id))
-        ProfileServices(profile, folders, history, releases, ScriptRepository(root, folders, history, scope))
+        val scripts = ScriptRepository(root, folders, history, scope)
+        val games = if (profile.capabilities.games) GamesRepository(folders, scripts, SeenGames(store, profile.id), io) else null
+        ProfileServices(profile, folders, history, releases, scripts, games)
     }
 
     /** [profileId]'s services. Throws for an id the registry doesn't know. */

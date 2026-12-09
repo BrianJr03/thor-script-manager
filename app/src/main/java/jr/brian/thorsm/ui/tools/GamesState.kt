@@ -1,0 +1,88 @@
+package jr.brian.thorsm.ui.tools
+
+import jr.brian.thorsm.core.UiText
+import jr.brian.thorsm.data.games.GameKind
+import jr.brian.thorsm.data.games.GamesSnapshot
+
+/** One thing SaveScript can back up for an emulator (a game, its shared data or a memory card), as screens show it. */
+data class GameRow(
+    /** What the games line holds for it. */
+    val key: String,
+    val kind: GameKind,
+    /** Its name, or null with none: screens show [key] (a Switch title id, a save folder's name). */
+    val name: String?,
+    val bytes: Long,
+    /** When it was last played (its data last changed), in milliseconds since 1970. */
+    val playedAtMillis: Long,
+    /** In the list, but ThorSM hasn't shown it before. */
+    val new: Boolean,
+    /** In the saved games line, so SaveScript backs it up. */
+    val ticked: Boolean,
+) {
+    val label: String get() = name ?: key
+
+    /** The emulator's shared system data rather than one game. */
+    val shared: Boolean get() = kind == GameKind.SHARED
+}
+
+/** One emulator's games: what SaveScript can back up, what the settings file picks, and what's new. */
+data class GamesState(
+    val emulator: String,
+    /** New ones first, then the most recently played, then by name. */
+    val rows: List<GameRow> = emptyList(),
+    /** No games line yet: nothing of this emulator is backed up until a choice is saved. */
+    val noChoiceYet: Boolean = true,
+    /** The version folder has a games list; without one, an empty [rows] says nothing about the emulator's saves. */
+    val listed: Boolean = false,
+    /** When SaveScript wrote the list, in milliseconds since 1970; null without one. */
+    val listedAtMillis: Long? = null,
+    /** The list is being made again; [rows] holds the last one meanwhile. */
+    val loading: Boolean = false,
+    val saving: Boolean = false,
+    val error: UiText? = null,
+) {
+    val total: Int get() = rows.size
+    val tickedCount: Int get() = rows.count { it.ticked }
+    val tickedBytes: Long get() = rows.filter { it.ticked }.sumOf { it.bytes }
+    val newCount: Int get() = rows.count { it.new }
+
+    /** New games that aren't backed up, which the card and the bottom screen point out. */
+    val newUntickedCount: Int get() = rows.count { it.new && !it.ticked }
+
+    /** Every key in the list: what a save passes as listed, and what viewing the list marks as shown. */
+    val keys: Set<String> get() = rows.mapTo(LinkedHashSet()) { it.key }
+
+    /** What a picker starts with: the saved choice, or before the first save the shared data alone. */
+    val startSelection: Set<String>
+        get() = rows.filter { if (noChoiceYet) it.shared else it.ticked }.mapTo(LinkedHashSet()) { it.key }
+}
+
+/** Every emulator's [GamesState], by id in [GamesSnapshot.chosen]'s order. */
+fun GamesSnapshot.states(): Map<String, GamesState> = chosen.mapValues { (emulator, keys) ->
+    val seenKeys = seen[emulator].orEmpty()
+    val ticked = keys.orEmpty().toSet()
+    val rows = list?.unitsOf(emulator).orEmpty().map { unit ->
+        GameRow(
+            key = unit.key,
+            kind = unit.kind,
+            name = unit.name,
+            bytes = unit.bytes,
+            playedAtMillis = unit.mtime * MILLIS_PER_SECOND,
+            new = unit.key !in seenKeys,
+            ticked = unit.key in ticked,
+        )
+    }
+    GamesState(
+        emulator = emulator,
+        rows = rows.sortedWith(ROW_ORDER),
+        noChoiceYet = keys == null,
+        listed = list != null,
+        listedAtMillis = list?.time?.times(MILLIS_PER_SECOND),
+    )
+}
+
+private const val MILLIS_PER_SECOND = 1_000L
+
+private val ROW_ORDER = compareByDescending<GameRow> { it.new }
+    .thenByDescending { it.playedAtMillis }
+    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }

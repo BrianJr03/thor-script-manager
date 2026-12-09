@@ -310,7 +310,10 @@
     <string name="emulators_not_installed">Not installed</string>
     <string name="emulators_on">Backed up</string>
     <string name="emulators_off">Not backed up</string>
-    <string name="emulators_save_failed">Could not save %1$s: %2$s</string>
+    <string name="settings_save_failed">Could not save %1$s: %2$s</string>
+    <string name="games_needs_root">Listing games needs root access.</string>
+    <string name="games_list_missing">%1$s wasn\'t written. Choosing games needs a newer %2$s.</string>
+    <string name="games_list_unreadable">Could not read %1$s.</string>
 
     <!-- Code -->
     <string name="code_title">Code</string>

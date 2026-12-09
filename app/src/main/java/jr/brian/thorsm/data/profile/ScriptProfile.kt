@@ -42,6 +42,8 @@ data class ScriptProfile(
     val config: ConfigSpec?,
     /** The list in [config] that picks which of its apps the script watches, e.g. SaveScript's emulators. */
     val watchList: WatchListSpec?,
+    /** Per watch-list item, which of its games the script backs up (SaveScript's `GAMES_<id>` lines). */
+    val games: GamesSpec?,
     /** Written by the report command. */
     val reportFile: String?,
     /** Written by the apps command: the installed packages, for the watched-apps picker. */
@@ -86,6 +88,10 @@ data class ScriptProfile(
 
     /** The start command for [mode] (`plus`, `basic`). */
     fun startCommand(mode: String): ScriptCommandSpec? = commands.firstOrNull { it.isStart && it.mode == mode }
+
+    /** [spec]'s list command, when this profile has it as a list command with an output file. */
+    fun gamesCommand(spec: GamesSpec): ScriptCommandSpec? =
+        command(spec.commandId)?.takeIf { it.kind == CommandKind.LIST && it.outputFile != null }
 
     /** The toggle command that turns its setting [on] or off. */
     fun toggleCommand(on: Boolean): ScriptCommandSpec? =
@@ -134,6 +140,13 @@ data class WatchListSpec(
     /** An empty (or missing) [enabledKey] means every item; otherwise it means none. */
     val emptyMeansAll: Boolean,
 )
+
+/**
+ * The games choice: the [commandId] list command writes every watch-list item's games to its output file, and a
+ * `<keyPrefix><id>="key1|key2"` line in the settings file picks the ones the script backs up. Without the line nothing
+ * of that item is backed up. [sharedKey] is the unit that holds an item's shared system data rather than one game.
+ */
+data class GamesSpec(val commandId: String, val keyPrefix: String, val sharedKey: String)
 
 /** A `KEY=value` line in one of the script's files, e.g. `VERSION=` in dropcache_body.sh. */
 data class KeyedValue(val file: String, val key: String)
