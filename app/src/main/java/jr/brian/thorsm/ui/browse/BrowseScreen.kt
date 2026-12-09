@@ -31,13 +31,17 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.github.Release
+import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.SaveScriptProfile
+import jr.brian.thorsm.domain.NotRunningYet
+import jr.brian.thorsm.ui.ControlIntent
 import jr.brian.thorsm.ui.ControlViewModel
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.FocusCard
 import jr.brian.thorsm.ui.components.GamepadHint
 import jr.brian.thorsm.ui.components.InfoRow
+import jr.brian.thorsm.ui.components.NotRunningYetCard
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.StatusDot
 import jr.brian.thorsm.ui.components.StatusPill
@@ -68,6 +72,14 @@ fun BrowseRoute(onLeaveLeft: () -> Unit, modifier: Modifier = Modifier) {
         val versionsState by versions.state.collectAsStateWithLifecycle()
         val controlState by control.state.collectAsStateWithLifecycle()
         VersionsScreen(versionsState, controlState, versions::onIntent, control::onIntent, onLeaveLeft, pageActions = actions)
+        // Start on the list's notice opened this page: run it here, so its Replace warning, window and result show.
+        val start = state.nav.start
+        LaunchedEffect(start) {
+            if (start != null) {
+                control.onIntent(ControlIntent.Run(start.folder, start.start))
+                vm.onIntent(BrowseIntent.StartHandled)
+            }
+        }
     }
 }
 
@@ -140,6 +152,14 @@ private fun BrowseList(
                 if (card.stoppedUnexpectedly) {
                     StoppedUnexpectedlyCard(
                         onStartAgain = { onIntent(BrowseIntent.StartAgain(card.profileId)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        scriptName = card.name,
+                    )
+                }
+                card.notRunningYet?.let { notice ->
+                    NotRunningYetCard(
+                        notice = notice,
+                        onStart = { onIntent(BrowseIntent.StartNotRunningYet(card.profileId, notice)) },
                         modifier = Modifier.fillMaxWidth(),
                         scriptName = card.name,
                     )
@@ -310,6 +330,16 @@ private fun BrowseListPreview() {
 private fun BrowseStoppedUnexpectedlyPreview() {
     PreviewSurface {
         val cards = listOf(PREVIEW_CARDS[0], PREVIEW_CARDS[1].copy(installedTag = "v0.1.1", stoppedUnexpectedly = true))
+        BrowseScreen(BrowseUiState(cards), onIntent = {}, onLeaveLeft = {}) { _, _ -> }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun BrowseNotRunningYetPreview() {
+    PreviewSurface {
+        val notice = NotRunningYet("8.6-16gb", "8.5-16gb", activeRuns = true, AynRamScriptCommands.START_PLUS)
+        val cards = listOf(PREVIEW_CARDS[0].copy(installedTag = "8.6", updateAvailable = false, notRunningYet = notice), PREVIEW_CARDS[1])
         BrowseScreen(BrowseUiState(cards), onIntent = {}, onLeaveLeft = {}) { _, _ -> }
     }
 }

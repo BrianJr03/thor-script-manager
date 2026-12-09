@@ -94,6 +94,7 @@ fun VersionsScreen(
         )
     }
     VersionsDialogs(state, onIntent)
+    StartNewVersionPrompt(state, onIntent, onControl)
     CommandDialogs(control, onControl)
 }
 

@@ -17,6 +17,8 @@ import jr.brian.thorsm.data.script.ReleasePackage
 import jr.brian.thorsm.data.script.packages
 import jr.brian.thorsm.data.script.releasePackage
 import jr.brian.thorsm.data.settings.SettingsStore
+import jr.brian.thorsm.domain.NotRunningYet
+import jr.brian.thorsm.domain.StartNewVersion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +46,8 @@ data class CopyConfOffer(val to: String, val from: String, val configFile: Strin
 data class VersionsLocal(
     val install: InstallDialog? = null,
     val copyConf: CopyConfOffer? = null,
+    /** After an install: the new version isn't running yet. Shown once [copyConf] is answered, so settings come first. */
+    val startNew: NotRunningYet? = null,
     val deleteFolder: String? = null,
     val message: UiText? = null,
     val memTotalKb: Long = 0,
@@ -63,6 +67,10 @@ sealed interface VersionsIntent {
     data object CancelInstall : VersionsIntent
     data object AcceptCopyConf : VersionsIntent
     data object DeclineCopyConf : VersionsIntent
+
+    /** The start-the-new-version offer was answered (Start runs through the control intents). */
+    data object DismissStartNew : VersionsIntent
+
     data class RequestDelete(val folder: String) : VersionsIntent
     data object ConfirmDelete : VersionsIntent
     data object CancelDelete : VersionsIntent
@@ -105,6 +113,7 @@ class VersionsViewModel @AssistedInject constructor(
             VersionsIntent.CancelInstall -> local.update { it.copy(install = null) }
             VersionsIntent.AcceptCopyConf -> copyConf()
             VersionsIntent.DeclineCopyConf -> local.update { it.copy(copyConf = null) }
+            VersionsIntent.DismissStartNew -> local.update { it.copy(startNew = null) }
             is VersionsIntent.RequestDelete -> requestDelete(intent.folder)
             VersionsIntent.ConfirmDelete -> delete()
             VersionsIntent.CancelDelete -> local.update { it.copy(deleteFolder = null) }
@@ -138,11 +147,16 @@ class VersionsViewModel @AssistedInject constructor(
                     val source = listOfNotNull(before.active.activeFolder, before.active.lastRanFolder)
                         .plus(before.versions.map { it.folderName })
                         .firstOrNull { it != folder && before.version(it)?.hasConf == true }
-                    val targetHasConf = scripts.state.value.version(folder)?.hasConf == true
+                    val after = scripts.state.value
+                    val targetHasConf = after.version(folder)?.hasConf == true
                     val configFile = folders.profile.config?.file
-                    if (configFile != null && source != null && !targetHasConf) {
-                        local.update { it.copy(copyConf = CopyConfOffer(folder, source, configFile)) }
+                    val copyOffer = if (configFile != null && source != null && !targetHasConf) {
+                        CopyConfOffer(folder, source, configFile)
+                    } else {
+                        null
                     }
+                    val startOffer = StartNewVersion.afterInstall(folder, after.active, folders.profile)
+                    local.update { it.copy(copyConf = copyOffer, startNew = startOffer) }
                 }
                 .onFailure { e ->
                     local.update {
@@ -154,13 +168,15 @@ class VersionsViewModel @AssistedInject constructor(
 
     private fun copyConf() {
         val offer = local.value.copyConf ?: return
-        local.update { it.copy(copyConf = null) }
+        // The start offer waits for the copy, so the new version starts with the settings in place.
+        val startNext = local.value.startNew
+        local.update { it.copy(copyConf = null, startNew = null) }
         viewModelScope.launch {
             val message = folders.copyConf(offer.from, offer.to).fold(
                 onSuccess = { UiText.Res(R.string.versions_conf_copied, listOf(offer.from, offer.to)) },
                 onFailure = { UiText.Res(R.string.versions_conf_copy_failed, listOf(it.message.orEmpty())) },
             )
-            local.update { it.copy(message = message) }
+            local.update { it.copy(message = message, startNew = startNext) }
             scripts.refresh()
         }
     }

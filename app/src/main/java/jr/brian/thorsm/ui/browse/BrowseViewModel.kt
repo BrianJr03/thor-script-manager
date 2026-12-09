@@ -9,6 +9,7 @@ import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.code.CodeFocusStore
 import jr.brian.thorsm.data.profile.ActiveProfileStore
 import jr.brian.thorsm.data.profile.ProfileRegistry
+import jr.brian.thorsm.domain.NotRunningYet
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,6 +46,12 @@ sealed interface BrowseIntent {
 
     /** [profileId]'s script stopped unexpectedly: run the same start as last time. */
     data class StartAgain(val profileId: String) : BrowseIntent
+
+    /** Start on the list's notice: opens [profileId]'s page, which runs [notice]'s start the way it runs any start. */
+    data class StartNotRunningYet(val profileId: String, val notice: NotRunningYet) : BrowseIntent
+
+    /** The page has run the start [StartNotRunningYet] asked for. */
+    data object StartHandled : BrowseIntent
 }
 
 /**
@@ -96,6 +103,8 @@ class BrowseViewModel @Inject constructor(
             BrowseIntent.FocusHandled -> navigator.focusHandled()
             is BrowseIntent.MakeActive -> viewModelScope.launch { navigator.makeActive(intent.profileId) }
             is BrowseIntent.StartAgain -> startAgain(intent.profileId)
+            is BrowseIntent.StartNotRunningYet -> navigator.open(intent.profileId, focusPage = true, start = intent.notice)
+            BrowseIntent.StartHandled -> navigator.startHandled()
         }
     }
 

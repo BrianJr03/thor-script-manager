@@ -111,6 +111,19 @@ class BrowseCardsTest {
     }
 
     @Test
+    fun `the card says when a newer installed version isn't running yet, pre-releases aside`() {
+        val installed = snapshot(save, "v0.1.2", "v0.1.1", running = true)
+        val onOld = installed.copy(active = installed.active.copy(activeFolder = "v0.1.1"))
+        assertEquals("v0.1.2", BrowseCards.card(save, true, onOld, loaded(release("v0.1.2"))).notRunningYet?.folder)
+        assertNull(BrowseCards.card(save, true, onOld, loaded(release("v0.1.2", prerelease = true))).notRunningYet)
+        val onNew = installed.copy(active = installed.active.copy(activeFolder = "v0.1.2"))
+        assertNull(BrowseCards.card(save, true, onNew, loaded()).notRunningYet)
+        // Nothing active, or nothing read yet: no notice.
+        assertNull(BrowseCards.card(save, true, installed, loaded()).notRunningYet)
+        assertNull(BrowseCards.card(save, true, null, loaded()).notRunningYet)
+    }
+
+    @Test
     fun `running state comes from the script's own read`() {
         assertEquals(true, BrowseCards.card(ayn, true, snapshot(ayn, "8.6", running = true), loaded()).running)
         assertNull(BrowseCards.card(ayn, true, snapshot(ayn, "8.6", running = null), loaded()).running)
