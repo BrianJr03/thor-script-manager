@@ -3,6 +3,7 @@ package jr.brian.thorsm.data.github
 import jr.brian.thorsm.data.script.ScriptPackage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 
@@ -40,5 +41,29 @@ class ReleaseJsonParserTest {
         assertEquals(ScriptPackage.GB8, ReleaseJsonParser.packageOf("AynRamScript-8.0-8gb.zip"))
         assertNull(ReleaseJsonParser.packageOf("AynRamScript-16gb.tar"))
         assertNull(ReleaseJsonParser.packageOf("source.zip"))
+    }
+
+    @Test
+    fun `releases with unsafe tags and assets with unsafe names are skipped`() {
+        val skipped = mutableListOf<String>()
+        val releases = ReleaseJsonParser.parse(
+            """
+            [
+              {"tag_name":"8.3'; reboot; '","assets":[{"name":"AynRamScript-16gb.zip","browser_download_url":"u"}]},
+              {"tag_name":"../../x","assets":[]},
+              {"tag_name":"$(id)","assets":[]},
+              {"tag_name":"..","assets":[]},
+              {"tag_name":"8.4","assets":[
+                {"name":"AynRamScript-16gb.zip","browser_download_url":"https://x/16.zip","size":1},
+                {"name":"../AynRamScript-8gb.zip","browser_download_url":"https://x/8.zip","size":1},
+                {"name":"a b-12gb.zip","browser_download_url":"https://x/12.zip","size":1}
+              ]}
+            ]
+            """.trimIndent(),
+        ) { skipped += it }
+        assertEquals(listOf("8.4"), releases.map { it.tag })
+        assertEquals(setOf(ScriptPackage.GB16), releases.single().assets.keys)
+        assertEquals(6, skipped.size)
+        assertTrue(skipped.any { it.contains("reboot") })
     }
 }

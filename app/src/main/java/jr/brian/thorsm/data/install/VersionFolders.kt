@@ -2,6 +2,7 @@ package jr.brian.thorsm.data.install
 
 import android.os.Environment
 import jr.brian.thorsm.core.AppLog
+import jr.brian.thorsm.core.ShellSafe
 import jr.brian.thorsm.data.conf.AppsListParser
 import jr.brian.thorsm.data.conf.ConfEditor
 import jr.brian.thorsm.data.script.ScriptFiles
@@ -39,16 +40,19 @@ class VersionFolders @Inject constructor(@param:IoDispatcher private val io: Cor
 
     fun hasAccess(): Boolean = Environment.isExternalStorageManager()
 
-    fun folder(name: String): File = if (name == LEGACY_FOLDER) root else File(root, name)
+    /** The version folder [name]. Names come from [scan] or an install, so one that fails [ShellSafe.isSafeName] is a bug. */
+    fun folder(name: String): File = if (name == LEGACY_FOLDER) root else File(root, requireSafe(name))
 
     /** [name] as the root shell and Run script as Root see it, e.g. `/sdcard/Download/AYNRAMSCRIPT/8.4-16gb`. */
-    fun shellPath(name: String): String {
-        val rootPath = "$SHELL_DOWNLOAD/${root.name}"
-        return if (name == LEGACY_FOLDER) rootPath else "$rootPath/$name"
-    }
+    fun shellPath(name: String): String = shellPath(root.name, name)
 
     suspend fun scan(): List<InstalledVersion> = withContext(io) {
         val dirs = root.listFiles()?.filter { it.isDirectory && File(it, ScriptFiles.CTL).isFile }.orEmpty()
+            .filter { dir ->
+                ShellSafe.isSafeName(dir.name).also { safe ->
+                    if (!safe) AppLog.w(TAG) { "ignored folder ${dir.name}: not a safe folder name" }
+                }
+            }
         val managed = dirs.map { read(it.name, it) }
         val legacy = if (File(root, ScriptFiles.CTL).isFile) listOf(read(LEGACY_FOLDER, root)) else emptyList()
         (managed + legacy).sortedWith(compareByDescending<InstalledVersion> { versionKey(it.tag) }.thenBy { it.folderName })
@@ -154,6 +158,15 @@ class VersionFolders @Inject constructor(@param:IoDispatcher private val io: Cor
         private const val DOWNLOAD_DIR = "Download"
         private const val ROOT_NAME = "AynRamScript"
         private const val SHELL_DOWNLOAD = "/sdcard/Download"
+
+        /** [name] under the install root [rootName] as the root shell sees it. Both must pass [ShellSafe.isSafeName]. */
+        fun shellPath(rootName: String, name: String): String {
+            val rootPath = "$SHELL_DOWNLOAD/${requireSafe(rootName)}"
+            return if (name == LEGACY_FOLDER) rootPath else "$rootPath/${requireSafe(name)}"
+        }
+
+        private fun requireSafe(name: String): String =
+            name.also { require(ShellSafe.isSafeName(it)) { "not a safe folder name: $it" } }
 
         /** Sorts tags like 8.10 after 8.9. */
         fun versionKey(tag: String): String =

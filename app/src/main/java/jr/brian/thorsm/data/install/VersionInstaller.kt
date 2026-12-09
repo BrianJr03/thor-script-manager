@@ -3,6 +3,7 @@ package jr.brian.thorsm.data.install
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import jr.brian.thorsm.core.AppLog
+import jr.brian.thorsm.core.ShellSafe
 import jr.brian.thorsm.data.github.GitHubReleasesClient
 import jr.brian.thorsm.data.github.Release
 import jr.brian.thorsm.data.script.ScriptFiles
@@ -34,7 +35,10 @@ class VersionInstaller @Inject constructor(
         withContext(io) {
             runCatching {
                 val asset = requireNotNull(release.assets[pkg]) { "release ${release.tag} has no ${pkg.key} package" }
+                // The parser already drops unsafe tags and asset names; checked again because both become paths.
+                require(ShellSafe.isSafeName(asset.name)) { "unsafe asset name: ${asset.name}" }
                 val name = InstalledVersion.folderName(release.tag, pkg)
+                require(ShellSafe.isSafeName(name)) { "unsafe folder name: $name" }
                 val root = folders.root.apply { mkdirs() }
                 check(root.isDirectory) { "cannot create $root" }
                 val zip = File(context.cacheDir, "$DOWNLOAD_DIR/${asset.name}")
