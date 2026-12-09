@@ -48,7 +48,7 @@ class ProfileNamespaceMigrationTest {
     )
 
     @Test
-    fun `moves the per-script keys and leaves app-wide ones`() {
+    fun `copies the per-script keys and leaves app-wide ones`() {
         assertTrue(migration.needsMigration(oldStore))
         val out = migration.migrated(oldStore)
         assertEquals("MATCH_RAM", out[keys.defaultPackage])
@@ -56,14 +56,33 @@ class ProfileNamespaceMigrationTest {
         assertEquals(1_765_000_000_000, out[keys.releaseSeenUpTo])
         assertEquals(5, out[livePoll])
         assertEquals(false, out[secondDisplay])
-        listOf(oldPackage, oldAlerts, oldSeen, oldHistory).forEach { assertFalse(it.name, it in out) }
+        assertEquals(true, out[keys.migrated])
         assertEquals(
             setOf(
+                "default_package", "script_release_alerts", "script_release_seen_up_to", "run_history",
                 "aynramscript/default_package", "aynramscript/script_release_alerts", "aynramscript/script_release_seen_up_to",
-                "aynramscript/run_history", "live_poll_seconds", "use_second_display",
+                "aynramscript/run_history", "aynramscript/migrated_plain_keys", "live_poll_seconds", "use_second_display",
             ),
             out.asMap().keys.map { it.name }.toSet(),
         )
+    }
+
+    @Test
+    fun `old keys keep their values for a downgrade`() {
+        val out = migration.migrated(oldStore)
+        listOf(oldPackage, oldAlerts, oldSeen, oldHistory).forEach { assertEquals(it.name, oldStore[it], out[it]) }
+    }
+
+    @Test
+    fun `a later change in the namespace is never overwritten by the old keys`() {
+        val once = migration.migrated(oldStore).toMutablePreferences().apply {
+            this[keys.defaultPackage] = "AUTO"
+            remove(keys.runHistory)
+        }.toPreferences()
+        assertFalse(migration.needsMigration(once))
+        val again = migration.migrated(once)
+        assertEquals("AUTO", again[keys.defaultPackage])
+        assertFalse(keys.runHistory in again)
     }
 
     @Test
@@ -90,7 +109,7 @@ class ProfileNamespaceMigrationTest {
         val mixed = preferencesOf(oldPackage to "MATCH_RAM", keys.defaultPackage to "AUTO")
         val out = migration.migrated(mixed)
         assertEquals("AUTO", out[keys.defaultPackage])
-        assertFalse(oldPackage in out)
+        assertEquals("MATCH_RAM", out[oldPackage])
     }
 
     @Test

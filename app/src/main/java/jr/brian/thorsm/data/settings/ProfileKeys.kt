@@ -17,6 +17,9 @@ class ProfileKeys(val profileId: String) {
     val releaseSeenUpTo: Preferences.Key<Long> = longPreferencesKey(name(RELEASE_SEEN_UP_TO))
     val runHistory: Preferences.Key<String> = stringPreferencesKey(name(RUN_HISTORY))
 
+    /** Set once the keys from before multiple scripts were copied into this namespace. */
+    val migrated: Preferences.Key<Boolean> = booleanPreferencesKey(name(MIGRATED))
+
     private fun name(key: String): String = "$profileId$SEPARATOR$key"
 
     companion object {
@@ -25,13 +28,14 @@ class ProfileKeys(val profileId: String) {
         const val RELEASE_ALERTS = "script_release_alerts"
         const val RELEASE_SEEN_UP_TO = "script_release_seen_up_to"
         const val RUN_HISTORY = "run_history"
+        private const val MIGRATED = "migrated_plain_keys"
     }
 }
 
 /**
- * Moves the per-script keys from before ThorSM held more than one script (`default_package`, `run_history`, ...) into
- * [profileId]'s namespace. A namespaced value that already exists wins, and the old key is removed either way, so
- * running it again changes nothing.
+ * Copies the per-script keys from before ThorSM held more than one script (`default_package`, `run_history`, ...) into
+ * [profileId]'s namespace. The old keys stay, so a downgrade to a version that only knows them still finds the user's
+ * settings and history. A namespaced value that already exists wins, and a marker key makes it run once only.
  */
 class ProfileNamespaceMigration(private val profileId: String) : DataMigration<Preferences> {
     private val keys = ProfileKeys(profileId)
@@ -47,18 +51,21 @@ class ProfileNamespaceMigration(private val profileId: String) : DataMigration<P
     override suspend fun cleanUp() = Unit
 
     fun needsMigration(prefs: Preferences): Boolean =
-        listOf(oldDefaultPackage, oldReleaseAlerts, oldReleaseSeenUpTo, oldRunHistory).any { it in prefs }
+        keys.migrated !in prefs && listOf(oldDefaultPackage, oldReleaseAlerts, oldReleaseSeenUpTo, oldRunHistory).any { it in prefs }
 
-    fun migrated(prefs: Preferences): Preferences = prefs.toMutablePreferences().apply {
-        move(oldDefaultPackage, keys.defaultPackage)
-        move(oldReleaseAlerts, keys.releaseAlerts)
-        move(oldReleaseSeenUpTo, keys.releaseSeenUpTo)
-        move(oldRunHistory, keys.runHistory)
-    }.toPreferences()
+    fun migrated(prefs: Preferences): Preferences {
+        if (!needsMigration(prefs)) return prefs
+        return prefs.toMutablePreferences().apply {
+            copy(oldDefaultPackage, keys.defaultPackage)
+            copy(oldReleaseAlerts, keys.releaseAlerts)
+            copy(oldReleaseSeenUpTo, keys.releaseSeenUpTo)
+            copy(oldRunHistory, keys.runHistory)
+            this[keys.migrated] = true
+        }.toPreferences()
+    }
 
-    private fun <T> MutablePreferences.move(from: Preferences.Key<T>, to: Preferences.Key<T>) {
+    private fun <T> MutablePreferences.copy(from: Preferences.Key<T>, to: Preferences.Key<T>) {
         val value = this[from] ?: return
-        remove(from)
         if (to !in this) this[to] = value
     }
 }
