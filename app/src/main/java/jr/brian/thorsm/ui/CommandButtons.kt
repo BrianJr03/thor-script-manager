@@ -16,6 +16,7 @@ import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.CommandKind
+import jr.brian.thorsm.data.profile.SaveScriptCommands
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.DialogAction
@@ -34,6 +35,7 @@ private val COMMAND_LABELS: Map<String, Int> = mapOf(
     AynRamScriptCommands.AUTOSTART_ON.id to R.string.command_autostart_on,
     AynRamScriptCommands.AUTOSTART_OFF.id to R.string.command_autostart_off,
     AynRamScriptCommands.UNINSTALL.id to R.string.command_uninstall,
+    SaveScriptCommands.BACKUP_NOW.id to R.string.command_backup_now,
 )
 
 /** The command's label; a command no built-in profile has shows its arguments until profiles carry their own labels. */

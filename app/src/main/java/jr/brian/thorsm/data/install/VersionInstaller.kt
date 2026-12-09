@@ -7,7 +7,7 @@ import jr.brian.thorsm.data.github.GitHubReleasesClient
 import jr.brian.thorsm.data.github.Release
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.ScriptProfile
-import jr.brian.thorsm.data.script.ScriptPackage
+import jr.brian.thorsm.data.script.ReleasePackage
 import jr.brian.thorsm.domain.InstalledVersion
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -23,14 +23,15 @@ class VersionInstaller(
     private val io: CoroutineDispatcher,
 ) {
     /**
-     * Downloads [release]'s [pkg] zip, unpacks its AYNRAMSCRIPT/ contents into a fresh folder, points the launchers at
-     * that folder's dropcache_ctl.sh, and swaps it in. A reinstall keeps the folder's dropcache.conf, status, report and
-     * apps files. Returns the folder name.
+     * Downloads [release]'s [pkg] zip, unpacks its zip root (AYNRAMSCRIPT/) into a fresh folder, points the launchers at
+     * that folder's entry script (dropcache_ctl.sh), and swaps it in. A reinstall keeps the profile's user files
+     * (dropcache.conf, status, report and apps files). Returns the folder name.
      */
-    suspend fun install(release: Release, pkg: ScriptPackage, onProgress: (Long, Long) -> Unit): Result<String> =
+    suspend fun install(release: Release, pkg: ReleasePackage, onProgress: (Long, Long) -> Unit): Result<String> =
         withContext(io) {
             runCatching {
-                val asset = requireNotNull(release.assets[pkg]) { "release ${release.tag} has no ${pkg.key} package" }
+                val profile = folders.profile
+                val asset = requireNotNull(release.assets[pkg]) { "release ${release.tag} has no ${pkg.key ?: profile.name} package" }
                 // The parser already drops unsafe tags and asset names; checked again because both become paths.
                 require(ShellSafe.isSafeName(asset.name)) { "unsafe asset name: ${asset.name}" }
                 val name = InstalledVersion.folderName(release.tag, pkg)
@@ -42,9 +43,9 @@ class VersionInstaller(
                 // Staged in app-private storage: shared storage refuses directory renames from apps on the Thor.
                 val staging = File(context.cacheDir, "$STAGING_DIR/$name").apply { deleteRecursively() }
                 try {
-                    ZipInstall.extract(zip, staging)
-                    ZipInstall.rewriteLaunchers(staging, "${folders.shellPath(name)}/${folders.profile.entry}")
-                    ZipInstall.copyInto(staging, File(root, name))
+                    ZipInstall.extract(zip, staging, profile)
+                    ZipInstall.rewriteLaunchers(staging, "${folders.shellPath(name)}/${profile.entry}", profile)
+                    ZipInstall.copyInto(staging, File(root, name), profile)
                     AppLog.i(TAG) { "installed $name" }
                     name
                 } finally {

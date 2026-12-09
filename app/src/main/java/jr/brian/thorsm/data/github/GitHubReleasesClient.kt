@@ -20,7 +20,7 @@ class GitHubReleasesClient @Inject constructor(@param:IoDispatcher private val i
 
     suspend fun releases(profile: ScriptProfile = AynRamScriptProfile): Result<List<Release>> =
         getJson(releasesUrl(profile)).mapCatching { json ->
-            ReleaseJsonParser.parse(json) { reason -> AppLog.w(TAG) { "skipped $reason: not a safe folder or file name" } }
+            ReleaseJsonParser.parse(json, profile) { reason -> AppLog.w(TAG) { "skipped $reason: not a safe folder or file name" } }
         }
 
     /** ThorSM's own latest release (not a draft or pre-release). */

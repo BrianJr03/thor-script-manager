@@ -1,0 +1,74 @@
+package jr.brian.thorsm.data.profile
+
+/**
+ * savescript_ctl.sh's commands. The ids are stored in the run history, so they never change once shipped. START, STOP,
+ * REPORT, the autostart toggles and UNINSTALL share AynRamScript's ids, so screens label and place them the same way.
+ */
+object SaveScriptCommands {
+    val START = ScriptCommandSpec("START", "start", listOf("savescript_run.sh"), CommandKind.START)
+    val STOP = ScriptCommandSpec("STOP", "stop", listOf("savescript_stop.sh"), CommandKind.STOP)
+    val BACKUP_NOW = ScriptCommandSpec("BACKUP_NOW", "now all", listOf("savescript_now.sh"), CommandKind.ONESHOT)
+    val REPORT = ScriptCommandSpec("REPORT", "report", listOf("savescript_report.sh"), CommandKind.REPORT)
+
+    /** Writes savescript_list.txt (one SNAP line per snapshot) for the snapshot browser. No launcher ships for it. */
+    val LIST = ScriptCommandSpec("LIST", "list", emptyList(), CommandKind.LIST)
+    val AUTOSTART_ON = ScriptCommandSpec(
+        "AUTOSTART_ON", "autostart on", listOf("savescript_autostart_on.sh"), CommandKind.TOGGLE, turnsOn = true,
+    )
+    val AUTOSTART_OFF = ScriptCommandSpec(
+        "AUTOSTART_OFF", "autostart off", listOf("savescript_autostart_off.sh"), CommandKind.TOGGLE, turnsOn = false,
+    )
+    val UNINSTALL = ScriptCommandSpec("UNINSTALL", "uninstall", listOf("savescript_uninstall.sh"), CommandKind.ONESHOT)
+}
+
+/**
+ * BrianJr03/save-script: versioned snapshots of emulator saves (see its savescript_ctl.sh). One release zip for every
+ * device, so no variants. `start` copies the watcher (savescript_watch.sh) and what it runs to
+ * /data/local/tmp/savescript and starts it there; autostart adds one line ending in `# savescript` to
+ * /data/boot_start.sh, the file AynRamScript also writes, and both are told apart by their own match words.
+ */
+val SaveScriptProfile = ScriptProfile(
+    id = "savescript",
+    name = "SaveScript",
+    repo = "BrianJr03/save-script",
+    assetPattern = "SaveScript.zip",
+    zipRoot = "SAVESCRIPT/",
+    installDir = "SaveScript",
+    legacyFolder = null,
+    variants = emptyList(),
+    autoVariant = null,
+    entry = "savescript_ctl.sh",
+    launchers = listOf(
+        "savescript_run.sh", "savescript_stop.sh", "savescript_now.sh", "savescript_report.sh",
+        "savescript_autostart_on.sh", "savescript_autostart_off.sh", "savescript_uninstall.sh",
+    ),
+    scriptFiles = listOf(
+        "savescript_ctl.sh", "savescript_service.sh", "savescript_watch.sh", "savescript_restore.sh", "savescript_resolve.sh",
+    ),
+    userFiles = listOf("savescript.conf", "savescript_status.txt", "savescript_report.txt", "savescript_list.txt"),
+    status = StatusSpec("savescript_status.txt", StatusFormat.AYNRAMSCRIPT),
+    config = ConfigSpec("savescript.conf", example = "savescript.conf.example"),
+    reportFile = "savescript_report.txt",
+    appsListFile = null,
+    windowFile = null,
+    runtime = RuntimeSpec(
+        dir = "/data/local/tmp/savescript",
+        pidFile = "watch.lock/pid",
+        cmdlineMatch = "savescript_watch",
+        modeFile = null,
+        logFile = "savescript_log.txt",
+        // The log is a timeline of snapshots, not memory readings; Performance stays hidden until it has a view.
+        logFormat = null,
+        bootHook = "/data/boot_start.sh",
+        bootMatch = "savescript_watch",
+        // The files `start` copies into the runtime folder that decide what the watcher does.
+        fingerprintFiles = listOf("savescript_ctl.sh", "savescript_watch.sh", "savescript_service.sh"),
+        version = KeyedValue("savescript_ctl.sh", "VERSION"),
+        variant = null,
+    ),
+    commands = listOf(
+        SaveScriptCommands.START, SaveScriptCommands.STOP, SaveScriptCommands.BACKUP_NOW, SaveScriptCommands.REPORT,
+        SaveScriptCommands.LIST, SaveScriptCommands.AUTOSTART_ON, SaveScriptCommands.AUTOSTART_OFF,
+        SaveScriptCommands.UNINSTALL,
+    ),
+)

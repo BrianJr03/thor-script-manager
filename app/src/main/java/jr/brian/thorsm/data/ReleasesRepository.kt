@@ -6,7 +6,7 @@ import jr.brian.thorsm.data.github.GitHubReleasesClient
 import jr.brian.thorsm.data.github.Release
 import jr.brian.thorsm.data.install.VersionInstaller
 import jr.brian.thorsm.data.profile.ScriptProfile
-import jr.brian.thorsm.data.script.ScriptPackage
+import jr.brian.thorsm.data.script.ReleasePackage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,7 +19,7 @@ data class ReleasesState(
     val install: InstallProgress? = null,
 )
 
-data class InstallProgress(val tag: String, val pkg: ScriptPackage, val bytes: Long, val total: Long)
+data class InstallProgress(val tag: String, val pkg: ReleasePackage, val bytes: Long, val total: Long)
 
 /** One profile's GitHub releases (fetched on demand) and the install in progress. */
 class ReleasesRepository(
@@ -52,7 +52,7 @@ class ReleasesRepository(
     }
 
     /** Installs [pkg] of [release] and returns the folder name. */
-    suspend fun install(release: Release, pkg: ScriptPackage): Result<String> {
+    suspend fun install(release: Release, pkg: ReleasePackage): Result<String> {
         _state.update { it.copy(install = InstallProgress(release.tag, pkg, 0, -1)) }
         return installer.install(release, pkg) { bytes, total ->
             _state.update { it.copy(install = InstallProgress(release.tag, pkg, bytes, total)) }

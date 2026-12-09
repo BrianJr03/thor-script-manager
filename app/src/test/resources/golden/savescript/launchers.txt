@@ -1,0 +1,29 @@
+== savescript.conf (18 bytes, kept)
+== savescript.conf.example (25 bytes, as shipped)
+== savescript_autostart_off.sh
+# SAVESCRIPT: stop starting at boot.
+sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' autostart off > /dev/null 2>&1 &
+== savescript_autostart_on.sh
+# SAVESCRIPT: start watching at every boot.
+sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' autostart on > /dev/null 2>&1 &
+== savescript_ctl.sh (75 bytes, as shipped)
+== savescript_now.sh
+# SAVESCRIPT: back up every enabled emulator now.
+sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' now > /dev/null 2>&1 &
+== savescript_report.sh
+# SAVESCRIPT: write savescript_report.txt (settings, tools, save folders, log) into this folder.
+sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' report > /dev/null 2>&1 &
+== savescript_resolve.sh (24 bytes, as shipped)
+== savescript_restore.sh (24 bytes, as shipped)
+== savescript_run.sh
+# SAVESCRIPT: start watching: back up each emulator after you close it.
+sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' start > /dev/null 2>&1 &
+== savescript_service.sh (57 bytes, as shipped)
+== savescript_status.txt (11 bytes, kept)
+== savescript_stop.sh
+# SAVESCRIPT: stop watching.
+sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' stop > /dev/null 2>&1 &
+== savescript_uninstall.sh
+# SAVESCRIPT: stop and remove everything outside this folder. Your backups are kept.
+sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' uninstall > /dev/null 2>&1 &
+== savescript_watch.sh (55 bytes, as shipped)

@@ -20,7 +20,7 @@ class RuntimeProbeTest {
         assertTrue(probe.running)
         assertEquals("plus", probe.mode)
         assertFalse(probe.autostart)
-        assertEquals("abc", probe.bodyMd5)
+        assertEquals(listOf("abc", "def"), probe.fingerprints)
     }
 
     @Test
@@ -30,7 +30,7 @@ class RuntimeProbeTest {
         assertEquals(13412, probe.pid)
         assertTrue(probe.running)
         assertFalse(probe.autostart)
-        assertEquals("cd", probe.tuningMd5)
+        assertEquals("cd", probe.fingerprints[1])
     }
 
     @Test
@@ -44,7 +44,7 @@ class RuntimeProbeTest {
         assertNull(probe.version)
         assertNull(probe.pid)
         assertFalse(probe.running)
-        assertNull(probe.bodyMd5)
+        assertEquals(listOf(null, null), probe.fingerprints)
     }
 
     @Test

@@ -1,35 +1,43 @@
 package jr.brian.thorsm.domain
 
+import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
+import jr.brian.thorsm.data.profile.ScriptProfile
+import jr.brian.thorsm.data.script.ReleasePackage
 import jr.brian.thorsm.data.script.RuntimeProbe
-import jr.brian.thorsm.data.script.ScriptPackage
 import jr.brian.thorsm.data.script.StatusFile
+import jr.brian.thorsm.data.script.releasePackage
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** One installed version folder, e.g. `8.3-16gb`. */
+/** One installed version folder, e.g. `8.3-16gb`, or `0.1.0` for a profile without variants. */
 data class InstalledVersion(
     val folderName: String,
     val tag: String,
-    val pkg: ScriptPackage?,
+    val pkg: ReleasePackage?,
     /** The folder as the root shell sees it (`/sdcard/Download/AynRamScript/8.3-16gb`). */
     val shellPath: String,
     val status: StatusFile?,
-    val bodyMd5: String?,
-    val tuningMd5: String?,
+    /** MD5s of the profile's fingerprint files in this folder, in their order; null for a missing file. */
+    val fingerprints: List<String?>,
     val hasConf: Boolean,
     val installedAtMillis: Long,
 ) {
     companion object {
-        /** `8.3-16gb` → (`8.3`, 16gb). The tag is everything before the last `-`. */
-        fun splitFolderName(name: String): Pair<String, ScriptPackage?> {
+        /**
+         * `8.3-16gb` → (`8.3`, 16gb): the tag is everything before the last `-`. A profile without variants names its
+         * folders by the tag alone, so the whole name is the tag.
+         */
+        fun splitFolderName(name: String, profile: ScriptProfile = AynRamScriptProfile): Pair<String, ReleasePackage?> {
+            if (profile.variants.isEmpty()) return name to profile.releasePackage(null)
             val cut = name.lastIndexOf('-')
             if (cut <= 0) return name to null
-            return name.substring(0, cut) to ScriptPackage.fromKey(name.substring(cut + 1))
+            return name.substring(0, cut) to profile.releasePackage(name.substring(cut + 1))
         }
 
-        fun folderName(tag: String, pkg: ScriptPackage): String = "$tag-${pkg.key}"
+        /** `8.3` and 16gb → `8.3-16gb`; a package without a key (no variants) → the tag alone. */
+        fun folderName(tag: String, pkg: ReleasePackage): String = pkg.key?.let { "$tag-$it" } ?: tag
     }
 }
 
@@ -110,15 +118,21 @@ class ActiveResolver(private val zone: ZoneId = ZoneId.systemDefault()) {
         probe: RuntimeProbe,
         lastStarts: Map<String, LocalDateTime?>,
     ): String? {
-        val byHash = if (probe.bodyMd5 != null && probe.tuningMd5 != null) {
-            versions.filter { it.bodyMd5 == probe.bodyMd5 && it.tuningMd5 == probe.tuningMd5 }
+        val fingerprints = probe.fingerprints
+        val byHash = if (fingerprints.isNotEmpty() && fingerprints.none { it == null }) {
+            versions.filter { it.fingerprints == fingerprints }
         } else {
             emptyList()
         }
         val candidates = byHash.ifEmpty {
             val version = probe.version ?: return null
-            versions.filter { it.tag == version && (probe.tuning == null || it.pkg?.key == probe.tuning) }
+            // SaveScript tags its releases `v0.1.0` for VERSION=0.1.0; AynRamScript's tags are the VERSION itself.
+            versions.filter { (it.tag == version || it.tag == "$TAG_PREFIX$version") && (probe.tuning == null || it.pkg?.key == probe.tuning) }
         }
         return candidates.maxByOrNull { lastStarts[it.folderName] ?: LocalDateTime.MIN }?.folderName
+    }
+
+    private companion object {
+        const val TAG_PREFIX = "v"
     }
 }

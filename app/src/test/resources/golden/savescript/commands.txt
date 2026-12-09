@@ -1,0 +1,8 @@
+START|start|[savescript_run.sh]|true|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' start|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' start > /dev/null 2>&1 &
+STOP|stop|[savescript_stop.sh]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' stop|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' stop > /dev/null 2>&1 &
+BACKUP_NOW|now all|[savescript_now.sh]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' now all|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' now all > /dev/null 2>&1 &
+REPORT|report|[savescript_report.sh]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' report|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' report > /dev/null 2>&1 &
+LIST|list|[]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' list|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' list > /dev/null 2>&1 &
+AUTOSTART_ON|autostart on|[savescript_autostart_on.sh]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' autostart on|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' autostart on > /dev/null 2>&1 &
+AUTOSTART_OFF|autostart off|[savescript_autostart_off.sh]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' autostart off|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' autostart off > /dev/null 2>&1 &
+UNINSTALL|uninstall|[savescript_uninstall.sh]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' uninstall|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' uninstall > /dev/null 2>&1 &

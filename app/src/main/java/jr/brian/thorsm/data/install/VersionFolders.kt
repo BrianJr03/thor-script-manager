@@ -9,8 +9,8 @@ import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.KeyedValue
 import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.profile.StatusFormat
-import jr.brian.thorsm.data.script.ScriptPackage
 import jr.brian.thorsm.data.script.StatusFile
+import jr.brian.thorsm.data.script.releasePackage
 import jr.brian.thorsm.domain.InstalledVersion
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -69,9 +69,9 @@ class VersionFolders(
 
     private fun read(name: String, dir: File): InstalledVersion {
         val (tag, pkg) = if (name == legacyFolder) {
-            (valueOf(dir, runtime.version) ?: name) to ScriptPackage.fromKey(valueOf(dir, runtime.variant))
+            (valueOf(dir, runtime.version) ?: name) to profile.releasePackage(valueOf(dir, runtime.variant))
         } else {
-            InstalledVersion.splitFolderName(name)
+            InstalledVersion.splitFolderName(name, profile)
         }
         return InstalledVersion(
             folderName = name,
@@ -79,8 +79,7 @@ class VersionFolders(
             pkg = pkg,
             shellPath = shellPath(name),
             status = readText(File(dir, profile.status.file))?.let(::parseStatus),
-            bodyMd5 = md5(File(dir, runtime.fingerprintFiles[0])),
-            tuningMd5 = md5(File(dir, runtime.fingerprintFiles[1])),
+            fingerprints = runtime.fingerprintFiles.map { md5(File(dir, it)) },
             hasConf = config != null && File(dir, config.file).isFile,
             installedAtMillis = File(dir, profile.entry).lastModified(),
         )

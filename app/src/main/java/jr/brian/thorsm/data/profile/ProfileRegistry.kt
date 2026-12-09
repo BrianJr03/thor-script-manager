@@ -22,6 +22,6 @@ class ProfileRegistry(val profiles: List<ScriptProfile>) {
 
     companion object {
         /** The profiles built into the app. */
-        val BUILT_IN: List<ScriptProfile> = listOf(AynRamScriptProfile)
+        val BUILT_IN: List<ScriptProfile> = listOf(AynRamScriptProfile, SaveScriptProfile)
     }
 }

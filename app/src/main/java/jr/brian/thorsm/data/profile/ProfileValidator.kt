@@ -49,6 +49,12 @@ object ProfileValidator {
         name("apps list file", profile.appsListFile)
         name("window file", profile.windowFile)
         profile.variants.forEach { name("variant", it.key) }
+        val hasPlaceholder = ScriptProfile.VARIANT_PLACEHOLDER in profile.assetPattern
+        when {
+            profile.variants.isEmpty() && hasPlaceholder -> add("${profile.id}: asset pattern has ${ScriptProfile.VARIANT_PLACEHOLDER} but no variants")
+            profile.variants.isEmpty() -> name("asset name", profile.assetPattern)
+            !hasPlaceholder -> add("${profile.id}: asset pattern has variants but no ${ScriptProfile.VARIANT_PLACEHOLDER}")
+        }
         if (profile.autoVariant != null && profile.variant(profile.autoVariant) == null) {
             add("${profile.id}: auto variant '${profile.autoVariant}' is not one of its variants")
         }
