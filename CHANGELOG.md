@@ -12,6 +12,8 @@
 - The bottom screen says when games aren't backed up yet.
 - The bottom screen's script list shows when SaveScript's games need choosing.
 - After installing a new version, ThorSM tells you the old one keeps running until you start the new one, and offers to start it, or hide the notice until a newer version.
+- ThorSM checks that a script's files haven't changed since it installed them before running them as root, and checks downloads against the release.
+- A version ThorSM didn't install, like one copied by hand, asks once whether to trust its files.
 
 ### Changed
 - Versions is now Browse: see every script ThorSM supports with its latest release, and open one to install or manage its versions.

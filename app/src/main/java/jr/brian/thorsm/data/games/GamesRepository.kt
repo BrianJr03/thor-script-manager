@@ -77,10 +77,11 @@ class GamesRepository(
     /**
      * Makes [folder]'s games list again (the command has no launcher, so it needs root), then reads it. When that fails,
      * the last list is still returned, with the reason. The run leaves no result banner on the other screens: the
-     * games screens show it themselves.
+     * games screens show it themselves. [interactive]: someone opened a picker or pressed Try again, so a version
+     * ThorSM didn't install can ask whether to trust it ([ScriptRepository.run]).
      */
-    suspend fun refresh(folder: String): GamesRead {
-        val outcome = if (root.isAvailable()) scripts.run(folder, command) else null
+    suspend fun refresh(folder: String, interactive: Boolean = true): GamesRead {
+        val outcome = if (root.isAvailable()) scripts.run(folder, command, interactive) else null
         if (outcome != null && scripts.state.value.lastOutcome == outcome) scripts.clearOutcome()
         val snapshot = read(folder)
         val error = when {
@@ -97,9 +98,10 @@ class GamesRepository(
     /**
      * Makes [folder]'s games list once for this run of the app (root only), whichever screen or script asks first;
      * later calls for the folder do nothing. Picker open and Try again call [refresh] instead, on purpose. Null when
-     * nothing ran now; the result also reaches every reader through [changes].
+     * nothing ran now; the result also reaches every reader through [changes]. Nobody asked for it, so it never asks
+     * whether to trust a version.
      */
-    suspend fun makeListOnce(folder: String): GamesRead? = listOnce.run(folder) { refresh(folder) }
+    suspend fun makeListOnce(folder: String): GamesRead? = listOnce.run(folder) { refresh(folder, interactive = false) }
 
     /**
      * Saves [ticked] as [emulator]'s games line in [folder] ([VersionFolders.writeGames]); [listed] is every key the list

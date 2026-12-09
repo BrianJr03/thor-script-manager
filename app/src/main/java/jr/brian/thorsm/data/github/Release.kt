@@ -20,10 +20,15 @@ data class Release(
     val assets: Map<ReleasePackage, ReleaseAsset>,
 )
 
-data class ReleaseAsset(val name: String, val url: String, val sizeBytes: Long)
+/** A release's zip. [sha256] is the lowercase hex SHA-256 GitHub lists for it, or null when it lists none. */
+data class ReleaseAsset(val name: String, val url: String, val sizeBytes: Long, val sha256: String? = null)
 
 /** Parses the `GET /repos/{owner}/{repo}/releases` response. */
 object ReleaseJsonParser {
+    private const val KEY_DIGEST = "digest"
+    private const val SHA_256_PREFIX = "sha256:"
+    private val SHA_256_HEX = Regex("[0-9a-f]{64}")
+
     /**
      * Tags and asset names become folder and file names and reach root shell commands, so a release whose tag fails
      * [ShellSafe.isSafeName] is left out, as is an asset whose name fails it. [onSkip] hears why. Only [profile]'s
@@ -48,7 +53,8 @@ object ReleaseJsonParser {
                     onSkip("asset $name in $tag")
                     return@mapNotNull null
                 }
-                pkg to ReleaseAsset(name, a.optString("browser_download_url"), a.optLong("size"))
+                val digest = if (a.isNull(KEY_DIGEST)) null else a.optString(KEY_DIGEST)
+                pkg to ReleaseAsset(name, a.optString("browser_download_url"), a.optLong("size"), sha256Of(digest))
             }.toMap()
             Release(
                 tag = tag,
@@ -59,6 +65,16 @@ object ReleaseJsonParser {
                 assets = assets,
             )
         }
+    }
+
+    /**
+     * The SHA-256 in an asset's `digest` (`sha256:<64 hex digits>`), as lowercase hex; null when there is none or it is
+     * another kind of digest.
+     */
+    fun sha256Of(digest: String?): String? {
+        val value = digest?.trim() ?: return null
+        if (!value.startsWith(SHA_256_PREFIX, ignoreCase = true)) return null
+        return value.substring(SHA_256_PREFIX.length).lowercase().takeIf(SHA_256_HEX::matches)
     }
 
     /**

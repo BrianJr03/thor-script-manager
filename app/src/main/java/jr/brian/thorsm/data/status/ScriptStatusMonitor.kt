@@ -133,7 +133,8 @@ class ScriptStatusMonitor @Inject constructor(
         if (!restarts.shouldRestart(profileId, state, settings.restartIfStopped(profileId))) return
         AppLog.i(TAG) { "$profileId stopped unexpectedly; starting it again" }
         scope.launch {
-            val outcome = repository.startAgain()
+            // Nobody pressed anything: a version ThorSM didn't install isn't started (no question to answer).
+            val outcome = repository.startAgain(interactive = false)
             AppLog.i(TAG) { "$profileId start again: ${outcome?.javaClass?.simpleName ?: "no outcome yet"}" }
             checkNow()
         }

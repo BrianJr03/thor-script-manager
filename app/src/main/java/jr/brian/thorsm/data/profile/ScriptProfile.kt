@@ -38,6 +38,12 @@ data class ScriptProfile(
     val scriptFiles: List<String>,
     /** Files that belong to the user, kept when a version is reinstalled. */
     val userFiles: List<String>,
+    /**
+     * Other files the script writes in a version folder: logs, and its own temporary copies while it rewrites a file.
+     * Like [userFiles] and the files its commands write, they're left out of the check ThorSM makes before it runs a
+     * version's files (`FolderHashes.excludedNames`).
+     */
+    val writtenFiles: List<String>,
     val status: StatusSpec,
     val config: ConfigSpec?,
     /** The list in [config] that picks which of its apps the script watches, e.g. SaveScript's emulators. */

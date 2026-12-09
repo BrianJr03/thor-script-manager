@@ -28,11 +28,11 @@ import jr.brian.thorsm.ui.theme.ThorSmTheme
 data class DialogAction(val label: String, val onClick: () -> Unit, val kind: ButtonKind = ButtonKind.Secondary)
 
 /**
- * A dialog that works with the gamepad: focus starts on [confirm], B / Back runs [onDismiss]. [dismiss] is optional
- * (an information dialog has only one button). The body scrolls as a whole; with [scrollBody] off it doesn't, so a
- * child can take the space left with `weight` and scroll itself (long text in a [ScrollingText], which the right stick
- * scrolls too). [wide] uses the screen's width (up to the wide dialog token) instead of the system's narrow dialog
- * width, for long text.
+ * A dialog that works with the gamepad: focus starts on [confirm] (on [dismiss] with [focusDismiss], for a choice that
+ * shouldn't be one press away), B / Back runs [onDismiss]. [dismiss] is optional (an information dialog has only one
+ * button). The body scrolls as a whole; with [scrollBody] off it doesn't, so a child can take the space left with
+ * `weight` and scroll itself (long text in a [ScrollingText], which the right stick scrolls too). [wide] uses the
+ * screen's width (up to the wide dialog token) instead of the system's narrow dialog width, for long text.
  */
 @Composable
 fun ThorDialog(
@@ -44,12 +44,13 @@ fun ThorDialog(
     extra: DialogAction? = null,
     scrollBody: Boolean = true,
     wide: Boolean = false,
+    focusDismiss: Boolean = false,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = !wide)) {
         RightStickWindowInput()
         val margin = if (wide) Modifier.padding(horizontal = ThorSmTheme.spacing.xl) else Modifier
-        ThorDialogContent(title, confirm, margin.then(modifier), dismiss, extra, scrollBody, wide, body)
+        ThorDialogContent(title, confirm, margin.then(modifier), dismiss, extra, scrollBody, wide, focusDismiss, body)
     }
 }
 
@@ -62,13 +63,15 @@ private fun ThorDialogContent(
     extra: DialogAction? = null,
     scrollBody: Boolean = true,
     wide: Boolean = false,
+    focusDismiss: Boolean = false,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
     val shape = ThorSmTheme.shapes.dialog
-    val confirmFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { confirmFocus.requestFocus() } }
+    val initialFocus = remember { FocusRequester() }
+    val dismissTakesFocus = focusDismiss && dismiss != null
+    LaunchedEffect(Unit) { runCatching { initialFocus.requestFocus() } }
     Column(
         modifier
             .widthIn(max = if (wide) spacing.dialogWidthWide else spacing.dialogWidth)
@@ -87,9 +90,9 @@ private fun ThorDialogContent(
             content = body,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            dismiss?.let { ThorButton(it.label, it.onClick, kind = it.kind) }
+            dismiss?.let { ThorButton(it.label, it.onClick, kind = it.kind, focusRequester = initialFocus.takeIf { dismissTakesFocus }) }
             extra?.let { ThorButton(it.label, it.onClick, kind = it.kind) }
-            ThorButton(confirm.label, confirm.onClick, kind = confirm.kind, focusRequester = confirmFocus)
+            ThorButton(confirm.label, confirm.onClick, kind = confirm.kind, focusRequester = initialFocus.takeIf { !dismissTakesFocus })
         }
     }
 }

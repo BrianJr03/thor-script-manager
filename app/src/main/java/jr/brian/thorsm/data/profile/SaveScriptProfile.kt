@@ -54,6 +54,9 @@ val SaveScriptProfile = ScriptProfile(
     userFiles = listOf(
         "savescript.conf", "savescript_status.txt", "savescript_report.txt", "savescript_list.txt", "savescript_games.txt",
     ),
+    // `games` writes savescript_games.txt.tmp and renames it. The log lives in /data/local/tmp/savescript; listed in case a
+    // version writes it next to its files.
+    writtenFiles = listOf("savescript_games.txt.tmp", "savescript_log.txt"),
     status = StatusSpec("savescript_status.txt", StatusFormat.AYNRAMSCRIPT),
     config = ConfigSpec("savescript.conf", example = "savescript.conf.example"),
     // `ENABLED=retroarch,ppsspp,...` picks from the `EMU_<id>="<package>|<saves>|<states>"` lines.

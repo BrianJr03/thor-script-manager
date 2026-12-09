@@ -34,6 +34,7 @@ import jr.brian.thorsm.ui.top.ScriptSwitcherViewModel
 import jr.brian.thorsm.ui.top.SectionRequest
 import jr.brian.thorsm.ui.top.TopScreen
 import jr.brian.thorsm.ui.top.TopSection
+import jr.brian.thorsm.ui.trust.TrustPromptRoute
 import jr.brian.thorsm.ui.update.AppUpdateDialog
 import jr.brian.thorsm.ui.update.AppUpdateViewModel
 import javax.inject.Inject
@@ -114,6 +115,8 @@ class MainActivity : ComponentActivity() {
                     val updates: AppUpdateViewModel = hiltViewModel()
                     val updateState by updates.state.collectAsStateWithLifecycle()
                     AppUpdateDialog(updateState, updates::onIntent)
+                    // Whichever section is open: a command from any screen can ask about a version ThorSM didn't install.
+                    TrustPromptRoute()
                 }
             }
         }
