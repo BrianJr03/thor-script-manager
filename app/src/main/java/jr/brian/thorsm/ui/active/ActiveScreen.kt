@@ -18,13 +18,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.ScriptSnapshot
-import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.domain.ActiveSource
 import jr.brian.thorsm.domain.ActiveState
 import jr.brian.thorsm.ui.CommandButton
 import jr.brian.thorsm.ui.CommandDialogs
+import jr.brian.thorsm.ui.CommandPlacement
 import jr.brian.thorsm.ui.ControlIntent
 import jr.brian.thorsm.ui.ControlUiState
 import jr.brian.thorsm.ui.OutcomeBanner
@@ -160,11 +160,11 @@ private fun ActiveControls(folder: String, snapshot: ScriptSnapshot, onIntent: (
     val busy = snapshot.busy != null
     val profile = snapshot.profile
     val run = { command: ScriptCommandSpec -> onIntent(ControlIntent.Run(folder, command)) }
-    val commands = profile.commandsOf(CommandKind.START) +
-        listOfNotNull(profile.firstCommand(CommandKind.STOP), profile.toggleCommand(on = snapshot.active.autostart != true))
+    val commands = CommandPlacement.active(profile, snapshot.active.autostart)
     ControlsCard(Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.controls_title, folder), style = ThorSmTheme.type.subtitle, color = ThorSmTheme.colors.textPrimary)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
+            // Unkeyed on purpose: when the autostart toggle flips to its other command, focus stays on that button.
             commands.forEach { CommandButton(it, run, enabled = !busy) }
         }
         snapshot.busy?.let {

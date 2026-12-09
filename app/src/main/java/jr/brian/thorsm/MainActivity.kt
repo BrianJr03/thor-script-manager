@@ -17,8 +17,11 @@ import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import jr.brian.thorsm.core.AppLog
+import jr.brian.thorsm.data.profile.ActiveProfileStore
 import jr.brian.thorsm.system.DisplayTopology
 import jr.brian.thorsm.ui.StorageGate
 import jr.brian.thorsm.ui.profileViewModel
@@ -30,6 +33,7 @@ import jr.brian.thorsm.ui.top.TopScreen
 import jr.brian.thorsm.ui.top.TopSection
 import jr.brian.thorsm.ui.update.AppUpdateDialog
 import jr.brian.thorsm.ui.update.AppUpdateViewModel
+import kotlinx.coroutines.launch
 
 /**
  * The top screen. Moves itself to display 0 if it was launched elsewhere (like Command Panel's MainActivity), then
@@ -38,6 +42,8 @@ import jr.brian.thorsm.ui.update.AppUpdateViewModel
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject lateinit var activeProfile: ActiveProfileStore
 
     /** A section to open from outside (a release alert opens Versions); cleared once [TopScreen] shows it. */
     private var requestedSection by mutableStateOf<TopSection?>(null)
@@ -58,7 +64,7 @@ class MainActivity : ComponentActivity() {
             finish()
             return
         }
-        if (savedInstanceState == null) requestedSection = sectionOf(intent)
+        if (savedInstanceState == null) openRequested(intent)
         enableEdgeToEdge()
         val bottom = DisplayTopology(this).bottomDisplay
         setContent {
@@ -104,6 +110,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        openRequested(intent)
+    }
+
+    /** Switches to the script and section [intent] names, if any (a release alert names both). */
+    private fun openRequested(intent: Intent?) {
+        intent?.getStringExtra(EXTRA_PROFILE)?.let { id -> lifecycleScope.launch { activeProfile.select(id) } }
         sectionOf(intent)?.let { requestedSection = it }
     }
 
@@ -118,11 +130,13 @@ class MainActivity : ComponentActivity() {
         private const val TAG = "MainActivity"
         private const val SCHEME_PACKAGE = "package"
         private const val EXTRA_SECTION = "jr.brian.thorsm.extra.SECTION"
+        private const val EXTRA_PROFILE = "jr.brian.thorsm.extra.PROFILE"
 
-        /** Opens ThorSM on [section] (or brings it forward and switches to it). */
-        fun openSectionIntent(context: Context, section: TopSection): Intent =
+        /** Opens ThorSM on [section] (or brings it forward and switches to it), on [profileId]'s script when given. */
+        fun openSectionIntent(context: Context, section: TopSection, profileId: String? = null): Intent =
             Intent(context, MainActivity::class.java)
                 .putExtra(EXTRA_SECTION, section.name)
+                .apply { profileId?.let { putExtra(EXTRA_PROFILE, it) } }
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
         private fun sectionOf(intent: Intent?): TopSection? =
