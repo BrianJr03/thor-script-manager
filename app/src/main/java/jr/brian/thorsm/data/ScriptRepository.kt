@@ -202,7 +202,7 @@ class ScriptRepository(
         val launcher = folders.firstExisting(folder, command.launchers)
         if (launcher == null) {
             AppLog.w(TAG) { "$folder has none of ${command.launchers}" }
-            val failed = CommandOutcome.Failed(folder, command, UiText.Res(R.string.error_no_launcher))
+            val failed = CommandOutcome.Failed(folder, command, noLauncherMessage(folder))
             _state.update { it.copy(manualRun = null, lastOutcome = failed) }
             return
         }
@@ -211,6 +211,21 @@ class ScriptRepository(
         _state.update { it.copy(manualRun = run, lastOutcome = null) }
         watchJob?.cancel()
         watchJob = scope.launch { watchStatus(folder, command, baseline, viaRoot = false, R.string.error_manual_timeout) }
+    }
+
+    /**
+     * Why [folder] has no file for a command in Run script as Root. When the folder ships the script's own window, its
+     * start launcher sets the rest there, so the message names it.
+     */
+    private suspend fun noLauncherMessage(folder: String): UiText {
+        val windowFile = profile.windowFile
+        val hasWindow = windowFile != null && folders.firstExisting(folder, listOf(windowFile)) != null
+        val startLauncher = profile.firstCommand(CommandKind.START)?.launchers?.let { folders.firstExisting(folder, it) }
+        return if (hasWindow && startLauncher != null) {
+            UiText.Res(R.string.error_no_launcher_window, listOf(startLauncher))
+        } else {
+            UiText.Res(R.string.error_no_launcher)
+        }
     }
 
     /**
@@ -253,7 +268,7 @@ class ScriptRepository(
             it.copy(
                 manualRun = null,
                 windowRun = null,
-                lastOutcome = CommandOutcome.Failed(folder, command, UiText.Res(timeoutMessage)),
+                lastOutcome = CommandOutcome.Failed(folder, command, UiText.Res(timeoutMessage, listOf(profile.status.file))),
             )
         }
     }

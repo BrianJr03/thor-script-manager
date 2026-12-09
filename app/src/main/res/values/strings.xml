@@ -72,9 +72,10 @@
     <string name="outcome_failed">%1$s failed for %2$s</string>
     <string name="busy_running">Running the command for %1$s…</string>
     <string name="error_root_failed">The root shell failed: %1$s</string>
-    <string name="error_no_launcher">This version has no file for that in Run script as Root. Run dropcache_run_plus.sh instead: its window sets the watched apps and autostart.</string>
-    <string name="error_window_timeout">No change in the status file after 10 minutes. Start again, or check dropcache_status.txt.</string>
-    <string name="error_manual_timeout">No change in the status file after 10 minutes. Run the file again, or check dropcache_status.txt.</string>
+    <string name="error_no_launcher">This version has no file for that in Run script as Root.</string>
+    <string name="error_no_launcher_window">This version has no file for that in Run script as Root. Run %1$s instead: its window sets the watched apps and autostart.</string>
+    <string name="error_window_timeout">No change in the status file after 10 minutes. Start again, or check %1$s.</string>
+    <string name="error_manual_timeout">No change in the status file after 10 minutes. Run the file again, or check %1$s.</string>
 
     <!-- Gamepad hints -->
     <string name="glyph_a">A</string>
@@ -103,7 +104,7 @@
     <string name="replace_confirm">Start %1$s</string>
     <string name="manual_title">Run it from Handheld Settings</string>
     <string name="manual_body">This handheld has no root shell for apps. Open Settings, Handheld Settings, Run script as Root (Odin or Thor Settings on some firmware, under Advanced on Retroid) and pick this file:</string>
-    <string name="manual_waiting">ThorSM watches dropcache_status.txt and updates as soon as the script writes to it.</string>
+    <string name="manual_waiting">ThorSM watches %1$s and updates as soon as the script writes to it.</string>
     <string name="window_title">Answer AynRamScript\'s window</string>
     <string name="window_body">Starting %1$s opens AynRamScript\'s own window. Tick the apps to watch, set autostart and press Start there, or press Cancel to leave everything as it is.</string>
     <string name="window_waiting">ThorSM waits for the answer in dropcache_status.txt. If the window gets no answer, the script starts by itself after about 3 minutes with the apps it already watches.</string>
@@ -177,7 +178,7 @@
     <string name="versions_conf_copied">Copied your settings from %1$s to %2$s.</string>
     <string name="versions_conf_copy_failed">Could not copy the settings: %1$s</string>
     <string name="versions_delete_active">%1$s is the active version and can\'t be deleted. Start another version or uninstall first.</string>
-    <string name="versions_delete_legacy">The manual install in Download/AYNRAMSCRIPT isn\'t managed by ThorSM. Delete it with a file manager.</string>
+    <string name="versions_delete_legacy">The manual install in Download/%1$s isn\'t managed by ThorSM. Delete it with a file manager.</string>
     <string name="versions_deleted">Deleted %1$s.</string>
     <string name="versions_delete_failed">Could not delete: %1$s</string>
     <string name="pill_active">Active</string>
@@ -193,7 +194,7 @@
     <string name="install_working">Installing %1$s…</string>
     <string name="install_working_single">Installing…</string>
     <string name="copy_conf_title">Keep your settings?</string>
-    <string name="copy_conf_body">%1$s has a dropcache.conf. Copy it to %2$s?</string>
+    <string name="copy_conf_body">%1$s has a %2$s. Copy it to %3$s?</string>
     <string name="copy_conf_confirm">Copy settings</string>
     <string name="copy_conf_decline">Use defaults</string>
     <string name="delete_title">Delete %1$s?</string>
@@ -255,7 +256,7 @@
     <string name="tools_subtitle">For %1$s</string>
     <string name="tools_no_version">Install a version first</string>
     <string name="tools_report_title">Report</string>
-    <string name="tools_report_body">Writes dropcache_report.txt with the state, device, settings and full log. Attach it when you report a problem.</string>
+    <string name="tools_report_body">Writes %1$s with the script\'s state, settings and log. Attach it when you report a problem.</string>
     <string name="tools_report_view">View last report</string>
     <string name="tools_apps_title">Watched apps</string>
     <string name="apps_more">+%1$d</string>
@@ -316,7 +317,7 @@
     <string name="settings_install_folder">Install folder</string>
     <string name="settings_about">About</string>
     <string name="settings_app_version">ThorSM version</string>
-    <string name="settings_about_body">Installs and runs AynRamScript by asa07-salihg. ThorSM never changes the script itself, only the path in the launcher files.</string>
+    <string name="settings_about_body">Installs and runs %1$s from %2$s on GitHub. ThorSM never changes a script\'s own files, only the path in its launcher files.</string>
 
     <!-- App updates -->
     <string name="update_title">Update available</string>
@@ -341,7 +342,7 @@
 
     <!-- Storage gate -->
     <string name="storage_title">Allow access to Download</string>
-    <string name="storage_body">ThorSM installs AynRamScript into Download/AynRamScript, where Handheld Settings can run it, and reads its status files there. That needs all files access.</string>
+    <string name="storage_body">ThorSM installs scripts into folders in Download, where Handheld Settings can run them, and reads their status files there. That needs all files access.</string>
     <string name="storage_grant">Open settings</string>
     <string name="storage_grant_root">Grant with root</string>
 

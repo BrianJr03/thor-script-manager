@@ -87,7 +87,11 @@ fun SettingsScreen(
         AppUpdateCard(updateState, canInstallUpdates, onUpdateIntent)
         InfoCard {
             Text(stringResource(R.string.settings_about), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
-            Text(stringResource(R.string.settings_about_body), style = ThorSmTheme.type.body, color = colors.textSecondary)
+            Text(
+                stringResource(R.string.settings_about_body, snapshot.profile.name, snapshot.profile.repo),
+                style = ThorSmTheme.type.body,
+                color = colors.textSecondary,
+            )
         }
     }
 }
