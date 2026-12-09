@@ -2,6 +2,7 @@ package jr.brian.thorsm.data.profile
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,6 +14,7 @@ class ProfileCapabilitiesTest {
             ProfileCapabilities(
                 watchedApps = true,
                 watchedEmulators = false,
+                games = false,
                 liveMemory = true,
                 modes = true,
                 performanceLog = true,
@@ -29,6 +31,7 @@ class ProfileCapabilitiesTest {
         val caps = TestProfiles.OTHER.capabilities
         assertFalse(caps.watchedApps)
         assertFalse(caps.watchedEmulators)
+        assertFalse(caps.games)
         assertFalse(caps.liveMemory)
         assertFalse(caps.modes)
         assertFalse(caps.performanceLog)
@@ -78,5 +81,31 @@ class ProfileCapabilitiesTest {
             WatchListSpec(enabledKey = "", itemPrefix = "EMU_", emptyMeansAll = true),
         )
         bad.forEach { assertTrue(it.toString(), ProfileValidator.problems(SaveScriptProfile.copy(watchList = it)).isNotEmpty()) }
+    }
+
+    @Test
+    fun `choosing games needs the games spec, its list command and a watch list`() {
+        val save = SaveScriptProfile
+        assertTrue(save.capabilities.games)
+        assertSame(SaveScriptCommands.GAMES, save.gamesCommand(requireNotNull(save.games)))
+        assertFalse(save.copy(games = null).capabilities.games)
+        assertFalse(save.copy(watchList = null).capabilities.games)
+        assertFalse(save.copy(config = null).capabilities.games)
+        assertFalse(save.copy(commands = save.commands - SaveScriptCommands.GAMES).capabilities.games)
+        // A command by that id that isn't a list with an output file doesn't count.
+        val noFile = save.commands.map { if (it == SaveScriptCommands.GAMES) it.copy(outputFile = null) else it }
+        assertFalse(save.copy(commands = noFile).capabilities.games)
+        assertTrue(ProfileValidator.problems(save.copy(commands = noFile)).isNotEmpty())
+        assertTrue(ProfileValidator.problems(save.copy(watchList = null)).isNotEmpty())
+    }
+
+    @Test
+    fun `games keys and output files must be safe`() {
+        val save = SaveScriptProfile
+        val spec = requireNotNull(save.games)
+        listOf(spec.copy(keyPrefix = "GAMES;"), spec.copy(keyPrefix = ""), spec.copy(sharedKey = "a|b"), spec.copy(sharedKey = ""))
+            .forEach { assertTrue(it.toString(), ProfileValidator.problems(save.copy(games = it)).isNotEmpty()) }
+        val unsafe = save.commands.map { if (it == SaveScriptCommands.GAMES) it.copy(outputFile = "../games.txt") else it }
+        assertTrue(ProfileValidator.problems(save.copy(commands = unsafe)).isNotEmpty())
     }
 }

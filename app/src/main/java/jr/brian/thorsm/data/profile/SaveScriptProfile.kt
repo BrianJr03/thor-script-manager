@@ -11,7 +11,13 @@ object SaveScriptCommands {
     val REPORT = ScriptCommandSpec("REPORT", "report", listOf("savescript_report.sh"), CommandKind.REPORT)
 
     /** Writes savescript_list.txt (one SNAP line per snapshot) for the snapshot browser. No launcher ships for it. */
-    val LIST = ScriptCommandSpec("LIST", "list", emptyList(), CommandKind.LIST)
+    val LIST = ScriptCommandSpec("LIST", "list", emptyList(), CommandKind.LIST, outputFile = "savescript_list.txt")
+
+    /**
+     * Writes savescript_games.txt: every emulator's games (one GAME line per save, state set, shared data or memory card)
+     * for the games picker. No launcher ships for it.
+     */
+    val GAMES = ScriptCommandSpec("GAMES", "games all", emptyList(), CommandKind.LIST, outputFile = "savescript_games.txt")
     val AUTOSTART_ON = ScriptCommandSpec(
         "AUTOSTART_ON", "autostart on", listOf("savescript_autostart_on.sh"), CommandKind.TOGGLE, turnsOn = true,
     )
@@ -45,11 +51,15 @@ val SaveScriptProfile = ScriptProfile(
     scriptFiles = listOf(
         "savescript_ctl.sh", "savescript_service.sh", "savescript_watch.sh", "savescript_restore.sh", "savescript_resolve.sh",
     ),
-    userFiles = listOf("savescript.conf", "savescript_status.txt", "savescript_report.txt", "savescript_list.txt"),
+    userFiles = listOf(
+        "savescript.conf", "savescript_status.txt", "savescript_report.txt", "savescript_list.txt", "savescript_games.txt",
+    ),
     status = StatusSpec("savescript_status.txt", StatusFormat.AYNRAMSCRIPT),
     config = ConfigSpec("savescript.conf", example = "savescript.conf.example"),
     // `ENABLED=retroarch,ppsspp,...` picks from the `EMU_<id>="<package>|<saves>|<states>"` lines.
     watchList = WatchListSpec(enabledKey = "ENABLED", itemPrefix = "EMU_", emptyMeansAll = true),
+    // `GAMES_retroarch="Pokemon Emerald (USA)|_shared"` picks the emulator's games; without the line none are backed up.
+    games = GamesSpec(commandId = SaveScriptCommands.GAMES.id, keyPrefix = "GAMES_", sharedKey = "_shared"),
     reportFile = "savescript_report.txt",
     appsListFile = null,
     windowFile = null,
@@ -70,7 +80,7 @@ val SaveScriptProfile = ScriptProfile(
     ),
     commands = listOf(
         SaveScriptCommands.START, SaveScriptCommands.STOP, SaveScriptCommands.BACKUP_NOW, SaveScriptCommands.REPORT,
-        SaveScriptCommands.LIST, SaveScriptCommands.AUTOSTART_ON, SaveScriptCommands.AUTOSTART_OFF,
-        SaveScriptCommands.UNINSTALL,
+        SaveScriptCommands.LIST, SaveScriptCommands.GAMES, SaveScriptCommands.AUTOSTART_ON,
+        SaveScriptCommands.AUTOSTART_OFF, SaveScriptCommands.UNINSTALL,
     ),
 )

@@ -1,0 +1,172 @@
+package jr.brian.thorsm.data.games
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GamesListParserTest {
+    private fun list(vararg lines: String): String = (listOf(HEADER) + lines).joinToString("\n") + "\n"
+
+    private fun game(emu: String, key: String, kind: String, bytes: Long, mtime: Long, path: String, name: String = "-") =
+        listOf("GAME", emu, key, kind, bytes, mtime, path, name).joinToString("\t")
+
+    @Test
+    fun `reads the header and one unit per line, in order`() {
+        val parsed = requireNotNull(
+            GamesListParser.parse(
+                list(
+                    game("ppsspp", "ULUS10041DATA00", "save", 4096, 1_765_000_000, "$PSP/ULUS10041DATA00"),
+                    game("eden", "0100F2C0115B6000", "save", 1_048_576, 1_765_100_000, "$SWITCH/0100F2C0115B6000"),
+                    game("eden", "_shared", "shared", 2048, 1_765_000_500, "$SWITCH/0000000000000000"),
+                    game("aethersx2", "Mcd001.ps2", "card", 8_650_752, 1_764_000_000, "/storage/emulated/0/memcards/Mcd001.ps2"),
+                ),
+            ),
+        )
+        assertEquals(1_765_200_000L, parsed.time)
+        assertEquals("0.2.0", parsed.version)
+        assertEquals(listOf("ppsspp", "eden", "aethersx2"), parsed.emulators)
+        assertEquals(listOf("0100F2C0115B6000", "_shared"), parsed.unitsOf("eden").map { it.key })
+        val psp = parsed.unitsOf("ppsspp").single()
+        assertEquals(GameUnit("ppsspp", "ULUS10041DATA00", GameKind.SAVE, 4096, 1_765_000_000, "$PSP/ULUS10041DATA00", null), psp)
+        assertEquals(GameKind.CARD, parsed.unitsOf("aethersx2").single().kind)
+        assertEquals(GameKind.SHARED, parsed.unitsOf("eden")[1].kind)
+        assertTrue(parsed.skipped.isEmpty())
+    }
+
+    @Test
+    fun `state lines with the save's key fold into it`() {
+        val parsed = requireNotNull(
+            GamesListParser.parse(
+                list(
+                    // The state comes first and is newer: the save still gives the path and name.
+                    game("retroarch", "Pokemon Emerald (USA)", "state", 300, 1_765_000_900, "$RA/states/Pokemon Emerald (USA).state1"),
+                    game("retroarch", "Pokemon Emerald (USA)", "save", 128, 1_765_000_100, "$RA/saves/Pokemon Emerald (USA).srm", "Emerald"),
+                    game("retroarch", "Pokemon Emerald (USA)", "state", 200, 1_765_000_500, "$RA/states/Pokemon Emerald (USA).state2"),
+                ),
+            ),
+        )
+        val unit = parsed.units.single()
+        assertEquals(GameKind.SAVE, unit.kind)
+        assertEquals(628L, unit.bytes)
+        assertEquals(1_765_000_900L, unit.mtime)
+        assertEquals("$RA/saves/Pokemon Emerald (USA).srm", unit.path)
+        assertEquals("Emerald", unit.name)
+    }
+
+    @Test
+    fun `states folded in by SaveScript are one line already`() {
+        val parsed = requireNotNull(
+            GamesListParser.parse(list(game("ppsspp", "ULUS10041DATA00", "save", 9000, 1_765_000_000, "$PSP/ULUS10041DATA00"))),
+        )
+        assertEquals(9000L, parsed.units.single().bytes)
+    }
+
+    @Test
+    fun `a game with only states is a state unit, and a state's name is used when the save has none`() {
+        val parsed = requireNotNull(
+            GamesListParser.parse(
+                list(
+                    game("retroarch", "Only States", "state", 10, 5, "$RA/states/Only States.state"),
+                    game("ppsspp", "ULUS10041", "save", 1, 1, "$PSP/ULUS10041DATA00"),
+                    game("ppsspp", "ULUS10041", "state", 1, 2, "$PSP/../PPSSPP_STATE/ULUS10041_1.00_0.ppst", "Daxter"),
+                ),
+            ),
+        )
+        assertEquals(GameKind.STATE, parsed.unitsOf("retroarch").single().kind)
+        val psp = parsed.unitsOf("ppsspp").single()
+        assertEquals(GameKind.SAVE, psp.kind)
+        assertEquals("$PSP/ULUS10041DATA00", psp.path)
+        assertEquals("Daxter", psp.name)
+    }
+
+    @Test
+    fun `keys keep spaces, commas and quotes exactly, and the same key of two emulators is two units`() {
+        val key = "Legend of Zelda, The - A Link to the Past (USA) [!] 'Rev 1'"
+        val parsed = requireNotNull(
+            GamesListParser.parse(
+                list(
+                    game("retroarch", key, "save", 8192, 1, "$RA/saves/$key.srm"),
+                    game("retroarch_other", key, "save", 1, 1, "$RA/saves2/$key.srm"),
+                    game("retroarch", "  padded  ", "save", 1, 1, "$RA/saves/  padded  .srm"),
+                ),
+            ),
+        )
+        assertEquals(listOf(key, "  padded  "), parsed.unitsOf("retroarch").map { it.key })
+        assertEquals(listOf(key), parsed.unitsOf("retroarch_other").map { it.key })
+    }
+
+    @Test
+    fun `the name is the rest of the line, and a dash or nothing leaves it to ThorSM`() {
+        val parsed = requireNotNull(
+            GamesListParser.parse(
+                list(
+                    game("a", "k1", "save", 1, 1, "/p/1", "Name\twith a tab"),
+                    game("a", "k2", "save", 1, 1, "/p/2", "-"),
+                    game("a", "k3", "save", 1, 1, "/p/3", ""),
+                    game("a", "k4", "save", 1, 1, "/p/4", "  ポケモン  "),
+                ),
+            ),
+        )
+        assertEquals(listOf("Name\twith a tab", null, null, "ポケモン"), parsed.units.map { it.name })
+    }
+
+    @Test
+    fun `bad lines are skipped with their line numbers and reasons`() {
+        val parsed = requireNotNull(
+            GamesListParser.parse(
+                list(
+                    game("ok", "good", "save", 1, 1, "/p/good"),
+                    "GAME\tok\tshort\tsave\t1",
+                    game("bad id", "k", "save", 1, 1, "/p"),
+                    game("..", "k", "save", 1, 1, "/p"),
+                    game("ok", "", "save", 1, 1, "/p"),
+                    game("ok", "a|b", "save", 1, 1, "/p"),
+                    game("ok", "k", "folder", 1, 1, "/p"),
+                    "GAME\tok\tk\tsave\t-1\t1\t/p\t-",
+                    "GAME\tok\tk\tsave\t1\tyesterday\t/p\t-",
+                    game("ok", "k", "save", 1, 1, "relative/path"),
+                    "EMU\tok\tfuture line type",
+                    "",
+                    "   ",
+                    game("ok", "also good", "save", 2, 1_765_000_000, "/p/also"),
+                ),
+            ),
+        )
+        assertEquals(listOf("good", "also good"), parsed.units.map { it.key })
+        assertEquals(listOf(3, 4, 5, 6, 7, 8, 9, 10, 11, 12), parsed.skipped.map { it.number })
+        assertTrue(parsed.skipped.all { it.reason.isNotBlank() })
+    }
+
+    @Test
+    fun `fractional times are cut to whole seconds, and CRLF and a byte order mark are fine`() {
+        val text = "﻿$HEADER\r\n" + "GAME\tdolphin\tGALE01\tsave\t16384\t1765000000.75\t/p/GALE01.gci\t-\r\n"
+        val parsed = requireNotNull(GamesListParser.parse(text))
+        assertEquals(1_765_000_000L, parsed.units.single().mtime)
+        assertEquals("/p/GALE01.gci", parsed.units.single().path)
+    }
+
+    @Test
+    fun `a file without a GAMES header is not a games list`() {
+        assertNull(GamesListParser.parse(""))
+        assertNull(GamesListParser.parse("SNAP retroarch 20261209-101500 1765 100 2 0.1.2 0\n"))
+        assertNull(GamesListParser.parse("GAMES\tsoon\t0.2.0\n"))
+        assertNull(GamesListParser.parse("GAMES\t1765200000\n"))
+        assertNull(GamesListParser.parse(game("a", "k", "save", 1, 1, "/p") + "\n"))
+        // A header alone is an empty list, not an error.
+        assertEquals(emptyList<GameUnit>(), GamesListParser.parse("$HEADER\n")?.units)
+    }
+
+    @Test
+    fun `a key SaveScript can hold has no bar, tab or line break`() {
+        assertTrue(GamesListParser.isValidKey("Kirby's Adventure, \"Rev A\""))
+        listOf("", "a|b", "a\tb", "a\nb", "a\rb").forEach { assertTrue(it, !GamesListParser.isValidKey(it)) }
+    }
+
+    private companion object {
+        const val HEADER = "GAMES\t1765200000\t0.2.0"
+        const val PSP = "/storage/emulated/0/PSP/SAVEDATA"
+        const val SWITCH = "/storage/emulated/0/Android/data/dev.eden.eden_emulator/files/nand/user/save/0000000000000000/1"
+        const val RA = "/storage/emulated/0/RetroArch"
+    }
+}

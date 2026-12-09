@@ -16,6 +16,8 @@ data class ScriptCommandSpec(
     val mode: String? = null,
     /** For a [CommandKind.TOGGLE]: true when it turns the setting on, false when it turns it off. */
     val turnsOn: Boolean? = null,
+    /** For a [CommandKind.LIST]: the file it writes in the version folder, e.g. `savescript_games.txt`. */
+    val outputFile: String? = null,
 ) {
     val isStart: Boolean get() = kind == CommandKind.START
 
