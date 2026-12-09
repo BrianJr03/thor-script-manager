@@ -6,6 +6,8 @@ import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.history.RunHistoryStore
 import jr.brian.thorsm.data.install.VersionFolders
+import jr.brian.thorsm.data.integrity.GateResult
+import jr.brian.thorsm.data.integrity.ScriptFileGate
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
@@ -128,6 +130,8 @@ class ScriptRepository(
     private val root: RootShell,
     private val folders: VersionFolders,
     private val history: RunHistoryStore,
+    /** Checks a version's files before each command runs them. */
+    private val gate: ScriptFileGate,
     private val scope: CoroutineScope,
 ) {
     private val resolver = ActiveResolver()
@@ -184,20 +188,26 @@ class ScriptRepository(
      * Starts the script again after it stopped unexpectedly: the same start as last time ([StartAgain]), on the version
      * that was running. Null, running nothing, when there is no version or start to run.
      */
-    suspend fun startAgain(): CommandOutcome? {
+    suspend fun startAgain(interactive: Boolean = true): CommandOutcome? {
         val snapshot = _state.value
         val folder = snapshot.active.activeFolder ?: snapshot.active.lastRanFolder ?: return null
         val command = StartAgain.command(profile, folder, history.records.first(), snapshot.version(folder)?.status?.mode) ?: return null
         AppLog.i(TAG) { "starting ${profile.id} again: ${command.id} for $folder" }
-        return run(folder, command)
+        return run(folder, command, interactive)
     }
 
     /**
      * Runs [command] for the version in [folder]. With root it runs right away and returns when the script has written
      * its status. Without root it sets [ScriptSnapshot.manualRun] and watches the status file for the user's run. A
      * start that opens AynRamScript's own window runs in the background and sets [ScriptSnapshot.windowRun] instead.
+     *
+     * First, in every case, [gate] checks that the folder's files are the ones ThorSM installed or the user trusted. A
+     * version with no record asks the user when [interactive] (someone pressed a button); work in the background passes
+     * false and the command fails instead.
      */
-    suspend fun run(folder: String, command: ScriptCommandSpec): CommandOutcome? = commandLock.withLock {
+    suspend fun run(folder: String, command: ScriptCommandSpec, interactive: Boolean = true): CommandOutcome? = commandLock.withLock {
+        val gateResult = gate.check(folder, interactive)
+        if (gateResult is GateResult.Closed) return notRun(folder, command, gateResult)
         if (!root.isAvailable()) {
             startManualRun(folder, command)
             return null
@@ -224,6 +234,14 @@ class ScriptRepository(
         _state.update { it.copy(busy = null, lastOutcome = outcome) }
         refresh()
         outcome
+    }
+
+    /** [command] didn't run because of [closed]; the screens show why unless the user chose it just now. */
+    private fun notRun(folder: String, command: ScriptCommandSpec, closed: GateResult.Closed): CommandOutcome.Failed {
+        AppLog.w(TAG) { "${command.args} not run for $folder: ${closed.why}" }
+        val failed = CommandOutcome.Failed(folder, command, closed.message)
+        if (closed.banner) _state.update { it.copy(lastOutcome = failed) }
+        return failed
     }
 
     private suspend fun startManualRun(folder: String, command: ScriptCommandSpec) {

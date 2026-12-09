@@ -5,6 +5,8 @@ import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.ShellSafe
 import jr.brian.thorsm.data.github.GitHubReleasesClient
 import jr.brian.thorsm.data.github.Release
+import jr.brian.thorsm.data.integrity.DownloadCheck
+import jr.brian.thorsm.data.integrity.VersionHashes
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.script.ReleasePackage
@@ -20,12 +22,15 @@ class VersionInstaller(
     private val context: Context,
     private val github: GitHubReleasesClient,
     private val folders: VersionFolders,
+    private val hashes: VersionHashes,
     private val io: CoroutineDispatcher,
 ) {
     /**
-     * Downloads [release]'s [pkg] zip, unpacks its zip root (AYNRAMSCRIPT/) into a fresh folder, points the launchers at
-     * that folder's entry script (dropcache_ctl.sh), and swaps it in. A reinstall keeps the profile's user files
-     * (dropcache.conf, status, report and apps files). Returns the folder name.
+     * Downloads [release]'s [pkg] zip and checks it against the SHA-256 GitHub lists for it (refusing it on a mismatch),
+     * unpacks its zip root (AYNRAMSCRIPT/) into a fresh folder, points the launchers at that folder's entry script
+     * (dropcache_ctl.sh), and swaps it in. A reinstall keeps the profile's user files (dropcache.conf, status, report and
+     * apps files). Then it records the SHA-256 of each file it copied, so they can be checked before they run. Returns
+     * the folder name.
      */
     suspend fun install(release: Release, pkg: ReleasePackage, onProgress: (Long, Long) -> Unit): Result<String> =
         withContext(io) {
@@ -39,14 +44,23 @@ class VersionInstaller(
                 val root = folders.root.apply { mkdirs() }
                 check(root.isDirectory) { "cannot create $root" }
                 val zip = File(context.cacheDir, "$DOWNLOAD_DIR/${asset.name}")
-                github.download(asset.url, zip, onProgress).getOrThrow()
                 // Staged in app-private storage: shared storage refuses directory renames from apps on the Thor.
                 val staging = File(context.cacheDir, "$STAGING_DIR/$name").apply { deleteRecursively() }
                 try {
+                    github.download(asset.url, zip, onProgress).getOrThrow()
+                    val sha256 = asset.sha256
+                    if (sha256 != null) {
+                        DownloadCheck.verify(zip, sha256, asset.name)
+                    } else {
+                        AppLog.w(TAG) { "GitHub lists no SHA-256 for ${asset.name} of ${release.tag}; installing it unchecked" }
+                    }
                     ZipInstall.extract(zip, staging, profile)
                     ZipInstall.rewriteLaunchers(staging, "${folders.shellPath(name)}/${profile.entry}", profile)
+                    // Hashed here, where only ThorSM can write: exactly the files it copies.
+                    val installed = hashes.hashesOf(staging)
                     ZipInstall.copyInto(staging, File(root, name), profile)
-                    AppLog.i(TAG) { "installed $name" }
+                    hashes.write(name, installed)
+                    AppLog.i(TAG) { "installed $name, ${installed.size} files recorded" }
                     name
                 } finally {
                     staging.deleteRecursively()

@@ -321,7 +321,10 @@ class ToolsViewModel @AssistedInject constructor(
         viewModelScope.launch {
             val current = folders.watchedApps(folder).toSet()
             local.update { it.copy(apps = AppsPicker(folder, loading = true, selected = current)) }
-            repository.run(folder, list)
+            // Not run (files not trusted or changed, or the root shell failed): nothing to wait for, so close the picker.
+            if (repository.run(folder, list) is CommandOutcome.Failed) {
+                local.update { l -> if (l.apps?.folder == folder && l.apps.loading) l.copy(apps = null) else l }
+            }
         }
     }
 

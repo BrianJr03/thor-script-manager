@@ -43,6 +43,7 @@ object ProfileValidator {
         profile.launchers.forEach { name("launcher", it) }
         profile.scriptFiles.forEach { name("script file", it) }
         profile.userFiles.forEach { name("user file", it) }
+        profile.writtenFiles.forEach { name("written file", it) }
         name("status file", profile.status.file)
         name("config file", profile.config?.file)
         name("config example", profile.config?.example)

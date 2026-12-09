@@ -22,6 +22,7 @@ import jr.brian.thorsm.data.settings.SettingsStore
 import jr.brian.thorsm.system.DisplayTopology
 import jr.brian.thorsm.ui.panel.ControlPanelRoute
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.trust.TrustPromptRoute
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -59,6 +60,7 @@ class PanelActivity : ComponentActivity() {
         setContent {
             ThorSmTheme {
                 ControlPanelRoute(Modifier.windowInsetsPadding(WindowInsets.safeDrawing), requestInitialFocus = true)
+                TrustPromptRoute()
             }
         }
     }

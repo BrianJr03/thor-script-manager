@@ -1,6 +1,8 @@
 package jr.brian.thorsm.data.github
 
+import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.script.ScriptPackage
+import jr.brian.thorsm.data.script.SinglePackage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -34,6 +36,37 @@ class ReleaseJsonParserTest {
         assertEquals("https://x/16.zip", r.assets[ScriptPackage.GB16]?.url)
         assertEquals("8.0", releases[1].name)
         assertEquals(setOf(ScriptPackage.GB12), releases[1].assets.keys)
+    }
+
+    @Test
+    fun `an asset's SHA-256 comes from its digest`() {
+        val releases = ReleaseJsonParser.parse(
+            """
+            [{"tag_name":"v0.1.2","assets":[
+              {"name":"SaveScript.zip","browser_download_url":"https://x/s.zip","size":1,
+               "digest":"sha256:EF6E932B6184D9BB3956560579E1CE6D27D876492E4456DDFBD2CE545A8B3F01"}]},
+             {"tag_name":"v0.1.1","assets":[{"name":"SaveScript.zip","browser_download_url":"https://x/s.zip","size":1,"digest":null}]},
+             {"tag_name":"v0.1.0","assets":[{"name":"SaveScript.zip","browser_download_url":"https://x/s.zip","size":1}]}]
+            """.trimIndent(),
+            SaveScriptProfile,
+        )
+        assertEquals(
+            listOf("ef6e932b6184d9bb3956560579e1ce6d27d876492e4456ddfbd2ce545a8b3f01", null, null),
+            releases.map { it.assets[SinglePackage]?.sha256 },
+        )
+    }
+
+    @Test
+    fun `only a whole sha256 digest is used`() {
+        val hex = "ef6e932b6184d9bb3956560579e1ce6d27d876492e4456ddfbd2ce545a8b3f01"
+        assertEquals(hex, ReleaseJsonParser.sha256Of(" sha256:$hex "))
+        assertEquals(hex, ReleaseJsonParser.sha256Of("SHA256:$hex"))
+        assertNull(ReleaseJsonParser.sha256Of(null))
+        assertNull(ReleaseJsonParser.sha256Of(""))
+        assertNull(ReleaseJsonParser.sha256Of(hex))
+        assertNull(ReleaseJsonParser.sha256Of("sha512:$hex$hex"))
+        assertNull(ReleaseJsonParser.sha256Of("sha256:${hex.drop(1)}"))
+        assertNull(ReleaseJsonParser.sha256Of("sha256:${hex.dropLast(1)}g"))
     }
 
     @Test

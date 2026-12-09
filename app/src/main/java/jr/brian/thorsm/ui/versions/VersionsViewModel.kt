@@ -12,6 +12,7 @@ import jr.brian.thorsm.data.ReleasesState
 import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.github.Release
+import jr.brian.thorsm.data.integrity.DownloadMismatchException
 import jr.brian.thorsm.data.meminfo.MemInfoReader
 import jr.brian.thorsm.data.script.ReleasePackage
 import jr.brian.thorsm.data.script.packages
@@ -159,9 +160,12 @@ class VersionsViewModel @AssistedInject constructor(
                     local.update { it.copy(copyConf = copyOffer, startNew = startOffer) }
                 }
                 .onFailure { e ->
-                    local.update {
-                        it.copy(install = null, message = UiText.Res(R.string.versions_install_failed, listOf(e.message.orEmpty())))
+                    val message = if (e is DownloadMismatchException) {
+                        UiText.Res(R.string.versions_install_mismatch, listOf(e.assetName))
+                    } else {
+                        UiText.Res(R.string.versions_install_failed, listOf(e.message.orEmpty()))
                     }
+                    local.update { it.copy(install = null, message = message) }
                 }
         }
     }
@@ -201,7 +205,11 @@ class VersionsViewModel @AssistedInject constructor(
                 return@launch
             }
             val message = folders.delete(folder).fold(
-                onSuccess = { UiText.Res(R.string.versions_deleted, listOf(folder)) },
+                onSuccess = {
+                    // A folder copied in later under this name is then asked about, not blocked as changed.
+                    services.hashes.forget(folder)
+                    UiText.Res(R.string.versions_deleted, listOf(folder))
+                },
                 onFailure = { UiText.Res(R.string.versions_delete_failed, listOf(it.message.orEmpty())) },
             )
             local.update { it.copy(message = message) }
