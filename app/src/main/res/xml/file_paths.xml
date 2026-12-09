@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
+    <!--
+        Shared storage's Download folder, which holds every script's install folder (Download/<install folder>).
+        The whole folder, not each script's: FileProvider compares paths case-sensitively, and an install folder can
+        be on disk under another case (a manual Download/AYNRAMSCRIPT). The provider isn't exported, so only a file
+        ThorSM shares itself (a report) is ever readable.
+    -->
     <external-path
-        name="versions"
-        path="Download/AynRamScript/" />
+        name="downloads"
+        path="Download/" />
     <!-- Downloaded ThorSM updates, handed to the package installer. -->
     <cache-path
         name="updates"

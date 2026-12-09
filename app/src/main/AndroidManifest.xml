@@ -53,7 +53,7 @@
             android:resizeableActivity="true"
             android:taskAffinity="${applicationId}.panel" />
 
-        <!-- Shares dropcache_report.txt from the version folder. -->
+        <!-- Shares a script's report from its version folder and hands ThorSM updates to the package installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

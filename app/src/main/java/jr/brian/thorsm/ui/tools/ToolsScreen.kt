@@ -78,7 +78,11 @@ fun ToolsScreen(
             returnFocus = reportButton
             ReportViewer(
                 report = report,
-                onShare = { reportFile(report.folder)?.let { shareReport(context, it) } },
+                shareError = state.local.shareError,
+                onShare = {
+                    val shared = reportFile(report.folder)?.let { shareReport(context, it) } ?: false
+                    if (!shared) onIntent(ToolsIntent.ShareFailed(report.folder))
+                },
                 onClose = { onIntent(ToolsIntent.CloseReport) },
                 modifier = modifier,
             )

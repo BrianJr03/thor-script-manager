@@ -12,6 +12,7 @@
 - Files picked in Run script as Root now work for AynRamScript 8.6 and later. Reinstall a version installed before this fix to repair its files.
 - Start for AynRamScript 8.5 and later no longer leaves ThorSM waiting: it says to answer the script's own window and shows the result once you do.
 - Settings, storage access, the report card and the copy-settings prompt now name the script you're using and its own files instead of always AynRamScript.
+- Sharing a report now works for every script.
 
 ## [1.3.0] - 2026-12-08
 
