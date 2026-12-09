@@ -1,15 +1,18 @@
 package jr.brian.thorsm.data.script
 
-/** A dropcache_ctl.sh command. [args] go after the script path; [launcher] is the file to pick without root. */
-enum class ScriptCommand(val args: String, val launcher: String) {
-    START_PLUS("start plus", ScriptFiles.RUN_PLUS),
-    START("start", ScriptFiles.RUN),
-    STOP("stop", ScriptFiles.STOP),
-    REPORT("report", ScriptFiles.REPORT_LAUNCHER),
-    APPS("apps", ScriptFiles.APPS_LAUNCHER),
-    AUTOSTART_ON("autostart on", ScriptFiles.AUTOSTART_ON),
-    AUTOSTART_OFF("autostart off", ScriptFiles.AUTOSTART_OFF),
-    UNINSTALL("uninstall", ScriptFiles.UNINSTALL);
+/**
+ * A dropcache_ctl.sh command. [args] go after the script path; [launchers] are the files to pick without root, the
+ * first one a version folder has wins (releases renamed and dropped some launchers over time).
+ */
+enum class ScriptCommand(val args: String, val launchers: List<String>) {
+    START_PLUS("start plus", listOf(ScriptFiles.RUN_PLUS)),
+    START("start", listOf(ScriptFiles.RUN_BASIC, ScriptFiles.RUN)),
+    STOP("stop", listOf(ScriptFiles.STOP)),
+    REPORT("report", listOf(ScriptFiles.REPORT_LAUNCHER)),
+    APPS("apps", listOf(ScriptFiles.APPS_LAUNCHER)),
+    AUTOSTART_ON("autostart on", listOf(ScriptFiles.AUTOSTART_ON)),
+    AUTOSTART_OFF("autostart off", listOf(ScriptFiles.AUTOSTART_OFF)),
+    UNINSTALL("uninstall", listOf(ScriptFiles.UNINSTALL));
 
     val isStart: Boolean get() = this == START_PLUS || this == START
 

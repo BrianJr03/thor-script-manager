@@ -57,6 +57,7 @@
     <string name="outcome_failed">%1$s failed for %2$s</string>
     <string name="busy_running">Running the command for %1$s…</string>
     <string name="error_root_failed">The root shell failed: %1$s</string>
+    <string name="error_no_launcher">This version has no file for that in Run script as Root. Run dropcache_run_plus.sh instead: its window sets the watched apps and autostart.</string>
     <string name="error_manual_timeout">No change in the status file after 10 minutes. Run the file again, or check dropcache_status.txt.</string>
 
     <!-- Gamepad hints -->

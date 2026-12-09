@@ -1,25 +1,43 @@
 package jr.brian.thorsm.data.install
 
 /**
- * Points a release launcher (a 2-line `# comment` + `sh /sdcard/Download/AYNRAMSCRIPT/dropcache_ctl.sh <cmd> ...` file)
- * at another copy of dropcache_ctl.sh. Only the path changes; the comment and the arguments stay as they are. CRLF line
- * endings are stripped, since `sh` would read the `\r` as part of the last argument.
+ * Points a release launcher (a 2-line `# comment` + `sh <dropcache_ctl.sh> <cmd> ...` file) at another copy of
+ * dropcache_ctl.sh. Only the word `sh` runs changes; the comment and the arguments stay as they are. CRLF line endings
+ * are stripped, since `sh` would read the `\r` as part of the last argument.
+ *
+ * Two launcher forms are known:
+ * - up to 8.5: `sh /sdcard/Download/AYNRAMSCRIPT/dropcache_ctl.sh start plus > /dev/null 2>&1 &`
+ * - 8.6 and later: `sh "$(find /sdcard/Download/ /sdcard/ -maxdepth 3 -name dropcache_ctl.sh ... | head -n 1)" start ...`
+ *
+ * In both, the whole first word after `sh` (the bare path, or the quoted `find` lookup) becomes the single-quoted
+ * [ctlPath]. Touching only the `dropcache_ctl.sh` inside the `find` would turn `-name dropcache_ctl.sh` into a path that
+ * `find -name` never matches, and the launcher would run `sh ""`.
  */
 object LauncherRewriter {
-    private val CTL_PATH = Regex("""(?<=^|\s)\S*dropcache_ctl\.sh(?=\s|$)""")
+    private const val CTL = "dropcache_ctl.sh"
 
-    /** Returns the rewritten text, or null if this file has no `sh .../dropcache_ctl.sh` line to rewrite. */
+    /** `sh`, then its first word: a single-quoted string, a double-quoted string, or a bare word. */
+    private val SH_TARGET = Regex("""^(\s*sh\s+)('[^']*'|"[^"]*"|[^\s'"]+)(?=\s|$)""")
+
+    /** Returns the rewritten text, or null if this file has no `sh <dropcache_ctl.sh>` line to rewrite. */
     fun rewrite(text: String, ctlPath: String): String? {
         val lines = text.replace("\r\n", "\n").replace("\r", "\n").split('\n')
+        val quoted = quote(ctlPath)
         var changed = false
         val out = lines.map { line ->
-            if (line.trimStart().startsWith("sh ") && CTL_PATH.containsMatchIn(line)) {
+            val match = SH_TARGET.find(line)
+            if (match != null && runsCtl(match.groupValues[2])) {
                 changed = true
-                CTL_PATH.replace(line) { ctlPath }
+                match.groupValues[1] + quoted + line.substring(match.range.last + 1)
             } else {
                 line
             }
         }
         return if (changed) out.joinToString("\n") else null
     }
+
+    private fun runsCtl(word: String): Boolean =
+        if (word.startsWith('\'') || word.startsWith('"')) word.contains(CTL) else word.endsWith(CTL)
+
+    private fun quote(path: String): String = "'" + path.replace("'", """'\''""") + "'"
 }

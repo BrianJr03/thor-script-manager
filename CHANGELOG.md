@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Files picked in Run script as Root now work for AynRamScript 8.6 and later. Reinstall a version installed before this fix to repair its files.
+
 ## [1.3.0] - 2026-12-08
 
 ### Added

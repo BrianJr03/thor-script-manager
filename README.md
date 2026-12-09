@@ -81,7 +81,7 @@ Every control has a visible focus ring. The report viewer scrolls with the D-pad
 │   ├── dropcache_body.sh       unchanged
 │   ├── dropcache_tuning.sh     unchanged
 │   ├── dropcache_run_plus.sh   launcher, path rewritten to this folder
-│   ├── dropcache_run.sh        "
+│   ├── dropcache_run_basic.sh  " (dropcache_run.sh before 8.6)
 │   ├── dropcache_stop.sh       "
 │   ├── ...                     the other launchers
 │   ├── dropcache.conf          your settings (created by the apps picker, copied on upgrade)
@@ -91,9 +91,9 @@ Every control has a visible focus ring. The report viewer scrolls with the D-pad
 ```
 
 Install steps: download `AynRamScript-<package>.zip` from the release (8.0 names it `AynRamScript-8.0-<package>.zip`;
-both are recognized), unpack the `AYNRAMSCRIPT/` contents in the app's private cache, rewrite the
-`sh .../dropcache_ctl.sh` path in each launcher to `/sdcard/Download/AynRamScript/<tag>-<package>/dropcache_ctl.sh` and
-strip CRLF, then copy the files into the version folder. A reinstall keeps `dropcache.conf` and the status, report and
+both are recognized), unpack the `AYNRAMSCRIPT/` contents in the app's private cache, rewrite what `sh` runs in each launcher (the
+`/sdcard/.../dropcache_ctl.sh` path, or from 8.6 the `"$(find ... -name dropcache_ctl.sh ...)"` lookup) to
+`'/sdcard/Download/AynRamScript/<tag>-<package>/dropcache_ctl.sh'` and strip CRLF, then copy the files into the version folder. A reinstall keeps `dropcache.conf` and the status, report and
 app list files. After installing, ThorSM offers to copy `dropcache.conf` from the active (or last run) version.
 
 The watched-apps picker (Tools) lists installed apps by name, with the ones already watched first. Watched apps that
