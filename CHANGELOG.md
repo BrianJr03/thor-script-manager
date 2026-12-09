@@ -24,6 +24,7 @@
 - Sharing a report now works for every script.
 - The share sheet now shows a preview of the report.
 - The bottom screen no longer shows the white navigation bar; swipe up from the bottom edge to bring it back.
+- Start again uses the mode the script was running in, also after a boot start.
 
 ## [1.3.0] - 2026-12-08
 
