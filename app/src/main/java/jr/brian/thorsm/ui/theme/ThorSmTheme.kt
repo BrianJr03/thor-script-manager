@@ -67,6 +67,10 @@ data class ThorSmSpacing(
     val explanationWidth: Dp = 1200.dp,
     /** Width of the scrollbar beside long text. */
     val scrollbar: Dp = 4.dp,
+    /** The narrowest a search field beside other controls gets before it moves to a line of its own. */
+    val searchFieldMin: Dp = 160.dp,
+    /** A list header narrower than this puts its controls on lines of their own instead of two compact rows. */
+    val compactHeaderMinWidth: Dp = 520.dp,
 )
 
 @Immutable

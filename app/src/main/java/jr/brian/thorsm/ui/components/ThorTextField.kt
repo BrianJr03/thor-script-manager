@@ -48,6 +48,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -70,7 +71,8 @@ enum class TextFieldKind { SingleLine, Path }
  * so Up / Down move past it. A (or a tap) opens the keyboard; B, Done or closing the keyboard ends editing and leaves
  * focus on the field, never leaving the screen. While editing, Up / Down end editing and move focus that way.
  *
- * Stateless: [value] comes in, edits go out through [onValueChange]. [errorMessage] shows the error state.
+ * Stateless: [value] comes in, edits go out through [onValueChange]. [errorMessage] shows the error state. Without
+ * [showLabel] (a compact search beside other controls) the label isn't drawn but TalkBack still reads it.
  */
 @Composable
 fun ThorTextField(
@@ -83,6 +85,7 @@ fun ThorTextField(
     errorMessage: String? = null,
     enabled: Boolean = true,
     onDone: () -> Unit = {},
+    showLabel: Boolean = true,
 ) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
@@ -138,7 +141,7 @@ fun ThorTextField(
         modifier.alpha(if (enabled) 1f else DISABLED_ALPHA),
         verticalArrangement = Arrangement.spacedBy(spacing.xs),
     ) {
-        Text(label, style = type.label, color = if (isError) colors.danger else colors.textSecondary)
+        if (showLabel) Text(label, style = type.label, color = if (isError) colors.danger else colors.textSecondary)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -170,7 +173,10 @@ fun ThorTextField(
                 keyboardActions = KeyboardActions(onDone = { stopEditing(); onDone() }),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { if (errorMessage != null) error(errorMessage) }
+                    .semantics {
+                        if (errorMessage != null) error(errorMessage)
+                        if (!showLabel) contentDescription = label
+                    }
                     .focusRequester(field)
                     .focusProperties { canFocus = editing }
                     .onFocusChanged { if (editing && !it.hasFocus) editing = false }

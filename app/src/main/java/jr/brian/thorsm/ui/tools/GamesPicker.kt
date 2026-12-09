@@ -60,6 +60,9 @@ data class GamesPickerView(val picker: GamesPicker, val games: GamesState) {
         (inFilter || row.key in picker.pinned) && row.matches(picker.query)
     }
 
+    /** Every row listed is ticked: the one tick button then unticks them ("Untick shown") instead of ticking them. */
+    val allShownTicked: Boolean get() = rows.isNotEmpty() && rows.all { it.key in selection }
+
     val total: Int get() = games.total
     val selectedCount: Int get() = games.rows.count { it.key in selection }
     val selectedBytes: Long get() = games.rows.filter { it.key in selection }.sumOf { it.bytes }
