@@ -41,6 +41,7 @@ import jr.brian.thorsm.ui.components.InfoRow
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.StatusDot
 import jr.brian.thorsm.ui.components.StatusPill
+import jr.brian.thorsm.ui.components.StoppedUnexpectedlyCard
 import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.components.runningLabel
 import jr.brian.thorsm.ui.components.sectionHints
@@ -136,6 +137,13 @@ private fun BrowseList(
                         .focusRequester(cardFocus.getValue(card.profileId))
                         .gamepadActions(onX = { onIntent(BrowseIntent.Refresh(card.profileId)) }),
                 )
+                if (card.stoppedUnexpectedly) {
+                    StoppedUnexpectedlyCard(
+                        onStartAgain = { onIntent(BrowseIntent.StartAgain(card.profileId)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        scriptName = card.name,
+                    )
+                }
             }
         }
     }
@@ -171,8 +179,9 @@ private fun ScriptCard(card: BrowseCard, onOpen: () -> Unit, modifier: Modifier 
         LatestRow(card.latest)
         InfoRow(
             label = stringResource(R.string.browse_label_status),
-            value = if (card.loaded) runningLabel(card.running) else stringResource(R.string.browse_checking),
-            valueLeading = { StatusDot(card.running) },
+            value = if (card.loaded) runningLabel(card.running, card.stoppedUnexpectedly) else stringResource(R.string.browse_checking),
+            valueColor = if (card.stoppedUnexpectedly) colors.warning else colors.textPrimary,
+            valueLeading = { StatusDot(card.running, stoppedUnexpectedly = card.stoppedUnexpectedly) },
         )
     }
 }
@@ -293,6 +302,15 @@ private val PREVIEW_CARDS = listOf(
 private fun BrowseListPreview() {
     PreviewSurface {
         BrowseScreen(BrowseUiState(PREVIEW_CARDS), onIntent = {}, onLeaveLeft = {}) { _, _ -> }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun BrowseStoppedUnexpectedlyPreview() {
+    PreviewSurface {
+        val cards = listOf(PREVIEW_CARDS[0], PREVIEW_CARDS[1].copy(installedTag = "v0.1.1", stoppedUnexpectedly = true))
+        BrowseScreen(BrowseUiState(cards), onIntent = {}, onLeaveLeft = {}) { _, _ -> }
     }
 }
 

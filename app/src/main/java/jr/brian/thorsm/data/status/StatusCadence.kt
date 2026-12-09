@@ -9,28 +9,28 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Light running checks for the scripts that aren't on screen: a round right away, then one every [intervalMs], or
+ * Light status checks for the scripts that aren't on screen: a round right away, then one every [intervalMs], or
  * sooner when nudged. A check that can't tell keeps the last good answer until [staleMs] has passed since it; after
  * that the script's state is unknown (null).
  *
  * [check] answers for one script id (null when it can't tell). [now] is a monotonic clock in milliseconds.
  */
-class StatusCadence(
-    private val check: suspend (String) -> Boolean?,
+class StatusCadence<T : Any>(
+    private val check: suspend (String) -> T?,
     private val now: () -> Long,
     private val intervalMs: Long = INTERVAL_MS,
     private val staleMs: Long = STALE_MS,
     private val nudgeGraceMs: Long = NUDGE_GRACE_MS,
 ) {
     // Kept across watches, so a script checked before a switch still has its answer after it.
-    private val lastGood = ConcurrentHashMap<String, GoodCheck>()
+    private val lastGood = ConcurrentHashMap<String, GoodCheck<T>>()
 
     /**
      * Checks [ids] until the collector stops, and emits what is known of each after every round. A nudge from [nudges]
      * starts the next round early, unless the last round started less than [nudgeGraceMs] before it: that round's
      * answers are fresh (the panel coming back both restarts the watch and nudges).
      */
-    fun watch(ids: List<String>, nudges: Flow<Unit>): Flow<Map<String, Boolean?>> = channelFlow {
+    fun watch(ids: List<String>, nudges: Flow<Unit>): Flow<Map<String, T?>> = channelFlow {
         val pending = Channel<Unit>(Channel.CONFLATED)
         launch { nudges.collect { pending.trySend(Unit) } }
         while (true) {
@@ -42,9 +42,9 @@ class StatusCadence(
     }
 
     /** What is known of [ids] now: each one's last good answer, or null when there's none from the last [staleMs]. */
-    fun known(ids: List<String>): Map<String, Boolean?> {
+    fun known(ids: List<String>): Map<String, T?> {
         val at = now()
-        return ids.associateWith { id -> lastGood[id]?.takeIf { at - it.atMs < staleMs }?.running }
+        return ids.associateWith { id -> lastGood[id]?.takeIf { at - it.atMs < staleMs }?.value }
     }
 
     private suspend fun waitForNextRound(started: Long, pending: ReceiveChannel<Unit>) {
@@ -56,7 +56,7 @@ class StatusCadence(
         }
     }
 
-    private data class GoodCheck(val running: Boolean, val atMs: Long)
+    private data class GoodCheck<T>(val value: T, val atMs: Long)
 
     companion object {
         /** How often the scripts that aren't shown are checked. */

@@ -62,7 +62,7 @@ fun ScriptSwitcherPill(
     val spacing = ThorSmTheme.spacing
     val shape = ThorSmTheme.shapes.control
     val focused = focusState()
-    val status = runningLabel(option.running)
+    val status = runningLabel(option.running, option.stoppedUnexpectedly)
     val description = othersRunningDescription(othersRunning)
         ?.let { stringResource(R.string.switcher_pill_description_others, option.name, status, it) }
         ?: stringResource(R.string.switcher_pill_description, option.name, status)
@@ -87,7 +87,7 @@ fun ScriptSwitcherPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
-        StatusDot(option.running)
+        StatusDot(option.running, stoppedUnexpectedly = option.stoppedUnexpectedly)
         Column(Modifier.weight(1f)) {
             SwitcherCaption(othersRunning)
             Text(
@@ -172,7 +172,7 @@ private fun ScriptRow(option: ScriptOption, current: Boolean, onSelect: () -> Un
     val spacing = ThorSmTheme.spacing
     val shape = ThorSmTheme.shapes.control
     val focused = focusState()
-    val description = stringResource(R.string.switcher_row_description, option.name, runningLabel(option.running))
+    val description = stringResource(R.string.switcher_row_description, option.name, runningLabel(option.running, option.stoppedUnexpectedly))
     Row(
         modifier
             .fillMaxWidth()
@@ -199,7 +199,7 @@ private fun ScriptRow(option: ScriptOption, current: Boolean, onSelect: () -> Un
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
-        StatusDot(option.running)
+        StatusDot(option.running, stoppedUnexpectedly = option.stoppedUnexpectedly)
         Text(
             option.name,
             style = ThorSmTheme.type.subtitle,

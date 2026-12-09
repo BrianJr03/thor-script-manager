@@ -19,6 +19,7 @@ import jr.brian.thorsm.domain.ActiveSource
 import jr.brian.thorsm.domain.ActiveState
 import jr.brian.thorsm.domain.InstalledVersion
 import jr.brian.thorsm.domain.RunRecord
+import jr.brian.thorsm.domain.StartAgain
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -171,6 +172,18 @@ class ScriptRepository(
      */
     suspend fun checkRunning(): Boolean? =
         root.exec(runningCommand).getOrNull()?.let { RuntimeProbe.parse(it, fingerprintCount = 0).running }
+
+    /**
+     * Starts the script again after it stopped unexpectedly: the same start as last time ([StartAgain]), on the version
+     * that was running. Null, running nothing, when there is no version or start to run.
+     */
+    suspend fun startAgain(): CommandOutcome? {
+        val snapshot = _state.value
+        val folder = snapshot.active.activeFolder ?: snapshot.active.lastRanFolder ?: return null
+        val command = StartAgain.command(profile, folder, history.records.first(), snapshot.version(folder)?.status?.mode) ?: return null
+        AppLog.i(TAG) { "starting ${profile.id} again: ${command.id} for $folder" }
+        return run(folder, command)
+    }
 
     /**
      * Runs [command] for the version in [folder]. With root it runs right away and returns when the script has written

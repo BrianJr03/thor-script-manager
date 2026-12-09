@@ -16,6 +16,7 @@ class ProfileKeys(val profileId: String) {
     val releaseAlerts: Preferences.Key<Boolean> = booleanPreferencesKey(name(RELEASE_ALERTS))
     val releaseSeenUpTo: Preferences.Key<Long> = longPreferencesKey(name(RELEASE_SEEN_UP_TO))
     val runHistory: Preferences.Key<String> = stringPreferencesKey(name(RUN_HISTORY))
+    val restartIfStopped: Preferences.Key<Boolean> = booleanPreferencesKey(name(RESTART_IF_STOPPED))
 
     /** Set once the keys from before multiple scripts were copied into this namespace. */
     val migrated: Preferences.Key<Boolean> = booleanPreferencesKey(name(MIGRATED))
@@ -28,6 +29,7 @@ class ProfileKeys(val profileId: String) {
         const val RELEASE_ALERTS = "script_release_alerts"
         const val RELEASE_SEEN_UP_TO = "script_release_seen_up_to"
         const val RUN_HISTORY = "run_history"
+        const val RESTART_IF_STOPPED = "restart_if_stopped"
         private const val MIGRATED = "migrated_plain_keys"
     }
 }

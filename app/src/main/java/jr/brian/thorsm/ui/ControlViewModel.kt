@@ -39,6 +39,9 @@ sealed interface ControlIntent {
     data object StopWatching : ControlIntent
     data object DismissOutcome : ControlIntent
     data object Refresh : ControlIntent
+
+    /** The script stopped unexpectedly: run the same start as last time. */
+    data object StartAgain : ControlIntent
 }
 
 /**
@@ -76,6 +79,7 @@ class ControlViewModel @AssistedInject constructor(
             ControlIntent.StopWatching -> repository.stopWatching()
             ControlIntent.DismissOutcome -> repository.clearOutcome()
             ControlIntent.Refresh -> viewModelScope.launch { repository.refresh() }
+            ControlIntent.StartAgain -> viewModelScope.launch { repository.startAgain() }
         }
     }
 

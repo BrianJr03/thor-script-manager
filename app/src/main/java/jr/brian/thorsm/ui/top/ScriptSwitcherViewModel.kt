@@ -17,8 +17,17 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** One script in the switcher. [running] is null while unknown; [version] is the one it runs or would run. */
-data class ScriptOption(val id: String, val name: String, val running: Boolean?, val version: String? = null)
+/**
+ * One script in the switcher. [running] is null while unknown; [version] is the one it runs or would run;
+ * [stoppedUnexpectedly]: its process went away without a stop.
+ */
+data class ScriptOption(
+    val id: String,
+    val name: String,
+    val running: Boolean?,
+    val version: String? = null,
+    val stoppedUnexpectedly: Boolean = false,
+)
 
 data class ScriptSwitcherUiState(
     val activeId: String = "",
@@ -44,7 +53,10 @@ data class ScriptSwitcherUiState(
             open: Boolean,
         ): ScriptSwitcherUiState = ScriptSwitcherUiState(
             activeId = activeId,
-            options = profiles.map { ScriptOption(it.id, it.name, statuses[it.id]?.running, statuses[it.id]?.version) },
+            options = profiles.map { profile ->
+                val status = statuses[profile.id]
+                ScriptOption(profile.id, profile.name, status?.running, status?.version, status?.stoppedUnexpectedly == true)
+            },
             open = open && profiles.size > 1,
         )
     }

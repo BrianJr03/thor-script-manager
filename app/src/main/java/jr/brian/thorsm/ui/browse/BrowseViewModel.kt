@@ -42,6 +42,9 @@ sealed interface BrowseIntent {
 
     data object FocusHandled : BrowseIntent
     data class MakeActive(val profileId: String) : BrowseIntent
+
+    /** [profileId]'s script stopped unexpectedly: run the same start as last time. */
+    data class StartAgain(val profileId: String) : BrowseIntent
 }
 
 /**
@@ -65,6 +68,7 @@ class BrowseViewModel @Inject constructor(
     }
     private val snapshots = MutableStateFlow(registry.profiles.associate { it.id to repositories.repository(it.id).state.value })
     private val reads = mutableMapOf<String, Job>()
+    private val starts = mutableMapOf<String, Job>()
 
     private val releases: Flow<Map<String, ReleasesState>> =
         combine(registry.profiles.map { profile -> repositories.get(profile.id).releases.state.map { profile.id to it } }) {
@@ -91,11 +95,22 @@ class BrowseViewModel @Inject constructor(
             is BrowseIntent.Close -> navigator.close(intent.focusCard)
             BrowseIntent.FocusHandled -> navigator.focusHandled()
             is BrowseIntent.MakeActive -> viewModelScope.launch { navigator.makeActive(intent.profileId) }
+            is BrowseIntent.StartAgain -> startAgain(intent.profileId)
         }
     }
 
     private fun releasesNow(): Map<String, ReleasesState> =
         registry.profiles.associate { it.id to repositories.get(it.id).releases.state.value }
+
+    /** Starts [profileId] again, once at a time, then shows its state after the start. */
+    private fun startAgain(profileId: String) {
+        if (starts[profileId]?.isActive == true) return
+        val scripts = repositories.repository(profileId)
+        starts[profileId] = viewModelScope.launch {
+            scripts.startAgain()
+            snapshots.update { it + (profileId to scripts.state.value) }
+        }
+    }
 
     /** One read of each script's folders and state, and its releases ([force] fetches them again). */
     private fun read(force: Boolean, profileId: String?) {
