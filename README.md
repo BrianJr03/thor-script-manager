@@ -68,7 +68,7 @@ content pane. The rail only shows the sections the active script can use.
 | Section | What it does |
 |---|---|
 | Active | The active script's controls (AynRamScript: Start plus, Start, Stop, Autostart on/off; SaveScript: Start, Stop, Back up, Autostart on/off), then the active version, the one that ran last, running state, process and autostart. For AynRamScript also the watched apps (Choose apps), the mode (plus/basic) and a live memory strip; for SaveScript the watched emulators (Choose emulators). |
-| Browse | Every script ThorSM supports (AynRamScript, SaveScript): what it does, its repo, the latest release, what's installed, whether an update is out and whether it runs. A opens its page: installed version folders and the GitHub releases with date and notes. Install a release and package, start a version, delete a folder, or Make active. Opening a page doesn't switch scripts. |
+| Browse | Every script ThorSM supports (AynRamScript, SaveScript): what it does, its repo, the latest release, what's installed, whether an update is out and whether it runs. A opens its page: installed version folders and the GitHub releases with date and notes. A on a release shows its full notes (they scroll with touch or the right stick) and installs it with the package you pick. Install a release and package, start a version, delete a folder, or Make active. Opening a page doesn't switch scripts. |
 | Code | Any installed version's scripts, a line at a time: the launcher, the control script, the files the running copy is made from, and the settings example. The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
 | Performance | AynRamScript only. Its log split into sessions. Charts over time for free memory, file cache, memory pressure and free memory outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
 | Settings | Package to install by default (for scripts with packages), live memory refresh rate, second display on/off, new release notifications for the active script, root and storage status, install folder, app updates. |
@@ -91,6 +91,7 @@ explanations under the code.
 | B / Back | Back, from the inside out: closes a dialog, viewer or a script's page in Browse, leaves full screen, returns from the content to the rail, then from any section's rail to Active. On Active's rail it leaves the app. |
 | L1 / R1 | Previous / next section |
 | L2 / R2 | In Code: up / down 20 lines |
+| Right stick | Scrolls a release's notes in Browse; push further to scroll faster. |
 | Y | Full screen in any section: the rail slides away. |
 | X | On an installed version: Delete. On a script in Browse: check it again. |
 | Start | In the watched-apps and watched-emulators pickers: scroll back up to Save |
@@ -325,6 +326,7 @@ version, write `RELEASE_NOTES.md`, push, then run Build Release with the new tag
 | `data/ScriptRepositories.kt`, `data/ScriptRepository.kt` | One repository per script: the shared state both screens show; polls while visible, runs commands, watches the status file. |
 | `ui/CommandPlacement.kt` | Which of a script's commands become buttons, in what order, and which go under More…. |
 | `ui/focus/GamepadFocus.kt` | `focusControl`, `FocusedBounds`, `paneDpadNavigation` ported from Command Panel. |
+| `ui/focus/RightStickScroll.kt` | Right-stick scrolling: the activity and each dialog feed the stick in, and the scrollable shown last (`RightStickScrollTarget`) follows it. |
 | `data/code/ShellExplainer.kt` | Explains script lines for any script and version: shell patterns, what a line touches in the system, and a curated description of each AynRamScript function and setting, falling back to the author's own comment above a function. Tested against the real 8.3 scripts. |
 | `ui/top`, `ui/panel` | Top screen (switcher, rail and sections) and the bottom control panel (`PanelActivity`, in its own task). |
 

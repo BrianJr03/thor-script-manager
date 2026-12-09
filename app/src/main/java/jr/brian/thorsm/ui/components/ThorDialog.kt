@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import jr.brian.thorsm.ui.focus.RightStickWindowInput
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -26,7 +29,10 @@ data class DialogAction(val label: String, val onClick: () -> Unit, val kind: Bu
 
 /**
  * A dialog that works with the gamepad: focus starts on [confirm], B / Back runs [onDismiss]. [dismiss] is optional
- * (an information dialog has only one button).
+ * (an information dialog has only one button). The body scrolls as a whole; with [scrollBody] off it doesn't, so a
+ * child can take the space left with `weight` and scroll itself (long text in a [ScrollingText], which the right stick
+ * scrolls too). [wide] uses the screen's width (up to the wide dialog token) instead of the system's narrow dialog
+ * width, for long text.
  */
 @Composable
 fun ThorDialog(
@@ -36,10 +42,14 @@ fun ThorDialog(
     modifier: Modifier = Modifier,
     dismiss: DialogAction? = null,
     extra: DialogAction? = null,
+    scrollBody: Boolean = true,
+    wide: Boolean = false,
     body: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        ThorDialogContent(title, confirm, modifier, dismiss, extra, body)
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = !wide)) {
+        RightStickWindowInput()
+        val margin = if (wide) Modifier.padding(horizontal = ThorSmTheme.spacing.xl) else Modifier
+        ThorDialogContent(title, confirm, margin.then(modifier), dismiss, extra, scrollBody, wide, body)
     }
 }
 
@@ -50,6 +60,8 @@ private fun ThorDialogContent(
     modifier: Modifier = Modifier,
     dismiss: DialogAction? = null,
     extra: DialogAction? = null,
+    scrollBody: Boolean = true,
+    wide: Boolean = false,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = ThorSmTheme.colors
@@ -59,16 +71,18 @@ private fun ThorDialogContent(
     LaunchedEffect(Unit) { runCatching { confirmFocus.requestFocus() } }
     Column(
         modifier
-            .widthIn(max = spacing.dialogWidth)
+            .widthIn(max = if (wide) spacing.dialogWidthWide else spacing.dialogWidth)
             .background(colors.surface, shape)
             .border(spacing.border, colors.border, shape)
             .padding(spacing.xl),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         Text(title, style = ThorSmTheme.type.title, color = colors.textPrimary)
-        // The body scrolls so the buttons always stay on screen, even with long release notes.
+        // The body takes what the title and buttons leave and scrolls (or lets a child scroll), so the buttons always
+        // stay on screen.
+        val bodySpace = Modifier.weight(1f, fill = false)
         Column(
-            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            if (scrollBody) bodySpace.verticalScroll(rememberScrollState()) else bodySpace,
             verticalArrangement = Arrangement.spacedBy(spacing.md),
             content = body,
         )
@@ -98,3 +112,25 @@ private fun ThorDialogPreview() {
         }
     }
 }
+
+@ThemePreviews
+@Composable
+private fun ThorDialogLongTextPreview() {
+    PreviewSurface {
+        ThorDialogContent(
+            title = "Install 8.7",
+            confirm = DialogAction("Install", {}, ButtonKind.Primary),
+            modifier = Modifier.heightIn(max = ThorSmTheme.spacing.pickerDialogMaxHeight),
+            dismiss = DialogAction("Cancel", {}),
+            scrollBody = false,
+            wide = true,
+        ) {
+            ScrollingText(PREVIEW_NOTES, Modifier.weight(1f, fill = false))
+        }
+    }
+}
+
+private val PREVIEW_NOTES = List(5) {
+    "The folder can now be anywhere on the internal storage, just not inside Android. If you have more than one copy, " +
+        "the newest version runs."
+}.joinToString("\n\n")
