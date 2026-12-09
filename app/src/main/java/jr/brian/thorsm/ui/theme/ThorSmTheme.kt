@@ -39,6 +39,8 @@ data class ThorSmSpacing(
     val touchTarget: Dp = 48.dp,
     /** Height of the big control panel buttons. */
     val bigButton: Dp = 72.dp,
+    /** Max width of the bottom panel's memory graph and of its buttons under it. */
+    val panelGraphMaxWidth: Dp = 520.dp,
     val focusRing: Dp = 2.dp,
     val border: Dp = 1.dp,
     val chartHeight: Dp = 140.dp,

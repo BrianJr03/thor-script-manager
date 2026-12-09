@@ -55,6 +55,22 @@ class RuntimeProbeTest {
     }
 
     @Test
+    fun `the running check reads only the pid and its command line`() {
+        val runtime = AynRamScriptProfile.runtime
+        val light = RuntimeProbe.runningCommand(runtime)
+        assertTrue(light, light.contains(ScriptFiles.RUN_LOCK_PID))
+        assertTrue(light, light.contains("/proc/"))
+        assertTrue(light, light.contains(runtime.cmdlineMatch!!))
+        assertFalse(light, light.contains("md5sum"))
+        assertFalse(light, light.contains(ScriptFiles.BOOT_FILE))
+        // The same pid and running fields as the full probe, so both read the same.
+        val fields = light.removePrefix("echo \"").removeSuffix("\"")
+        assertTrue(RuntimeProbe.COMMAND.contains(fields))
+        assertTrue(RuntimeProbe.parse("pid=13412|running=1", fingerprintCount = 0).running)
+        assertFalse(RuntimeProbe.parse("pid=|running=", fingerprintCount = 0).running)
+    }
+
+    @Test
     fun `package for MemTotal matches the auto tuning`() {
         assertEquals(ScriptPackage.GB16, ScriptPackage.forMemTotal(15_621_188))
         assertEquals(ScriptPackage.GB12, ScriptPackage.forMemTotal(11_500_000))

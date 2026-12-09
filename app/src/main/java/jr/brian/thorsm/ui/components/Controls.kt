@@ -48,7 +48,8 @@ enum class ButtonKind { Primary, Secondary, Danger, Ram }
 
 /**
  * The app's button. Focusable for the gamepad (A / center / Enter activates) with a clear focus ring and fill, and
- * clickable by touch. [big] is the control panel size.
+ * clickable by touch. [big] is the control panel size. [stacked] puts the icon above the label in the smaller button
+ * type, for a row of narrow big buttons.
  */
 @Composable
 fun ThorButton(
@@ -60,6 +61,7 @@ fun ThorButton(
     big: Boolean = false,
     icon: ImageVector? = null,
     focusRequester: FocusRequester? = null,
+    stacked: Boolean = false,
 ) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
@@ -85,36 +87,52 @@ fun ThorButton(
     )
     val scale by animateFloatAsState(if (isFocused) motion.focusScale else 1f, motion.quick(), label = "buttonScale")
     val shape = ThorSmTheme.shapes.control
-    Row(
-        modifier = modifier
-            .scale(scale)
-            .defaultMinSize(minHeight = if (big) spacing.bigButton else spacing.touchTarget)
-            .clip(shape)
-            .background(fill)
-            .border(
-                width = if (isFocused) spacing.focusRing else spacing.border,
-                color = if (isFocused) colors.focusRing else colors.border,
-                shape = shape,
-            )
-            .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
-            .focusProperties { canFocus = enabled }
-            .focusControl(focused) { if (enabled) onClick() }
-            .onTap(enabled, onClick)
-            .padding(horizontal = spacing.lg, vertical = spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
-    ) {
-        val tint = if (enabled) content else colors.textTertiary
-        if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(spacing.xl))
-        Text(
-            text = text,
-            style = if (big) ThorSmTheme.type.bigButton else ThorSmTheme.type.button,
-            color = tint,
-            maxLines = 2,
-            textAlign = TextAlign.Center,
-            overflow = TextOverflow.Ellipsis,
+    val tint = if (enabled) content else colors.textTertiary
+    val surface = modifier
+        .scale(scale)
+        .defaultMinSize(minHeight = if (big) spacing.bigButton else spacing.touchTarget)
+        .clip(shape)
+        .background(fill)
+        .border(
+            width = if (isFocused) spacing.focusRing else spacing.border,
+            color = if (isFocused) colors.focusRing else colors.border,
+            shape = shape,
         )
+        .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+        .focusProperties { canFocus = enabled }
+        .focusControl(focused) { if (enabled) onClick() }
+        .onTap(enabled, onClick)
+    if (stacked) {
+        Column(
+            surface.padding(horizontal = spacing.sm, vertical = spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(spacing.xl))
+            ButtonLabel(text, ThorSmTheme.type.button, tint)
+        }
+    } else {
+        Row(
+            surface.padding(horizontal = spacing.lg, vertical = spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
+        ) {
+            if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(spacing.xl))
+            ButtonLabel(text, if (big) ThorSmTheme.type.bigButton else ThorSmTheme.type.button, tint)
+        }
     }
+}
+
+@Composable
+private fun ButtonLabel(text: String, style: TextStyle, color: Color) {
+    Text(
+        text = text,
+        style = style,
+        color = color,
+        maxLines = 2,
+        textAlign = TextAlign.Center,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /**

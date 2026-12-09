@@ -80,6 +80,7 @@ fun CommandButton(
     enabled: Boolean = true,
     big: Boolean = false,
     focusRequester: FocusRequester? = null,
+    stacked: Boolean = false,
 ) {
     ThorButton(
         commandLabel(command).resolve(),
@@ -90,6 +91,7 @@ fun CommandButton(
         big = big,
         icon = commandIcon(command),
         focusRequester = focusRequester,
+        stacked = stacked,
     )
 }
 

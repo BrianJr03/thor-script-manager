@@ -11,6 +11,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.settings.ProfileNamespaceMigration
+import jr.brian.thorsm.data.status.ScriptStatusMonitor
+import jr.brian.thorsm.data.status.ScriptStatusSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,4 +51,7 @@ object AppModule {
     @Provides
     @Singleton
     fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> = context.dataStore
+
+    @Provides
+    fun provideScriptStatusSource(monitor: ScriptStatusMonitor): ScriptStatusSource = monitor
 }

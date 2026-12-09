@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
 import jr.brian.thorsm.ui.theme.PreviewSurface
@@ -48,6 +49,33 @@ fun runningLabel(running: Boolean?): String = stringResource(
     },
 )
 
+/**
+ * "+N running" behind a green dot: how many scripts besides the one shown are running. Shows nothing at 0. Decorative:
+ * the control it sits in reads the count out ([othersRunningDescription]).
+ */
+@Composable
+fun OthersRunning(count: Int, modifier: Modifier = Modifier) {
+    if (count <= 0) return
+    Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StatusDot(running = true)
+        Text(
+            pluralStringResource(R.plurals.others_running, count, count),
+            style = ThorSmTheme.type.label,
+            color = ThorSmTheme.colors.success,
+            maxLines = 1,
+        )
+    }
+}
+
+/** "1 other script running", for a control's content description; null at 0. */
+@Composable
+fun othersRunningDescription(count: Int): String? =
+    if (count > 0) pluralStringResource(R.plurals.others_running_description, count, count) else null
+
 @ThemePreviews
 @Composable
 private fun StatusDotPreview() {
@@ -59,6 +87,17 @@ private fun StatusDotPreview() {
                     Text(runningLabel(running), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textPrimary)
                 }
             }
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun OthersRunningPreview() {
+    PreviewSurface {
+        Row(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.lg)) {
+            OthersRunning(1)
+            OthersRunning(2)
         }
     }
 }
