@@ -33,12 +33,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import jr.brian.thorsm.R
+import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.apps.AppEntry
+import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.ui.CommandDialogs
 import jr.brian.thorsm.ui.ControlIntent
 import jr.brian.thorsm.ui.ControlUiState
 import jr.brian.thorsm.ui.OutcomeBanner
+import jr.brian.thorsm.ui.PreviewData
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.ControlsCard
 import jr.brian.thorsm.ui.components.FocusCard
@@ -132,7 +135,7 @@ private fun ToolsHome(
             stringResource(R.string.tools_title),
             subtitle = folder?.let { stringResource(R.string.tools_subtitle, it) } ?: stringResource(R.string.tools_no_version),
         )
-        control.snapshot.lastOutcome?.let { OutcomeBanner(it, onDismiss = { onControl(ControlIntent.DismissOutcome) }) }
+        control.snapshot.lastOutcome?.let { OutcomeBanner(it, control.appNames, onDismiss = { onControl(ControlIntent.DismissOutcome) }) }
         state.local.message?.let { message ->
             ControlsCard {
                 Text(message.resolve(), style = ThorSmTheme.type.body, color = colors.danger)
@@ -304,6 +307,23 @@ fun AppRow(app: AppEntry, checked: Boolean, onToggle: () -> Unit, modifier: Modi
                 }
             }
         }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ToolsScreenOutcomePreview() {
+    PreviewSurface {
+        val outcome = CommandOutcome.Done("8.3-16gb", AynRamScriptCommands.START_PLUS, PreviewData.watchingStatus)
+        val snapshot = PreviewData.snapshot.copy(lastOutcome = outcome)
+        ToolsScreen(
+            state = ToolsUiState(snapshot),
+            control = ControlUiState(snapshot, appNames = PreviewData.appNames),
+            onIntent = {},
+            onControl = {},
+            reportFile = { null },
+            onLeaveLeft = {},
+        )
     }
 }
 

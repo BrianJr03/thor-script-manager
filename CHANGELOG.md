@@ -14,6 +14,7 @@
 ### Changed
 - Versions is now Browse: see every script ThorSM supports with its latest release, and open one to install or manage its versions.
 - The dark theme's accent is now ice blue instead of purple.
+- The script's status shows app names instead of package names.
 
 ### Fixed
 - The rail no longer cuts off its last section when the script switcher is showing.
@@ -22,6 +23,7 @@
 - Settings, storage access, the report card and the copy-settings prompt now name the script you're using and its own files instead of always AynRamScript.
 - Sharing a report now works for every script.
 - The share sheet now shows a preview of the report.
+- The bottom screen no longer shows the white navigation bar; swipe up from the bottom edge to bring it back.
 
 ## [1.3.0] - 2026-12-08
 

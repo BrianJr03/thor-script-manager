@@ -70,6 +70,13 @@ sealed interface CommandOutcome {
     val folder: String
     val command: ScriptCommandSpec
 
+    /** What the script itself wrote about the run (its status line), or null when the message is ThorSM's own. */
+    val scriptText: String?
+        get() = when (this) {
+            is Done -> status?.state
+            is Failed -> (message as? UiText.Raw)?.text
+        }
+
     /** The command ran; [status] is the line it wrote to dropcache_status.txt. */
     data class Done(override val folder: String, override val command: ScriptCommandSpec, val status: StatusFile?) : CommandOutcome
     data class Failed(override val folder: String, override val command: ScriptCommandSpec, val message: UiText) : CommandOutcome

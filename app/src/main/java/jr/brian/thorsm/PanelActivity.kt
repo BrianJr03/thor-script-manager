@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import jr.brian.thorsm.core.AppLog
@@ -49,6 +52,7 @@ class PanelActivity : ComponentActivity() {
             finishAndRemoveTask()
         }
         enableEdgeToEdge()
+        hideNavigationBar()
         // Starting this activity moved input focus to the bottom display. When the top screen opened it, hand focus
         // back so the gamepad drives the top screen; touching the panel focuses it again.
         if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_RETURN_FOCUS, false)) returnFocusToTop()
@@ -62,6 +66,20 @@ class PanelActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_RETURN_FOCUS, false)) returnFocusToTop()
+    }
+
+    // Android can bring the bar back while another window has the bottom screen (a dialog, the shade); hide it again.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideNavigationBar()
+    }
+
+    /** Keeps the white navigation handle off the bottom screen. A swipe up from the bottom edge shows it for a moment. */
+    private fun hideNavigationBar() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.navigationBars())
+        }
     }
 
     private fun returnFocusToTop() {

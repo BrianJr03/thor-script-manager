@@ -42,7 +42,7 @@ fun UninstallScreen(
     var confirm by remember { mutableStateOf(false) }
     SectionPane(onLeaveLeft, sectionHints(), modifier) {
         SectionHeader(stringResource(R.string.section_uninstall), subtitle = stringResource(R.string.uninstall_subtitle))
-        snapshot.lastOutcome?.let { OutcomeBanner(it, onDismiss = { onIntent(ControlIntent.DismissOutcome) }) }
+        snapshot.lastOutcome?.let { OutcomeBanner(it, state.appNames, onDismiss = { onIntent(ControlIntent.DismissOutcome) }) }
         if (target == null) {
             InfoCard {
                 Text(stringResource(R.string.uninstall_nothing), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
