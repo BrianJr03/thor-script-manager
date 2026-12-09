@@ -345,12 +345,16 @@ fun EmulatorsPickerPane(
     }
 }
 
-/** The Games button on an emulator's row: its counts, a draft not saved yet, or Choose games before a first choice. */
+/**
+ * The Games button on an emulator's row: its counts, a draft not saved yet, or Choose games before a first choice. Just
+ * "Games" when SaveScript found nothing to list for it (not watched, not installed, no save folder).
+ */
 @Composable
 private fun gamesButtonLabel(emulator: WatchedEmulator, games: GamesOverview): String {
     val state = games.states[emulator.id]
+    val nothingFound = state?.scan != null && state.scan != EmulatorScan.SCANNED && state.total == 0
     return when {
-        state == null || !state.listed -> stringResource(R.string.games_button)
+        state == null || !state.listed || nothingFound -> stringResource(R.string.games_button)
         emulator.id in games.drafts -> stringResource(R.string.games_button_draft, games.tickedCount(emulator.id), state.total)
         games.needsChoice(emulator) -> stringResource(R.string.games_button_choose)
         else -> stringResource(R.string.games_button_count, games.tickedCount(emulator.id), state.total)

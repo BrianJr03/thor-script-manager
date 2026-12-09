@@ -171,6 +171,43 @@ class GamesListParserTest {
     }
 
     @Test
+    fun `SaveScript's own layout reads as intended`() {
+        // As save-script PR #38 writes it: each emulator's EMU line before its GAME lines, states on their own lines
+        // under the save's key (the shared data's too), names it found itself, and dashes for the rest.
+        val parsed = requireNotNull(
+            GamesListParser.parse(
+                list(
+                    "EMU\tdolphin\tscanned",
+                    game("dolphin", "_shared", "shared", 4096, 100, "$GC/_shared"),
+                    game("dolphin", "_shared", "state", 1000, 300, "$GC/StateSaves/_shared"),
+                    game("dolphin", "GALE01", "save", 16384, 200, "$GC/GALE01.gci", "Super Smash Bros. Melee"),
+                    game("dolphin", "GALE01", "state", 9000, 250, "$GC/StateSaves/GALE01.s01"),
+                    game("dolphin", "GMSJ01", "save", 8192, 150, "$GC/GMSJ01.gci"),
+                    "EMU\teden\tscanned",
+                    game("eden", "0100F2C0115B6000", "save", 1_048_576, 400, "$SWITCH/0100F2C0115B6000"),
+                    "EMU\tppsspp_free\tdisabled",
+                    "EMU\tazaharplus\tno_folder",
+                ),
+            ),
+        )
+        assertTrue(parsed.skipped.isEmpty())
+        val shared = parsed.unitsOf("dolphin").first()
+        assertEquals(GameKind.SHARED, shared.kind)
+        assertEquals(5096L, shared.bytes)
+        assertEquals(300L, shared.mtime)
+        assertEquals("$GC/_shared", shared.path)
+        val melee = parsed.unitsOf("dolphin")[1]
+        assertEquals(GameKind.SAVE, melee.kind)
+        assertEquals(25384L, melee.bytes)
+        assertEquals("Super Smash Bros. Melee", melee.name)
+        // A Japanese GameCube save and a Switch save come without names: the screens show their ids.
+        assertNull(parsed.unitsOf("dolphin")[2].name)
+        assertNull(parsed.unitsOf("eden").single().name)
+        assertEquals(EmulatorScan.DISABLED, parsed.scans["ppsspp_free"])
+        assertEquals(listOf("dolphin", "eden", "ppsspp_free", "azaharplus"), parsed.emulators)
+    }
+
+    @Test
     fun `fractional times are cut to whole seconds, and CRLF and a byte order mark are fine`() {
         val text = "﻿$HEADER\r\n" + "GAME\tdolphin\tGALE01\tsave\t16384\t1765000000.75\t/p/GALE01.gci\t-\r\n"
         val parsed = requireNotNull(GamesListParser.parse(text))
@@ -200,5 +237,6 @@ class GamesListParserTest {
         const val PSP = "/storage/emulated/0/PSP/SAVEDATA"
         const val SWITCH = "/storage/emulated/0/Android/data/dev.eden.eden_emulator/files/nand/user/save/0000000000000000/1"
         const val RA = "/storage/emulated/0/RetroArch"
+        const val GC = "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files/GC"
     }
 }
