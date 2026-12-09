@@ -18,7 +18,10 @@
     <string name="section_code">Code</string>
     <string name="section_settings">Settings</string>
     <string name="section_uninstall">Uninstall</string>
-    <string name="rail_debug_build">DEBUG</string>
+    <!-- After every section title in a debug build: "Browse · DEBUG". The quotes keep the spaces. -->
+    <string name="debug_marker_separator">" · "</string>
+    <string name="debug_marker">DEBUG</string>
+    <string name="debug_marker_description">%1$s, debug build</string>
     <string name="switcher_label">Script</string>
     <string name="switcher_title">Choose a script</string>
     <string name="switcher_current">Current</string>

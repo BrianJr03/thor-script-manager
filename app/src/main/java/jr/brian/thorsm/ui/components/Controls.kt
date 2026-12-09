@@ -33,9 +33,18 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import jr.brian.thorsm.BuildConfig
+import jr.brian.thorsm.R
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
@@ -262,11 +271,43 @@ fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
     }
 }
 
+/**
+ * A section's title, and its [subtitle]. In a debug build the title ends in " · DEBUG", so the build can't be mistaken
+ * for the installed release next to it.
+ */
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, subtitle: String? = null) {
+    SectionHeaderContent(title, subtitle, debugMarker = BuildConfig.DEBUG, modifier)
+}
+
+@Composable
+private fun SectionHeaderContent(title: String, subtitle: String?, debugMarker: Boolean, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xs)) {
-        Text(title, style = ThorSmTheme.type.display, color = ThorSmTheme.colors.textPrimary)
+        if (debugMarker) {
+            val description = stringResource(R.string.debug_marker_description, title)
+            Text(
+                debugTitle(title),
+                style = ThorSmTheme.type.display,
+                color = ThorSmTheme.colors.textPrimary,
+                modifier = Modifier.semantics { contentDescription = description },
+            )
+        } else {
+            Text(title, style = ThorSmTheme.type.display, color = ThorSmTheme.colors.textPrimary)
+        }
         if (subtitle != null) Text(subtitle, style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
+    }
+}
+
+/** "[title] · DEBUG": the separator in the title's color, DEBUG in the warning color. */
+@Composable
+private fun debugTitle(title: String): AnnotatedString {
+    val separator = stringResource(R.string.debug_marker_separator)
+    val marker = stringResource(R.string.debug_marker)
+    val warning = ThorSmTheme.colors.warning
+    return buildAnnotatedString {
+        append(title)
+        append(separator)
+        withStyle(SpanStyle(color = warning)) { append(marker) }
     }
 }
 
@@ -333,5 +374,21 @@ private fun ControlsPreview() {
             ControlsCard { ThorButton("Stop", {}, kind = ButtonKind.Danger) }
             FocusCard(onActivate = {}, highlighted = true) { Text("8.3-16gb", color = ThorSmTheme.colors.textPrimary) }
         }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun SectionHeaderPreview() {
+    PreviewSurface {
+        SectionHeaderContent(stringResource(R.string.browse_title), stringResource(R.string.browse_subtitle), debugMarker = false)
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun SectionHeaderDebugPreview() {
+    PreviewSurface {
+        SectionHeaderContent(stringResource(R.string.browse_title), stringResource(R.string.browse_subtitle), debugMarker = true)
     }
 }
