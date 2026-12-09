@@ -43,6 +43,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.ui.ControlViewModel
 import jr.brian.thorsm.ui.active.ActiveScreen
+import jr.brian.thorsm.ui.browse.BrowseIntent
+import jr.brian.thorsm.ui.browse.BrowseRoute
+import jr.brian.thorsm.ui.browse.BrowseViewModel
 import jr.brian.thorsm.ui.code.CodeScreen
 import jr.brian.thorsm.ui.code.CodeViewModel
 import jr.brian.thorsm.ui.components.LocalFullscreen
@@ -62,8 +65,6 @@ import jr.brian.thorsm.ui.tools.ToolsScreen
 import jr.brian.thorsm.ui.tools.ToolsViewModel
 import jr.brian.thorsm.ui.uninstall.UninstallScreen
 import jr.brian.thorsm.ui.update.AppUpdateViewModel
-import jr.brian.thorsm.ui.versions.VersionsScreen
-import jr.brian.thorsm.ui.versions.VersionsViewModel
 
 /**
  * The top screen: a rail ([TopSection], A to Z then Uninstall, only those the selected script supports) and the
@@ -71,8 +72,8 @@ import jr.brian.thorsm.ui.versions.VersionsViewModel
  * script keeps its own ViewModels and scroll positions. L1/R1 step through the sections; B / Back in the pane returns
  * to the rail. Y hides the rail (full screen) in any
  * section; Left at the content's edge brings it back. On a single-screen device the control panel
- * sits on the right ([singleScreen]). [requestedSection] switches to a section from outside (a notification), and
- * [onSectionRequestHandled] clears it.
+ * sits on the right ([singleScreen]). [request] opens a section from outside (a notification opens a script's page in
+ * Browse, without switching scripts), and [onRequestHandled] clears it.
  */
 @Composable
 fun TopScreen(
@@ -81,10 +82,12 @@ fun TopScreen(
     inlineExplanation: Boolean,
     onOpenAllFilesSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    requestedSection: TopSection? = null,
-    onSectionRequestHandled: () -> Unit = {},
+    request: SectionRequest? = null,
+    onRequestHandled: () -> Unit = {},
 ) {
     val switcherVm: ScriptSwitcherViewModel = hiltViewModel()
+    // Browse keeps its own script (the one whose page is open), separate from the active one.
+    val browse: BrowseViewModel = hiltViewModel()
     val switcher by switcherVm.state.collectAsStateWithLifecycle()
     val profile by switcherVm.activeProfile.collectAsStateWithLifecycle()
     val sections = remember(profile) { TopSection.visibleFor(profile.capabilities) }
@@ -141,11 +144,14 @@ fun TopScreen(
         tracker.rect = null
         chosen = current
     }
-    LaunchedEffect(requestedSection) {
-        val section = requestedSection ?: return@LaunchedEffect
-        go(section)
-        if (fullscreen) showRail() else focusRail()
-        onSectionRequestHandled()
+    LaunchedEffect(request) {
+        val asked = request ?: return@LaunchedEffect
+        // Focus stays on the rail: the page opens without taking it.
+        asked.browseProfileId?.let { browse.onIntent(BrowseIntent.Open(it, focusPage = false)) }
+        go(asked.section)
+        // The section's own rail item: [current] in this effect is still the section before [go].
+        if (fullscreen) showRail() else runCatching { railFocus.getValue(asked.section).requestFocus() }
+        onRequestHandled()
     }
     // The rail's items only exist again once it is composed; focus them a frame later.
     LaunchedEffect(fullscreen, focusRailWhenShown) {
@@ -228,7 +234,11 @@ fun TopScreen(
                         hasSecondDisplay = hasSecondDisplay,
                         // Left at the content's edge: to the rail, bringing it back first in full screen.
                         onLeaveLeft = { if (fullscreen) showRail() else focusRail() },
-                        onOpenVersions = { go(TopSection.VERSIONS) },
+                        // The active script's page in Browse, with focus on it.
+                        onOpenBrowse = {
+                            browse.onIntent(BrowseIntent.Open(profile.id))
+                            go(TopSection.BROWSE)
+                        },
                         onOpenAllFilesSettings = onOpenAllFilesSettings,
                     )
                 }
@@ -255,15 +265,17 @@ private fun SectionsHost(
     inlineExplanation: Boolean,
     hasSecondDisplay: Boolean,
     onLeaveLeft: () -> Unit,
-    onOpenVersions: () -> Unit,
+    onOpenBrowse: () -> Unit,
     onOpenAllFilesSettings: () -> Unit,
 ) {
     // Only the current section is composed, with no transition: during even a zero-length NavHost transition both
     // sections drew for a frame, so titles overlapped. The view models belong to the activity, so a section shows its
     // last state right away instead of an empty one while it loads again. The holder keeps each section's scroll, per
     // script. The view models are per script too ([profileViewModel]), so a switch shows the other script's state.
+    // Browse isn't tied to the active script: one entry, so Make active on a page keeps the page and its focus.
     val holder = rememberSaveableStateHolder()
-    holder.SaveableStateProvider("$profileId/${current.route}") {
+    val stateKey = if (current == TopSection.BROWSE) current.route else "$profileId/${current.route}"
+    holder.SaveableStateProvider(stateKey) {
         when (current) {
             TopSection.ACTIVE -> {
                 val vm = profileViewModel<ControlViewModel, ControlViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
@@ -275,17 +287,11 @@ private fun SectionsHost(
                     onIntent = vm::onIntent,
                     tools = toolsState,
                     onToolsIntent = tools::onIntent,
-                    onOpenVersions = onOpenVersions,
+                    onOpenBrowse = onOpenBrowse,
                     onLeaveLeft = onLeaveLeft,
                 )
             }
-            TopSection.VERSIONS -> {
-                val vm = profileViewModel<VersionsViewModel, VersionsViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
-                val control = profileViewModel<ControlViewModel, ControlViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
-                val state by vm.state.collectAsStateWithLifecycle()
-                val controlState by control.state.collectAsStateWithLifecycle()
-                VersionsScreen(state, controlState, vm::onIntent, control::onIntent, onLeaveLeft)
-            }
+            TopSection.BROWSE -> BrowseRoute(onLeaveLeft)
             TopSection.PERFORMANCE -> {
                 val vm = profileViewModel<PerformanceViewModel, PerformanceViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
                 val state by vm.state.collectAsStateWithLifecycle()

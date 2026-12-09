@@ -26,8 +26,8 @@ copy.
    and install it on the handheld.
 2. Open it. On first run it asks for **all files access**, which it needs to install into `Download/AynRamScript`. On
    the Thor, **Grant with root** turns it on directly; otherwise **Open settings** takes you to the switch.
-3. Go to **Versions**, pick a release and a package (Auto, 16 GB, 12 GB or 8 GB; the dialog shows which one matches
-   your RAM), and install it.
+3. Go to **Browse**, open AynRamScript, pick a release and a package (Auto, 16 GB, 12 GB or 8 GB; the dialog shows
+   which one matches your RAM), and install it.
 4. Press **Start plus** (Y on the version, or the big button on the bottom screen).
 
 Start plus is the mode AynRamScript recommends: cache control (drop the file cache when free memory runs low while a
@@ -44,11 +44,11 @@ menu (see [Root shell](#root-shell-and-the-pserverbinder-fallback)).
 | Section | What it does |
 |---|---|
 | Active | The watched apps (Choose apps), controls for the installed version (Start plus, Start, Stop, Autostart on/off), then the active version, the one that ran last, running state, process, mode (plus/basic) and autostart. Live memory strip. |
+| Browse | Every script ThorSM supports (AynRamScript, SaveScript): what it does, its repo, the latest release, what's installed, whether an update is out and whether it runs. A opens its page: installed version folders and the GitHub releases with date and notes. Install a release and package, start a version, delete a folder, or Make active. Opening a page doesn't switch scripts. |
 | Code | Any installed version's scripts, a line at a time (the launcher, `dropcache_ctl.sh`, `dropcache_body.sh`, `dropcache_tuning.sh`, `dropcache.conf.example`). The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
 | Performance | The active script's log split into sessions. Charts over time for free memory, file cache, `psi_full10` and free outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
 | Settings | Package to install by default, live memory refresh rate, second display on/off, new script release notifications, root and storage status, install folder. |
 | Tools | The watched-apps picker (runs `apps`, edits `APPS=` in `dropcache.conf`, offers a restart) and Report (runs `report`, shows `dropcache_report.txt`, Share). |
-| Versions | Installed version folders, and the GitHub releases with date and notes. Install a release and package, start a version, delete a folder. |
 | Uninstall | What uninstalling does, and the button for it (runs `uninstall` after a confirmation). Version folders stay. |
 
 **Bottom screen** (the first non-zero display): a compact control panel with the running state, version and package,
@@ -63,11 +63,11 @@ display off in Settings, ThorSM leaves the bottom screen alone; Code shows its e
 |---|---|
 | D-pad | Move. Up and Down on the rail open each section as you go. Right from the rail enters the content, Left at its edge returns to the rail (and brings the rail back in full screen). |
 | A | Select / activate |
-| B / Back | Back, from the inside out: closes a dialog or viewer, leaves full screen, returns from the content to the rail, then from any section's rail to Active. On Active's rail it leaves the app. |
+| B / Back | Back, from the inside out: closes a dialog, viewer or a script's page in Browse, leaves full screen, returns from the content to the rail, then from any section's rail to Active. On Active's rail it leaves the app. |
 | L1 / R1 | Previous / next section |
 | L2 / R2 | In Code: up / down 20 lines |
 | Y | Full screen in any section: the rail slides away. |
-| X | On an installed version: Delete |
+| X | On an installed version: Delete. On a script in Browse: check it again. |
 | Start | In the watched-apps picker: scroll back up to Save |
 
 Every control has a visible focus ring. The report viewer scrolls with the D-pad.
@@ -131,7 +131,7 @@ one first; ThorSM asks before doing that.
 |---|---|
 | `MANAGE_EXTERNAL_STORAGE` (all files access) | Install into `Download/AynRamScript` (where Run script as Root can pick the files) and read the status and report files there. Requested on first run. With the root shell, "Grant with root" sets the appop in both package and uid mode, like the Settings toggle (MediaProvider checks the package mode). |
 | `INTERNET` | The GitHub releases API (public, no auth, 60 requests an hour) and the release zips. |
-| `POST_NOTIFICATIONS` | Only when New script releases is turned on in Settings: a notification when a new AynRamScript release is out. ThorSM checks GitHub every 6 hours in the background (WorkManager, only with a network), and tapping the notification opens Versions. |
+| `POST_NOTIFICATIONS` | Only when New script releases is turned on in Settings: a notification when a new AynRamScript release is out. ThorSM checks GitHub every 6 hours in the background (WorkManager, only with a network), and tapping the notification opens that script's page in Browse. |
 
 ## Root shell and the PServerBinder fallback
 

@@ -11,7 +11,7 @@ interface ReleaseCheckSteps {
     suspend fun fetch(profile: ScriptProfile): Result<List<Release>>
     suspend fun seenUpTo(profile: ScriptProfile): Instant?
 
-    /** Hands [releases] to the script's Versions and marks them seen. */
+    /** Hands [releases] to the script's page in Browse and marks them seen. */
     suspend fun offer(profile: ScriptProfile, releases: List<Release>)
     fun notify(profile: ScriptProfile, fresh: List<Release>, notificationId: Int)
 }
