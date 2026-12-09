@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- app_name comes from the build type (ThorSM / ThorSM Debug). -->
-    <string name="app_title">Thor Script Manager</string>
     <string name="panel_label">ThorSM panel</string>
 
     <!-- Packages -->
@@ -24,7 +23,16 @@
     <string name="switcher_title">Choose a script</string>
     <string name="switcher_current">Current</string>
     <string name="switcher_pill_description">Script: %1$s, %2$s. Opens the list of scripts.</string>
+    <string name="switcher_pill_description_others">Script: %1$s, %2$s. %3$s. Opens the list of scripts.</string>
     <string name="switcher_row_description">%1$s, %2$s</string>
+    <plurals name="others_running">
+        <item quantity="one">+%1$d running</item>
+        <item quantity="other">+%1$d running</item>
+    </plurals>
+    <plurals name="others_running_description">
+        <item quantity="one">%1$d other script running</item>
+        <item quantity="other">%1$d other scripts running</item>
+    </plurals>
 
     <!-- Common -->
     <string name="action_cancel">Cancel</string>
@@ -95,7 +103,6 @@
     <string name="hint_delete">Delete</string>
     <string name="hint_scroll">Scroll</string>
     <string name="hint_close">Close</string>
-    <string name="hint_move">Move</string>
     <string name="hint_to_save">Go to Save</string>
 
     <!-- Replace / manual run -->
@@ -354,4 +361,11 @@
     <string name="panel_more">More…</string>
     <string name="panel_more_title">More commands</string>
     <string name="panel_report_ready">Report written. Open Tools on the top screen to read or share it.</string>
+    <string name="panel_autostart_line">Autostart: %1$s</string>
+    <string name="panel_script_detail">%1$s · %2$s</string>
+    <string name="panel_scripts_description_others">%1$s, %2$s. %3$s</string>
+    <string name="panel_scripts_expanded">Expanded</string>
+    <string name="panel_scripts_collapsed">Collapsed</string>
+    <string name="panel_script_showing">Showing</string>
+    <string name="panel_script_row_showing">%1$s, %2$s, showing now</string>
 </resources>

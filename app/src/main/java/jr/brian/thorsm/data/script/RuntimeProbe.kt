@@ -39,18 +39,28 @@ data class RuntimeProbe(
          * profile has no file or match for prints empty, which [parse] reads as unknown.
          */
         fun command(runtime: RuntimeSpec): String = buildString {
-            val pid = runtime.pidFile?.let { "$(cat ${runtime.path(it)} 2>/dev/null)" }
-            val match = runtime.cmdlineMatch
             append("echo \"")
             append("version=${keyedValue(runtime, runtime.version)}|")
             append("tuning=${keyedValue(runtime, runtime.variant)}|")
-            append("pid=${pid.orEmpty()}|")
-            // grep -c prints 1 when the pid's command line is the script, 0 (or nothing) otherwise.
-            append("running=${if (pid != null && match != null) "$(grep -c $match /proc/$pid/cmdline 2>/dev/null)" else ""}|")
+            append("${pidAndRunning(runtime)}|")
             append("mode=${runtime.modeFile?.let { "$(cat ${runtime.path(it)} 2>/dev/null)" }.orEmpty()}|")
             append("autostart=${bootCount(runtime)}")
             runtime.fingerprintFiles.forEachIndexed { index, file -> append("|${fingerprintKey(index)}=${md5(runtime, file)}") }
             append("\"")
+        }
+
+        /**
+         * Only whether the script runs: its pid and that pid's command line, without the files [command] reads and
+         * hashes. For a quick look at a script that isn't on screen; [parse] reads it into [RuntimeProbe.running].
+         */
+        fun runningCommand(runtime: RuntimeSpec): String = "echo \"${pidAndRunning(runtime)}\""
+
+        private fun pidAndRunning(runtime: RuntimeSpec): String {
+            val pid = runtime.pidFile?.let { "$(cat ${runtime.path(it)} 2>/dev/null)" }
+            val match = runtime.cmdlineMatch
+            // grep -c prints 1 when the pid's command line is the script, 0 (or nothing) otherwise.
+            val running = if (pid != null && match != null) "$(grep -c $match /proc/$pid/cmdline 2>/dev/null)" else ""
+            return "pid=${pid.orEmpty()}|running=$running"
         }
 
         private fun bootCount(runtime: RuntimeSpec): String {

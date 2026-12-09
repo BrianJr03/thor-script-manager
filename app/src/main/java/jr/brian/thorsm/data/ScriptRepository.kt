@@ -124,6 +124,7 @@ class ScriptRepository(
 ) {
     private val resolver = ActiveResolver()
     private val probeCommand = RuntimeProbe.command(folders.profile.runtime)
+    private val runningCommand = RuntimeProbe.runningCommand(folders.profile.runtime)
     private val commandLock = Mutex()
     private val refreshLock = Mutex()
     private var watchJob: Job? = null
@@ -163,6 +164,13 @@ class ScriptRepository(
             it.copy(loaded = true, storageGranted = granted, rootAvailable = rootOk, versions = versions, active = active)
         }
     }
+
+    /**
+     * Whether the script runs, from one short root call that reads no folders and leaves [state] as it is: for a script
+     * that isn't on screen, so its state isn't polled. Null when root can't tell.
+     */
+    suspend fun checkRunning(): Boolean? =
+        root.exec(runningCommand).getOrNull()?.let { RuntimeProbe.parse(it, fingerprintCount = 0).running }
 
     /**
      * Runs [command] for the version in [folder]. With root it runs right away and returns when the script has written

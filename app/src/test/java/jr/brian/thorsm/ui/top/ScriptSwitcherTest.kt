@@ -3,6 +3,7 @@ package jr.brian.thorsm.ui.top
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.TestProfiles
 import jr.brian.thorsm.data.profile.capabilities
+import jr.brian.thorsm.data.status.ScriptStatus
 import jr.brian.thorsm.ui.code.codeFiles
 import jr.brian.thorsm.ui.profileViewModelKey
 import org.junit.Assert.assertEquals
@@ -19,7 +20,7 @@ class ScriptSwitcherTest {
 
     @Test
     fun `the switcher is hidden with one script`() {
-        val state = ScriptSwitcherUiState.of(listOf(ayn), ayn.id, mapOf(ayn.id to true), open = true)
+        val state = ScriptSwitcherUiState.of(listOf(ayn), ayn.id, mapOf(ayn.id to ScriptStatus(true, "8.6-auto")), open = true)
         assertFalse(state.visible)
         // Nothing to pick from, so the list never opens.
         assertFalse(state.open)
@@ -28,14 +29,16 @@ class ScriptSwitcherTest {
 
     @Test
     fun `with two scripts the switcher shows the selected one and lists both`() {
-        val state = ScriptSwitcherUiState.of(listOf(ayn, other), other.id, mapOf(ayn.id to true), open = true)
+        val state = ScriptSwitcherUiState.of(listOf(ayn, other), other.id, mapOf(ayn.id to ScriptStatus(true, "8.6-auto")), open = true)
         assertTrue(state.visible)
         assertTrue(state.open)
         assertEquals(other.id, state.active?.id)
         assertEquals(listOf(ayn.id, other.id), state.options.map { it.id })
         assertEquals(true, state.options[0].running)
+        assertEquals("8.6-auto", state.options[0].version)
         // Not read yet: unknown.
         assertNull(state.options[1].running)
+        assertNull(state.options[1].version)
     }
 
     @Test

@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -33,8 +35,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import jr.brian.thorsm.R
+import jr.brian.thorsm.ui.components.OthersRunning
 import jr.brian.thorsm.ui.components.StatusDot
 import jr.brian.thorsm.ui.components.StatusPill
+import jr.brian.thorsm.ui.components.othersRunningDescription
 import jr.brian.thorsm.ui.components.runningLabel
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
@@ -44,20 +48,24 @@ import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 
 /**
- * The script the screens show, at the top of the rail: its name and a dot for whether it runs. A opens the list of
- * scripts ([ScriptSwitcherDialog]).
+ * The script the screens show, at the top of the rail: its name and a dot for whether it runs, and "+N running" on the
+ * caption line while [othersRunning] other scripts run. A opens the list of scripts ([ScriptSwitcherDialog]).
  */
 @Composable
 fun ScriptSwitcherPill(
     option: ScriptOption,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
+    othersRunning: Int = 0,
 ) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
     val shape = ThorSmTheme.shapes.control
     val focused = focusState()
-    val description = stringResource(R.string.switcher_pill_description, option.name, runningLabel(option.running))
+    val status = runningLabel(option.running)
+    val description = othersRunningDescription(othersRunning)
+        ?.let { stringResource(R.string.switcher_pill_description_others, option.name, status, it) }
+        ?: stringResource(R.string.switcher_pill_description, option.name, status)
     Row(
         modifier
             .fillMaxWidth()
@@ -81,7 +89,7 @@ fun ScriptSwitcherPill(
     ) {
         StatusDot(option.running)
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.switcher_label), style = ThorSmTheme.type.caption, color = colors.textTertiary)
+            SwitcherCaption(othersRunning)
             Text(
                 option.name,
                 style = ThorSmTheme.type.subtitle,
@@ -91,6 +99,16 @@ fun ScriptSwitcherPill(
             )
         }
         Icon(Icons.Filled.UnfoldMore, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(spacing.xl))
+    }
+}
+
+/** "Script", and "+N running" next to it, or under it when a large font leaves no room. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SwitcherCaption(othersRunning: Int) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.switcher_label), style = ThorSmTheme.type.caption, color = ThorSmTheme.colors.textTertiary)
+        OthersRunning(othersRunning)
     }
 }
 
@@ -206,6 +224,7 @@ private fun ScriptSwitcherPillPreview() {
     PreviewSurface {
         Column(Modifier.widthIn(max = ThorSmTheme.spacing.railWidth), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
             PREVIEW_OPTIONS.forEach { ScriptSwitcherPill(it, onOpen = {}) }
+            ScriptSwitcherPill(PREVIEW_OPTIONS.first(), onOpen = {}, othersRunning = 1)
         }
     }
 }

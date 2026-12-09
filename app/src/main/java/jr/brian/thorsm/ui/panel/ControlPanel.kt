@@ -1,16 +1,25 @@
 package jr.brian.thorsm.ui.panel
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,12 +37,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.CommandOutcome
+import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.meminfo.MemInfo
 import jr.brian.thorsm.data.profile.CommandKind
+import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.profile.capabilities
@@ -44,58 +58,61 @@ import jr.brian.thorsm.ui.ControlIntent
 import jr.brian.thorsm.ui.ControlUiState
 import jr.brian.thorsm.ui.ControlViewModel
 import jr.brian.thorsm.ui.PreviewData
-import jr.brian.thorsm.ui.active.RunningPill
 import jr.brian.thorsm.ui.active.autostartLabel
 import jr.brian.thorsm.ui.active.modeLabel
 import jr.brian.thorsm.ui.code.CodePanel
 import jr.brian.thorsm.ui.commandLabel
-import jr.brian.thorsm.ui.components.GamepadHint
-import jr.brian.thorsm.ui.components.GamepadHints
 import jr.brian.thorsm.ui.components.InfoCard
 import jr.brian.thorsm.ui.components.Sparkline
 import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.focus.PaddedBringIntoView
 import jr.brian.thorsm.ui.formatKb
 import jr.brian.thorsm.ui.profileViewModel
+import jr.brian.thorsm.ui.theme.BottomScreenPreviews
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.top.ScriptSwitcherIntent
+import jr.brian.thorsm.ui.top.ScriptSwitcherUiState
 import jr.brian.thorsm.ui.top.ScriptSwitcherViewModel
 
 /**
- * The control panel with its own [ControlViewModel]: the bottom screen, or a side panel on a single screen. It shows
- * the script picked on the rail, and names it when there is more than one.
+ * The control panel with its own [ControlViewModel]: the bottom screen, or a side panel on a single screen. It shows the
+ * script picked on either screen, and picks one itself from its [ScriptAccordion].
  */
 @Composable
 fun ControlPanelRoute(modifier: Modifier = Modifier, requestInitialFocus: Boolean = false, inline: Boolean = false) {
-    val switcher: ScriptSwitcherViewModel = hiltViewModel()
+    // Its own instance: on a single screen the top screen's switcher lives in the same activity, and opening this list
+    // must not open the top screen's dialog too.
+    val switcher: ScriptSwitcherViewModel = hiltViewModel(key = PANEL_SWITCHER_KEY)
     val profile by switcher.activeProfile.collectAsStateWithLifecycle()
-    val switcherState by switcher.state.collectAsStateWithLifecycle()
+    val scripts by switcher.state.collectAsStateWithLifecycle()
     val vm = profileViewModel<ControlViewModel, ControlViewModel.Factory>(profile.id) { factory, id -> factory.create(id) }
     val state by vm.state.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { switcher.onIntent(ScriptSwitcherIntent.CheckNow) }
     // While the top screen's Code section is open, the bottom screen explains its focused line.
     if (state.codeOpen && !inline) {
         CodePanel(state.codeFocus, modifier.background(ThorSmTheme.colors.bg))
     } else {
-        ControlPanel(state, vm::onIntent, modifier, requestInitialFocus, scriptName = profile.name.takeIf { switcherState.visible })
+        ControlPanel(state, vm::onIntent, scripts, switcher::onIntent, modifier, requestInitialFocus)
     }
 }
 
 /**
- * Compact control panel: running state, version/package, mode, a live free/file cache sparkline, and big buttons for
- * the script's commands on the active (or last run) version (Start plus / Start / Stop / Report for AynRamScript).
- * Commands past the 2x2 grid go under More….
+ * Compact control panel: the [ScriptAccordion] on top, and centered under it the live free/file cache graph (for a
+ * script that has one) above big buttons for the script's commands on the active (or last run) version. On a wide
+ * screen (the Thor's bottom screen) the buttons sit in one row of 4, on a narrow side panel in a 2x2 grid. Commands past
+ * the 4th go under More….
  */
 @Composable
 fun ControlPanel(
     state: ControlUiState,
     onIntent: (ControlIntent) -> Unit,
+    scripts: ScriptSwitcherUiState,
+    onScriptsIntent: (ScriptSwitcherIntent) -> Unit,
     modifier: Modifier = Modifier,
     requestInitialFocus: Boolean = false,
-    /** The script's name, shown in place of the app's when there is more than one script. */
-    scriptName: String? = null,
 ) {
-    val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
     val snapshot = state.snapshot
     val folder = snapshot.targetFolder
@@ -104,51 +121,24 @@ fun ControlPanel(
         LaunchedEffect(Unit) { runCatching { startFocus.requestFocus() } }
     }
     PaddedBringIntoView {
-        BoxWithConstraints(modifier.fillMaxSize().background(colors.bg)) {
-            // The Thor's bottom screen is wider than tall: info on the left, the big buttons on the right.
+        BoxWithConstraints(modifier.fillMaxSize().background(ThorSmTheme.colors.bg)) {
+            // The Thor's bottom screen is wider than tall.
             val wide = maxWidth > maxHeight
-            val info: @Composable ColumnScope.() -> Unit = {
-                PanelHeader(state, scriptName)
-                when {
-                    snapshot.loaded && !snapshot.storageGranted -> PanelNote(stringResource(R.string.panel_need_access))
-                    snapshot.loaded && folder == null -> PanelNote(stringResource(R.string.panel_need_install))
-                    else -> {
-                        if (snapshot.profile.capabilities.liveMemory) PanelMemory(state.memory)
-                        PanelOutcome(snapshot.lastOutcome, snapshot.busy?.command)
+            Column(Modifier.fillMaxSize().padding(spacing.lg), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                ScriptAccordion(scripts, scriptDetail(snapshot), onScriptsIntent, compact = !wide)
+                PanelBody(Modifier.weight(1f)) {
+                    when {
+                        snapshot.loaded && !snapshot.storageGranted -> PanelNote(stringResource(R.string.panel_need_access))
+                        snapshot.loaded && folder == null -> PanelNote(stringResource(R.string.panel_need_install))
+                        else -> {
+                            PanelMemory(snapshot.profile.capabilities.liveMemory, state.memory)
+                            if (folder != null && snapshot.storageGranted) {
+                                val columns = if (wide) WIDE_COLUMNS else NARROW_COLUMNS
+                                PanelButtons(folder, snapshot.profile, snapshot.busy != null, onIntent, startFocus, columns)
+                            }
+                            PanelOutcome(snapshot.lastOutcome, snapshot.busy?.command)
+                        }
                     }
-                }
-            }
-            val controls: @Composable ColumnScope.() -> Unit = {
-                if (folder != null && snapshot.storageGranted) {
-                    PanelButtons(folder, snapshot.profile, snapshot.busy != null, onIntent, startFocus)
-                }
-                GamepadHints(
-                    listOf(
-                        GamepadHint(stringResource(R.string.glyph_a), stringResource(R.string.hint_select)),
-                        GamepadHint(stringResource(R.string.glyph_dpad), stringResource(R.string.hint_move)),
-                    ),
-                )
-            }
-            if (wide) {
-                Row(Modifier.fillMaxSize().padding(spacing.lg), horizontalArrangement = Arrangement.spacedBy(spacing.lg)) {
-                    Column(
-                        Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(spacing.md),
-                        content = info,
-                    )
-                    Column(
-                        Modifier.weight(1f).fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(spacing.md, Alignment.CenterVertically),
-                        content = controls,
-                    )
-                }
-            } else {
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(spacing.md),
-                ) {
-                    info()
-                    controls()
                 }
             }
         }
@@ -156,39 +146,61 @@ fun ControlPanel(
     CommandDialogs(state, onIntent)
 }
 
+/** "8.6-auto · Mode: Plus · Autostart: On": the version the panel runs, and the script's mode and autostart. */
 @Composable
-private fun PanelHeader(state: ControlUiState, scriptName: String?) {
-    val colors = ThorSmTheme.colors
-    val active = state.snapshot.active
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(scriptName ?: stringResource(R.string.app_title), style = ThorSmTheme.type.subtitle, color = colors.ram, modifier = Modifier.weight(1f))
-        RunningPill(active.running)
+private fun scriptDetail(snapshot: ScriptSnapshot): String {
+    val active = snapshot.active
+    val detail = if (snapshot.profile.capabilities.modes) {
+        stringResource(R.string.panel_mode_line, modeLabel(active.mode), autostartLabel(active.autostart))
+    } else {
+        stringResource(R.string.panel_autostart_line, autostartLabel(active.autostart))
     }
-    Text(
-        state.snapshot.targetFolder ?: stringResource(R.string.value_none),
-        style = ThorSmTheme.type.display,
-        color = colors.textPrimary,
-    )
-    if (state.snapshot.profile.capabilities.modes) {
-        Text(
-            stringResource(R.string.panel_mode_line, modeLabel(active.mode), autostartLabel(active.autostart)),
-            style = ThorSmTheme.type.body,
-            color = colors.textSecondary,
+    val version = snapshot.targetFolder ?: return detail
+    return stringResource(R.string.panel_script_detail, version, detail)
+}
+
+/** The space under the accordion: its content centered both ways, scrolling when it doesn't fit (a large font). */
+@Composable
+private fun PanelBody(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = content,
         )
     }
 }
 
 @Composable
 private fun PanelNote(text: String) {
-    InfoCard { Text(text, style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary) }
+    InfoCard(Modifier.widthIn(max = ThorSmTheme.spacing.panelGraphMaxWidth).fillMaxWidth()) {
+        Text(text, style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
+    }
+}
+
+/** The memory graph, sliding in and out as the shown script has one or not. Its gap to the buttons goes with it. */
+@Composable
+private fun ColumnScope.PanelMemory(visible: Boolean, memory: List<MemInfo>) {
+    val motion = ThorSmTheme.motion
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(motion.standard()) + fadeIn(motion.standard()),
+        exit = shrinkVertically(motion.standard()) + fadeOut(motion.standard()),
+    ) {
+        MemoryCard(memory, Modifier.padding(bottom = ThorSmTheme.spacing.lg))
+    }
 }
 
 @Composable
-private fun PanelMemory(memory: List<MemInfo>) {
+private fun MemoryCard(memory: List<MemInfo>, modifier: Modifier = Modifier) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
     val latest = memory.lastOrNull()
-    InfoCard {
+    InfoCard(modifier.widthIn(max = spacing.panelGraphMaxWidth).fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.lg)) {
             PanelMetric(stringResource(R.string.live_free), latest?.let { formatKb(it.freeKb) }, colors.ram, Modifier.weight(1f))
             PanelMetric(stringResource(R.string.live_cached), latest?.let { formatKb(it.cachedKb) }, colors.cache, Modifier.weight(1f))
@@ -217,9 +229,21 @@ private fun PanelOutcome(outcome: CommandOutcome?, busy: ScriptCommandSpec?) {
         outcome is CommandOutcome.Failed -> outcome.message.resolve()
         else -> null
     } ?: return
-    Text(text, style = ThorSmTheme.type.body, color = if (outcome is CommandOutcome.Failed) colors.danger else colors.textSecondary)
+    Text(
+        text,
+        style = ThorSmTheme.type.body,
+        color = if (outcome is CommandOutcome.Failed) colors.danger else colors.textSecondary,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .widthIn(max = ThorSmTheme.spacing.panelGraphMaxWidth)
+            .padding(top = ThorSmTheme.spacing.md),
+    )
 }
 
+/**
+ * The commands as big buttons, [columns] to a row: one row of 4 on the wide bottom screen (icon above label, so longer
+ * labels fit), a 2x2 grid on a narrow side panel. D-pad Left / Right moves along a row.
+ */
 @Composable
 private fun PanelButtons(
     folder: String,
@@ -227,27 +251,33 @@ private fun PanelButtons(
     busy: Boolean,
     onIntent: (ControlIntent) -> Unit,
     startFocus: FocusRequester,
+    columns: Int,
 ) {
     val spacing = ThorSmTheme.spacing
+    val stacked = columns > NARROW_COLUMNS
     val run = { command: ScriptCommandSpec -> onIntent(ControlIntent.Run(folder, command)) }
     val grid = remember(profile) { CommandPlacement.panelGrid(CommandPlacement.panel(profile)) }
     val moreFocus = remember { FocusRequester() }
     var moreOpen by rememberSaveable(profile.id) { mutableStateOf(false) }
     var returnToMore by remember { mutableStateOf(false) }
     val slots = grid.buttons.map { PanelSlot.Command(it) } + listOfNotNull(PanelSlot.More.takeIf { grid.more.isNotEmpty() })
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-        slots.chunked(PANEL_COLUMNS).forEachIndexed { rowIndex, row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+    Column(
+        Modifier.widthIn(max = spacing.panelGraphMaxWidth).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        slots.chunked(columns).forEachIndexed { rowIndex, row ->
+            // As tall as the tallest button, so a label on two lines doesn't leave the others shorter.
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 row.forEachIndexed { index, slot ->
                     val first = rowIndex == 0 && index == 0
                     when (slot) {
                         is PanelSlot.Command -> CommandButton(
-                            slot.command, run, Modifier.weight(1f),
-                            enabled = !busy, big = true, focusRequester = startFocus.takeIf { first },
+                            slot.command, run, Modifier.weight(1f).fillMaxHeight(),
+                            enabled = !busy, big = true, focusRequester = startFocus.takeIf { first }, stacked = stacked,
                         )
                         PanelSlot.More -> ThorButton(
-                            stringResource(R.string.panel_more), { moreOpen = true }, Modifier.weight(1f),
-                            enabled = !busy, big = true, icon = Icons.Filled.MoreHoriz, focusRequester = moreFocus,
+                            stringResource(R.string.panel_more), { moreOpen = true }, Modifier.weight(1f).fillMaxHeight(),
+                            enabled = !busy, big = true, icon = Icons.Filled.MoreHoriz, focusRequester = moreFocus, stacked = stacked,
                         )
                     }
                 }
@@ -283,32 +313,76 @@ private sealed interface PanelSlot {
     data object More : PanelSlot
 }
 
-private const val PANEL_COLUMNS = 2
+private const val NARROW_COLUMNS = 2
+private const val WIDE_COLUMNS = 4
+private const val PANEL_SWITCHER_KEY = "panelScripts"
 
-@ThemePreviews
+private val PREVIEW_MEMORY = (0 until 30).map { MemInfo(15_621_188, 2_500_000L + it * 50_000L, 9_000_000, 4_000_000L - it * 40_000L, 0) }
+
+private val PREVIEW_SAVE_SNAPSHOT = PreviewData.snapshot.copy(
+    profile = SaveScriptProfile,
+    versions = emptyList(),
+    active = PreviewData.snapshot.active.copy(activeFolder = "v0.1.0", mode = null),
+)
+
+@BottomScreenPreviews
 @Composable
 private fun ControlPanelPreview() {
     PreviewSurface {
-        val memory = (0 until 30).map { MemInfo(15_621_188, 2_500_000L + it * 50_000L, 9_000_000, 4_000_000L - it * 40_000L, 0) }
-        ControlPanel(ControlUiState(PreviewData.snapshot, memory), {})
+        ControlPanel(ControlUiState(PreviewData.snapshot, PREVIEW_MEMORY), {}, ScriptSwitcherUiState("aynramscript", PREVIEW_SCRIPTS), {})
+    }
+}
+
+@BottomScreenPreviews
+@Composable
+private fun ControlPanelExpandedPreview() {
+    PreviewSurface {
+        ControlPanel(
+            ControlUiState(PreviewData.snapshot, PREVIEW_MEMORY),
+            {},
+            ScriptSwitcherUiState("aynramscript", PREVIEW_SCRIPTS, open = true),
+            {},
+        )
+    }
+}
+
+@BottomScreenPreviews
+@Composable
+private fun ControlPanelSaveScriptPreview() {
+    PreviewSurface {
+        ControlPanel(ControlUiState(PREVIEW_SAVE_SNAPSHOT), {}, ScriptSwitcherUiState("savescript", PREVIEW_SCRIPTS), {})
+    }
+}
+
+@BottomScreenPreviews
+@Composable
+private fun ControlPanelSingleScriptPreview() {
+    PreviewSurface {
+        ControlPanel(ControlUiState(PreviewData.snapshot, PREVIEW_MEMORY), {}, ScriptSwitcherUiState("aynramscript", PREVIEW_SCRIPTS.take(1)), {})
     }
 }
 
 @ThemePreviews
 @Composable
-private fun ControlPanelTwoScriptsPreview() {
+private fun ControlPanelSidePreview() {
     PreviewSurface {
-        ControlPanel(ControlUiState(PreviewData.snapshot), {}, scriptName = PreviewData.snapshot.profile.name)
+        ControlPanel(
+            ControlUiState(PreviewData.snapshot, PREVIEW_MEMORY),
+            {},
+            ScriptSwitcherUiState("aynramscript", PREVIEW_SCRIPTS),
+            {},
+            Modifier.width(ThorSmTheme.spacing.sidePanelWidth),
+        )
     }
 }
 
-@ThemePreviews
+@BottomScreenPreviews
 @Composable
 private fun ControlPanelMorePreview() {
     PreviewSurface {
         val snapshot = PreviewData.snapshot
         val extra = ScriptCommandSpec("PREVIEW_BACKUP", "backup", emptyList(), CommandKind.ONESHOT)
         val profile = snapshot.profile.copy(commands = snapshot.profile.commands + extra)
-        ControlPanel(ControlUiState(snapshot.copy(profile = profile)), {})
+        ControlPanel(ControlUiState(snapshot.copy(profile = profile)), {}, ScriptSwitcherUiState("aynramscript", PREVIEW_SCRIPTS), {})
     }
 }

@@ -213,7 +213,12 @@ fun TopScreen(
                     },
                     switcher = switcher.active?.takeIf { switcher.visible }?.let { option ->
                         { pillModifier ->
-                            ScriptSwitcherPill(option, onOpen = { switcherVm.onIntent(ScriptSwitcherIntent.Open) }, modifier = pillModifier)
+                            ScriptSwitcherPill(
+                                option,
+                                onOpen = { switcherVm.onIntent(ScriptSwitcherIntent.Open) },
+                                modifier = pillModifier,
+                                othersRunning = switcher.othersRunning,
+                            )
                         }
                     },
                 )
