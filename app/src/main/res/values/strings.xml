@@ -18,6 +18,7 @@
     <string name="section_code">Code</string>
     <string name="section_settings">Settings</string>
     <string name="section_uninstall">Uninstall</string>
+    <string name="rail_debug_build">DEBUG</string>
 
     <!-- Common -->
     <string name="action_cancel">Cancel</string>
