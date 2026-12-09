@@ -1,5 +1,6 @@
 package jr.brian.thorsm.ui.tools
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -141,7 +142,10 @@ fun ReportViewer(
     }
 }
 
-/** Opens the share sheet for the report [file]. False when it can't, which is logged. */
+/**
+ * Opens the share sheet for the report [file]. False when it can't, which is logged.
+ * The link also goes in clipData so the read grant reaches the share sheet itself, which needs it for the preview.
+ */
 fun shareReport(context: Context, file: File): Boolean =
     runCatching {
         check(file.isFile) { "no report at $file" }
@@ -151,6 +155,7 @@ fun shareReport(context: Context, file: File): Boolean =
             .putExtra(Intent.EXTRA_STREAM, uri)
             .putExtra(Intent.EXTRA_SUBJECT, file.name)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .apply { clipData = ClipData.newRawUri(file.name, uri) }
         context.startActivity(Intent.createChooser(send, context.getString(R.string.report_share_title)))
     }.onFailure { AppLog.w(TAG, it) { "share failed for $file" } }.isSuccess
 
