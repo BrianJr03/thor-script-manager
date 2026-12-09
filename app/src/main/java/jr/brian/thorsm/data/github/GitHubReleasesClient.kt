@@ -2,6 +2,8 @@ package jr.brian.thorsm.data.github
 
 import jr.brian.thorsm.BuildConfig
 import jr.brian.thorsm.core.AppLog
+import jr.brian.thorsm.data.profile.AynRamScriptProfile
+import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -12,13 +14,14 @@ import java.net.URL
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** AynRamScript's GitHub releases through the public API (no auth, 60 requests an hour per IP). */
+/** A script's GitHub releases (AynRamScript's by default) through the public API (no auth, 60 an hour per IP). */
 @Singleton
 class GitHubReleasesClient @Inject constructor(@param:IoDispatcher private val io: CoroutineDispatcher) {
 
-    suspend fun releases(): Result<List<Release>> = getJson(RELEASES_URL).mapCatching { json ->
-        ReleaseJsonParser.parse(json) { reason -> AppLog.w(TAG) { "skipped $reason: not a safe folder or file name" } }
-    }
+    suspend fun releases(profile: ScriptProfile = AynRamScriptProfile): Result<List<Release>> =
+        getJson(releasesUrl(profile)).mapCatching { json ->
+            ReleaseJsonParser.parse(json) { reason -> AppLog.w(TAG) { "skipped $reason: not a safe folder or file name" } }
+        }
 
     /** ThorSM's own latest release (not a draft or pre-release). */
     suspend fun latestAppRelease(): Result<AppRelease> = getJson(APP_LATEST_URL).mapCatching(AppReleaseParser::parse)
@@ -76,14 +79,19 @@ class GitHubReleasesClient @Inject constructor(@param:IoDispatcher private val i
 
     class HttpException(val code: Int) : IOException("HTTP $code")
 
-    private companion object {
-        const val TAG = "GitHubReleases"
-        const val RELEASES_URL = "https://api.github.com/repos/asa07-salihg/AynRamScript/releases?per_page=30"
-        const val APP_LATEST_URL = "https://api.github.com/repos/BrianJr03/thor-script-manager/releases/latest"
-        const val HEADER_ACCEPT = "Accept"
-        const val HEADER_USER_AGENT = "User-Agent"
-        const val ACCEPT_GITHUB_JSON = "application/vnd.github+json"
-        const val TIMEOUT_MS = 20_000
-        const val BUFFER_SIZE = 64 * 1024
+    companion object {
+        private const val TAG = "GitHubReleases"
+        private const val API_REPOS = "https://api.github.com/repos"
+        private const val RELEASES_PAGE = "releases?per_page=30"
+
+        /** The releases list for [profile]'s repo. */
+        fun releasesUrl(profile: ScriptProfile): String = "$API_REPOS/${profile.repo}/$RELEASES_PAGE"
+
+        private const val APP_LATEST_URL = "https://api.github.com/repos/BrianJr03/thor-script-manager/releases/latest"
+        private const val HEADER_ACCEPT = "Accept"
+        private const val HEADER_USER_AGENT = "User-Agent"
+        private const val ACCEPT_GITHUB_JSON = "application/vnd.github+json"
+        private const val TIMEOUT_MS = 20_000
+        private const val BUFFER_SIZE = 64 * 1024
     }
 }

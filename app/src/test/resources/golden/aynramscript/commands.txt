@@ -1,0 +1,8 @@
+START_PLUS|start plus|[dropcache_run_plus.sh]|true|sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' start plus|sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' start plus > /dev/null 2>&1 &
+START|start|[dropcache_run_basic.sh, dropcache_run.sh]|true|sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' start|sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' start > /dev/null 2>&1 &
+STOP|stop|[dropcache_stop.sh]|false|sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' stop|sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' stop > /dev/null 2>&1 &
+REPORT|report|[dropcache_report.sh]|false|sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' report|sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' report > /dev/null 2>&1 &
+APPS|apps|[dropcache_apps.sh]|false|sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' apps|sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' apps > /dev/null 2>&1 &
+AUTOSTART_ON|autostart on|[dropcache_autostart_on.sh]|false|sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' autostart on|sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' autostart on > /dev/null 2>&1 &
+AUTOSTART_OFF|autostart off|[dropcache_autostart_off.sh]|false|sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' autostart off|sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' autostart off > /dev/null 2>&1 &
+UNINSTALL|uninstall|[dropcache_uninstall.sh]|false|sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' uninstall|sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' uninstall > /dev/null 2>&1 &

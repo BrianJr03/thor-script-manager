@@ -1,0 +1,21 @@
+== README.txt (1211 bytes, md5 60cde8701da806cf4f72cefda80605fe, as shipped)
+== dropcache.conf.example (2218 bytes, md5 9acb7dd3de8c50c0fda336ba88dadb70, as shipped)
+== dropcache_body.sh (25180 bytes, md5 f2d7b57f4f0cf053a993d43ac9c96339, as shipped)
+== dropcache_ctl.sh (14605 bytes, md5 267ffb616f76468b437096dd8803d94d, as shipped)
+== dropcache_picker.dex (31652 bytes, md5 95a2d355567fb7c9d825ee409037320d, as shipped)
+== dropcache_report.sh
+# AYNRAMSCRIPT: write dropcache_report.txt (state, device, settings, full log) into this folder.
+sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' report > /dev/null 2>&1 &
+== dropcache_run_basic.sh
+# AYNRAMSCRIPT: start basic (cache control only). Run it from Settings, Handheld Settings, Run script as Root.
+sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' start > /dev/null 2>&1 &
+== dropcache_run_plus.sh
+# AYNRAMSCRIPT: start plus (cache control and parked RAM switched on). Recommended.
+sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' start plus > /dev/null 2>&1 &
+== dropcache_stop.sh
+# AYNRAMSCRIPT: stop. The result is written to dropcache_status.txt in this folder.
+sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' stop > /dev/null 2>&1 &
+== dropcache_tuning.sh (3459 bytes, md5 caff8c16966e60d9df426ef81236eb5c, as shipped)
+== dropcache_uninstall.sh
+# AYNRAMSCRIPT: stop and remove everything outside this folder. Then delete this folder yourself.
+sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' uninstall > /dev/null 2>&1 &

@@ -1,6 +1,8 @@
 package jr.brian.thorsm.data.github
 
 import jr.brian.thorsm.core.ShellSafe
+import jr.brian.thorsm.data.profile.AynRamScriptProfile
+import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.script.ScriptPackage
 import org.json.JSONArray
 import java.time.Instant
@@ -19,8 +21,6 @@ data class ReleaseAsset(val name: String, val url: String, val sizeBytes: Long)
 
 /** Parses the `GET /repos/{owner}/{repo}/releases` response. */
 object ReleaseJsonParser {
-    private const val ASSET_EXTENSION = ".zip"
-
     /**
      * Tags and asset names become folder and file names and reach root shell commands, so a release whose tag fails
      * [ShellSafe.isSafeName] is left out, as is an asset whose name fails it. [onSkip] hears why.
@@ -58,9 +58,6 @@ object ReleaseJsonParser {
     }
 
     /** `AynRamScript-16gb.zip` and 8.0's `AynRamScript-8.0-16gb.zip` both map to [ScriptPackage.GB16]. */
-    fun packageOf(assetName: String): ScriptPackage? {
-        if (!assetName.endsWith(ASSET_EXTENSION)) return null
-        val key = assetName.removeSuffix(ASSET_EXTENSION).substringAfterLast('-')
-        return ScriptPackage.fromKey(key)
-    }
+    fun packageOf(assetName: String, profile: ScriptProfile = AynRamScriptProfile): ScriptPackage? =
+        ScriptPackage.fromKey(profile.variantKeyOf(assetName))
 }

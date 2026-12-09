@@ -1,0 +1,29 @@
+== README.txt (1313 bytes, md5 762abf6ed635268ff27fbda84a2e4563, as shipped)
+== dropcache.conf.example (2035 bytes, md5 91b282edf4045d692f662b1490c2ffe8, as shipped)
+== dropcache_apps.sh
+# AYNRAMSCRIPT: write dropcache_apps.txt, the package names of the apps on this device.
+sh '/sdcard/Download/AynRamScript/8.3-auto/dropcache_ctl.sh' apps > /dev/null 2>&1 &
+== dropcache_autostart_off.sh
+# AYNRAMSCRIPT: do not start at boot any more.
+sh '/sdcard/Download/AynRamScript/8.3-auto/dropcache_ctl.sh' autostart off > /dev/null 2>&1 &
+== dropcache_autostart_on.sh
+# AYNRAMSCRIPT: start by itself after every reboot, the way it was last started.
+sh '/sdcard/Download/AynRamScript/8.3-auto/dropcache_ctl.sh' autostart on > /dev/null 2>&1 &
+== dropcache_body.sh (23994 bytes, md5 369ee104b6b5eb53905d7b359b325f63, as shipped)
+== dropcache_ctl.sh (10353 bytes, md5 863a50b1c17c907f65e0773889a2e883, as shipped)
+== dropcache_report.sh
+# AYNRAMSCRIPT: write dropcache_report.txt (state, device, settings, full log) into this folder.
+sh '/sdcard/Download/AynRamScript/8.3-auto/dropcache_ctl.sh' report > /dev/null 2>&1 &
+== dropcache_run.sh
+# AYNRAMSCRIPT: start (cache control only). Run it from Settings, Handheld Settings, Run script as Root.
+sh '/sdcard/Download/AynRamScript/8.3-auto/dropcache_ctl.sh' start > /dev/null 2>&1 &
+== dropcache_run_plus.sh
+# AYNRAMSCRIPT: start plus (cache control and parked RAM switched on). Recommended.
+sh '/sdcard/Download/AynRamScript/8.3-auto/dropcache_ctl.sh' start plus > /dev/null 2>&1 &
+== dropcache_stop.sh
+# AYNRAMSCRIPT: stop. The result is written to dropcache_status.txt in this folder.
+sh '/sdcard/Download/AynRamScript/8.3-auto/dropcache_ctl.sh' stop > /dev/null 2>&1 &
+== dropcache_tuning.sh (3496 bytes, md5 433e7979ed8d16562fe8b5487ec39c79, as shipped)
+== dropcache_uninstall.sh
+# AYNRAMSCRIPT: stop and remove everything outside this folder. Then delete this folder yourself.
+sh '/sdcard/Download/AynRamScript/8.3-auto/dropcache_ctl.sh' uninstall > /dev/null 2>&1 &

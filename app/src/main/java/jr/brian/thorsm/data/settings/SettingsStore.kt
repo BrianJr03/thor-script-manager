@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import jr.brian.thorsm.R
+import jr.brian.thorsm.data.profile.ScriptProfile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -16,7 +17,13 @@ import javax.inject.Singleton
 /** Which package the install dialog selects first. */
 enum class DefaultPackage(@param:StringRes val labelRes: Int) {
     AUTO(R.string.settings_default_package_auto),
-    MATCH_RAM(R.string.settings_default_package_ram),
+    MATCH_RAM(R.string.settings_default_package_ram);
+
+    /** The variant of [profile] this choice stands for on a device with [memTotalKb] of RAM. */
+    fun variantKey(profile: ScriptProfile, memTotalKb: Long): String? = when (this) {
+        AUTO -> profile.autoVariant
+        MATCH_RAM -> profile.variantForMemTotal(memTotalKb)
+    }
 }
 
 data class AppSettings(
