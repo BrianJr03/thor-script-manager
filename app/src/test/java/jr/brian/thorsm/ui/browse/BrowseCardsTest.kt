@@ -124,6 +124,20 @@ class BrowseCardsTest {
     }
 
     @Test
+    fun `a hidden notice stays hidden per script until a newer version is installed`() {
+        val installed = snapshot(save, "v0.1.2", "v0.1.1", running = true)
+        val onOld = installed.copy(active = installed.active.copy(activeFolder = "v0.1.1"))
+        assertNull(BrowseCards.card(save, true, onOld, loaded(), hiddenTag = "v0.1.2").notRunningYet)
+        val newer = snapshot(save, "v0.1.3", "v0.1.2", "v0.1.1", running = true).let { it.copy(active = it.active.copy(activeFolder = "v0.1.1")) }
+        assertEquals("v0.1.3", BrowseCards.card(save, true, newer, loaded(), hiddenTag = "v0.1.2").notRunningYet?.folder)
+        // Each script's own hidden tag: hiding AynRamScript's doesn't touch SaveScript's card.
+        val cards = BrowseCards.of(profiles, save.id, mapOf(save.id to onOld), emptyMap(), hiddenTags = mapOf(ayn.id to "v0.1.2"))
+        assertEquals("v0.1.2", cards.first { it.profileId == save.id }.notRunningYet?.folder)
+        val hidden = BrowseCards.of(profiles, save.id, mapOf(save.id to onOld), emptyMap(), hiddenTags = mapOf(save.id to "v0.1.2"))
+        assertNull(hidden.first { it.profileId == save.id }.notRunningYet)
+    }
+
+    @Test
     fun `running state comes from the script's own read`() {
         assertEquals(true, BrowseCards.card(ayn, true, snapshot(ayn, "8.6", running = true), loaded()).running)
         assertNull(BrowseCards.card(ayn, true, snapshot(ayn, "8.6", running = null), loaded()).running)

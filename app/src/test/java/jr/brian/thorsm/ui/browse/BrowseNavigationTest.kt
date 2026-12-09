@@ -64,7 +64,7 @@ class BrowseNavigationTest {
 
     @Test
     fun `Start on the list's notice opens the page, which runs it once, without switching`() = withNavigator { active, navigator, selected ->
-        val notice = NotRunningYet("v0.1.2", "v0.1.1", activeRuns = true, SaveScriptCommands.START)
+        val notice = NotRunningYet("v0.1.2", "v0.1.2", "v0.1.1", activeRuns = true, SaveScriptCommands.START)
         navigator.open(save.id, focusPage = true, start = notice)
         assertEquals(save.id, navigator.state.value.browsedId)
         assertEquals(notice, navigator.state.value.start)

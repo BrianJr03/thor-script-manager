@@ -160,6 +160,7 @@ private fun BrowseList(
                     NotRunningYetCard(
                         notice = notice,
                         onStart = { onIntent(BrowseIntent.StartNotRunningYet(card.profileId, notice)) },
+                        onHide = { onIntent(BrowseIntent.HideNotRunningYet(card.profileId, notice.tag)) },
                         modifier = Modifier.fillMaxWidth(),
                         scriptName = card.name,
                     )
@@ -338,7 +339,7 @@ private fun BrowseStoppedUnexpectedlyPreview() {
 @Composable
 private fun BrowseNotRunningYetPreview() {
     PreviewSurface {
-        val notice = NotRunningYet("8.6-16gb", "8.5-16gb", activeRuns = true, AynRamScriptCommands.START_PLUS)
+        val notice = NotRunningYet("8.6-16gb", "8.6", "8.5-16gb", activeRuns = true, AynRamScriptCommands.START_PLUS)
         val cards = listOf(PREVIEW_CARDS[0].copy(installedTag = "8.6", updateAvailable = false, notRunningYet = notice), PREVIEW_CARDS[1])
         BrowseScreen(BrowseUiState(cards), onIntent = {}, onLeaveLeft = {}) { _, _ -> }
     }

@@ -155,7 +155,7 @@ class VersionsViewModel @AssistedInject constructor(
                     } else {
                         null
                     }
-                    val startOffer = StartNewVersion.afterInstall(folder, after.active, folders.profile)
+                    val startOffer = StartNewVersion.afterInstall(folder, dialog.release.tag, after.active, folders.profile)
                     local.update { it.copy(copyConf = copyOffer, startNew = startOffer) }
                 }
                 .onFailure { e ->

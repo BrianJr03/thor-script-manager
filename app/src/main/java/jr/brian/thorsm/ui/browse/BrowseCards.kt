@@ -47,17 +47,24 @@ data class BrowseCard(
 
 /** Builds Browse's cards from what each script's repositories hold. */
 object BrowseCards {
-    /** One card per profile, in [profiles] (registry) order. */
+    /** One card per profile, in [profiles] (registry) order. [hiddenTags]: each script's hidden "isn't running yet" tag. */
     fun of(
         profiles: List<ScriptProfile>,
         activeId: String,
         snapshots: Map<String, ScriptSnapshot>,
         releases: Map<String, ReleasesState>,
+        hiddenTags: Map<String, String?> = emptyMap(),
     ): List<BrowseCard> = profiles.map { profile ->
-        card(profile, profile.id == activeId, snapshots[profile.id], releases[profile.id] ?: ReleasesState())
+        card(profile, profile.id == activeId, snapshots[profile.id], releases[profile.id] ?: ReleasesState(), hiddenTags[profile.id])
     }
 
-    fun card(profile: ScriptProfile, active: Boolean, snapshot: ScriptSnapshot?, releases: ReleasesState): BrowseCard {
+    fun card(
+        profile: ScriptProfile,
+        active: Boolean,
+        snapshot: ScriptSnapshot?,
+        releases: ReleasesState,
+        hiddenTag: String? = null,
+    ): BrowseCard {
         val read = snapshot?.takeIf { it.loaded }
         val installedTags = read?.versions?.map { it.tag }.orEmpty()
         return BrowseCard(
@@ -72,7 +79,8 @@ object BrowseCards {
             running = read?.active?.running,
             stoppedUnexpectedly = read?.active?.stoppedUnexpectedly == true,
             notRunningYet = read?.let {
-                StartNewVersion.newerInstalledThanActive(it.versions, it.active, profile, StartNewVersion.prereleaseTags(releases.releases))
+                val prereleases = StartNewVersion.prereleaseTags(releases.releases)
+                StartNewVersion.newerInstalledThanActive(it.versions, it.active, profile, prereleases, hiddenTag)
             },
         )
     }

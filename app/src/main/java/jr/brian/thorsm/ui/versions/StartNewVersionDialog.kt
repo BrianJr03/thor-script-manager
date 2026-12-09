@@ -48,7 +48,7 @@ fun StartNewVersionDialog(notice: NotRunningYet, onStart: () -> Unit, onLater: (
     }
 }
 
-private val PREVIEW_NOTICE = NotRunningYet("8.6-16gb", "8.5-16gb", activeRuns = true, AynRamScriptCommands.START_PLUS)
+private val PREVIEW_NOTICE = NotRunningYet("8.6-16gb", "8.6", "8.5-16gb", activeRuns = true, AynRamScriptCommands.START_PLUS)
 
 @ThemePreviews
 @Composable

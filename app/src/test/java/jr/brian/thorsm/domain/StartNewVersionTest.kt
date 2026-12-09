@@ -35,52 +35,54 @@ class StartNewVersionTest {
 
     @Test
     fun `after an install, the running version keeps running until the new one starts`() {
-        val notice = StartNewVersion.afterInstall("8.6-16gb", active("8.5-16gb"), ayn)
-        assertEquals(NotRunningYet("8.6-16gb", "8.5-16gb", activeRuns = true, AynRamScriptCommands.START_PLUS), notice)
+        val notice = StartNewVersion.afterInstall("8.6-16gb", "8.6", active("8.5-16gb"), ayn)
+        assertEquals(NotRunningYet("8.6-16gb", "8.6", "8.5-16gb", activeRuns = true, AynRamScriptCommands.START_PLUS), notice)
         assertTrue(notice!!.keepsOldRunning)
     }
 
     @Test
     fun `the start offered is the profile's first start, for every script`() {
-        assertEquals(AynRamScriptCommands.START_PLUS, StartNewVersion.afterInstall("8.6-auto", active(null), ayn)?.start)
-        assertEquals(SaveScriptCommands.START, StartNewVersion.afterInstall("v0.1.2", active("v0.1.1"), save)?.start)
-        assertEquals(TestProfiles.OTHER_START, StartNewVersion.afterInstall("2.0-all", active("1.0-all"), TestProfiles.OTHER)?.start)
+        assertEquals(AynRamScriptCommands.START_PLUS, StartNewVersion.afterInstall("8.6-auto", "8.6", active(null), ayn)?.start)
+        assertEquals(SaveScriptCommands.START, StartNewVersion.afterInstall("v0.1.2", "v0.1.2", active("v0.1.1"), save)?.start)
+        assertEquals(TestProfiles.OTHER_START, StartNewVersion.afterInstall("2.0-all", "2.0", active("1.0-all"), TestProfiles.OTHER)?.start)
     }
 
     @Test
     fun `after an install with nothing active, the simpler offer`() {
-        val notice = StartNewVersion.afterInstall("v0.1.2", active(null, running = false), save)
+        val notice = StartNewVersion.afterInstall("v0.1.2", "v0.1.2", active(null, running = false), save)
         assertNull(notice?.activeFolder)
         assertFalse(notice!!.keepsOldRunning)
     }
 
     @Test
     fun `after an install, an older version counts too, since it still isn't the one running`() {
-        assertEquals("8.4-16gb", StartNewVersion.afterInstall("8.4-16gb", active("8.6-16gb"), ayn)?.folder)
+        assertEquals("8.4-16gb", StartNewVersion.afterInstall("8.4-16gb", "8.4", active("8.6-16gb"), ayn)?.folder)
     }
 
     @Test
     fun `reinstalling the active version offers nothing`() {
-        assertNull(StartNewVersion.afterInstall("8.6-16gb", active("8.6-16gb"), ayn))
+        assertNull(StartNewVersion.afterInstall("8.6-16gb", "8.6", active("8.6-16gb"), ayn))
     }
 
     @Test
     fun `a stopped active version doesn't keep running, but one root can't see might`() {
-        assertFalse(StartNewVersion.afterInstall("8.6-16gb", active("8.5-16gb", running = false), ayn)!!.keepsOldRunning)
-        assertTrue(StartNewVersion.afterInstall("8.6-16gb", active("8.5-16gb", running = null), ayn)!!.keepsOldRunning)
+        assertFalse(StartNewVersion.afterInstall("8.6-16gb", "8.6", active("8.5-16gb", running = false), ayn)!!.keepsOldRunning)
+        assertTrue(StartNewVersion.afterInstall("8.6-16gb", "8.6", active("8.5-16gb", running = null), ayn)!!.keepsOldRunning)
     }
 
     @Test
     fun `a profile without a start offers nothing`() {
         val noStart = TestProfiles.OTHER.copy(commands = listOf(TestProfiles.OTHER_STOP))
-        assertNull(StartNewVersion.afterInstall("2.0-all", active("1.0-all"), noStart))
+        assertNull(StartNewVersion.afterInstall("2.0-all", "2.0", active("1.0-all"), noStart))
         assertNull(StartNewVersion.newerInstalledThanActive(listOf(version("2.0-all", noStart), version("1.0-all", noStart)), active("1.0-all"), noStart))
     }
 
     @Test
     fun `a newer AynRamScript version than the active one, numerically`() {
         val versions = listOf(version("8.6-16gb"), version("8.5-16gb"))
-        assertEquals("8.6-16gb", StartNewVersion.newerInstalledThanActive(versions, active("8.5-16gb"), ayn)?.folder)
+        val notice = StartNewVersion.newerInstalledThanActive(versions, active("8.5-16gb"), ayn)
+        assertEquals("8.6-16gb", notice?.folder)
+        assertEquals("8.6", notice?.tag)
         val tens = listOf(version("8.10-auto"), version("8.9-auto"))
         assertEquals("8.10-auto", StartNewVersion.newerInstalledThanActive(tens, active("8.9-auto"), ayn)?.folder)
     }
@@ -89,7 +91,7 @@ class StartNewVersionTest {
     fun `a newer SaveScript version than the active one, v-prefixed tags`() {
         val versions = listOf(version("v0.1.2", save), version("v0.1.1", save))
         val notice = StartNewVersion.newerInstalledThanActive(versions, active("v0.1.1"), save)
-        assertEquals(NotRunningYet("v0.1.2", "v0.1.1", activeRuns = true, SaveScriptCommands.START), notice)
+        assertEquals(NotRunningYet("v0.1.2", "v0.1.2", "v0.1.1", activeRuns = true, SaveScriptCommands.START), notice)
         val tens = listOf(version("v0.10.0", save), version("v0.9.0", save))
         assertEquals("v0.10.0", StartNewVersion.newerInstalledThanActive(tens, active("v0.9.0"), save)?.folder)
     }
@@ -152,5 +154,37 @@ class StartNewVersionTest {
         val versions = listOf(version("8.6-16gb"), version("8.5-16gb"))
         assertTrue(StartNewVersion.newerInstalledThanActive(versions, active("8.5-16gb"), ayn)!!.keepsOldRunning)
         assertFalse(StartNewVersion.newerInstalledThanActive(versions, active("8.5-16gb", running = false), ayn)!!.keepsOldRunning)
+    }
+
+    @Test
+    fun `hiding a version keeps its notice away, whatever its package`() {
+        val versions = listOf(version("8.6-auto"), version("8.6-16gb"), version("8.5-auto"))
+        assertNull(StartNewVersion.newerInstalledThanActive(versions, active("8.5-auto"), ayn, hiddenTag = "8.6"))
+        val saveVersions = listOf(version("v0.1.2", save), version("v0.1.1", save))
+        assertNull(StartNewVersion.newerInstalledThanActive(saveVersions, active("v0.1.1"), save, hiddenTag = "v0.1.2"))
+    }
+
+    @Test
+    fun `a version newer than the hidden one brings the notice back`() {
+        val hidden = "8.6"
+        val before = listOf(version("8.6-auto"), version("8.5-auto"))
+        assertNull(StartNewVersion.newerInstalledThanActive(before, active("8.5-auto"), ayn, hiddenTag = hidden))
+        val after = listOf(version("8.7-auto")) + before
+        val notice = StartNewVersion.newerInstalledThanActive(after, active("8.5-auto"), ayn, hiddenTag = hidden)
+        assertEquals("8.7-auto", notice?.folder)
+        assertEquals("8.7", notice?.tag)
+        // Tags compare by number in both styles: 8.10 is newer than a hidden 8.9, v0.10.0 than a hidden v0.9.0.
+        val tens = listOf(version("8.10-auto"), version("8.8-auto"))
+        assertEquals("8.10-auto", StartNewVersion.newerInstalledThanActive(tens, active("8.8-auto"), ayn, hiddenTag = "8.9")?.folder)
+        val saveTens = listOf(version("v0.10.0", save), version("v0.8.0", save))
+        assertEquals("v0.10.0", StartNewVersion.newerInstalledThanActive(saveTens, active("v0.8.0"), save, hiddenTag = "v0.9.0")?.folder)
+    }
+
+    @Test
+    fun `an older hidden tag doesn't hide a newer version, and the newest one shows`() {
+        val versions = listOf(version("8.7-auto"), version("8.6-auto"), version("8.5-auto"))
+        assertEquals("8.7-auto", StartNewVersion.newerInstalledThanActive(versions, active("8.5-auto"), ayn, hiddenTag = "8.4")?.folder)
+        // Hidden at 8.6 with 8.7 also installed: 8.7 shows, never 8.6.
+        assertEquals("8.7-auto", StartNewVersion.newerInstalledThanActive(versions, active("8.5-auto"), ayn, hiddenTag = "8.6")?.folder)
     }
 }

@@ -12,6 +12,8 @@ import jr.brian.thorsm.data.profile.ScriptProfile
  */
 data class NotRunningYet(
     val folder: String,
+    /** [folder]'s release tag: what Hide remembers, so a newer version brings the notice back. */
+    val tag: String,
     /** The active version, which stays until [folder] starts; null when nothing is active. */
     val activeFolder: String?,
     /** The active version runs, or root can't tell; false when it is known to be stopped. */
@@ -25,11 +27,11 @@ data class NotRunningYet(
 
 /** When to say an installed version isn't running yet and offer to start it, for every script. */
 object StartNewVersion {
-    /** After installing [folder]: null when it is the active version already, or [profile] has no start. */
-    fun afterInstall(folder: String, active: ActiveState, profile: ScriptProfile): NotRunningYet? {
+    /** After installing [folder] (release [tag]): null when it is the active version already, or [profile] has no start. */
+    fun afterInstall(folder: String, tag: String, active: ActiveState, profile: ScriptProfile): NotRunningYet? {
         if (folder == active.activeFolder) return null
         val start = profile.firstCommand(CommandKind.START) ?: return null
-        return NotRunningYet(folder, active.activeFolder, activeRuns(active), start)
+        return NotRunningYet(folder, tag, active.activeFolder, activeRuns(active), start)
     }
 
     /**
@@ -38,23 +40,27 @@ object StartNewVersion {
      * after 8.9, v0.10.0 after v0.9.0, a `-beta` suffix ignored), and like Browse's update badge a pre-release
      * ([prereleaseTags], from GitHub's flag) never counts. Of several folders with the newest tag, the one with the
      * active version's package wins, then the one installed last.
+     *
+     * [hiddenTag] is the version whose notice the user hid: only a version newer than it brings the notice back.
      */
     fun newerInstalledThanActive(
         versions: List<InstalledVersion>,
         active: ActiveState,
         profile: ScriptProfile,
         prereleaseTags: Set<String> = emptySet(),
+        hiddenTag: String? = null,
     ): NotRunningYet? {
         val current = versions.firstOrNull { it.folderName == active.activeFolder } ?: return null
         val start = profile.firstCommand(CommandKind.START) ?: return null
         val newest = versions
             .filter { it.tag !in prereleaseTags && AppVersion.isNewer(it.tag, current.tag) }
+            .filter { hiddenTag == null || AppVersion.isNewer(it.tag, hiddenTag) }
             .maxWithOrNull(
                 compareBy<InstalledVersion, String>(byVersion) { it.tag }
                     .thenBy { it.pkg == current.pkg }
                     .thenBy { it.installedAtMillis },
             ) ?: return null
-        return NotRunningYet(newest.folderName, current.folderName, activeRuns(active), start)
+        return NotRunningYet(newest.folderName, newest.tag, current.folderName, activeRuns(active), start)
     }
 
     /** The tags GitHub marks as pre-releases in [releases]. */

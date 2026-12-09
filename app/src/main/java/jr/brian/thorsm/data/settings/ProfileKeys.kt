@@ -14,6 +14,10 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 class ProfileKeys(val profileId: String) {
     val defaultPackage: Preferences.Key<String> = stringPreferencesKey(name(DEFAULT_PACKAGE))
     val releaseAlerts: Preferences.Key<Boolean> = booleanPreferencesKey(name(RELEASE_ALERTS))
+
+    /** The tag whose "isn't running yet" notice the user hid; a newer version brings it back. */
+    val hideNotRunningTag: Preferences.Key<String> = stringPreferencesKey(name(HIDE_NOT_RUNNING_TAG))
+
     val releaseSeenUpTo: Preferences.Key<Long> = longPreferencesKey(name(RELEASE_SEEN_UP_TO))
     val runHistory: Preferences.Key<String> = stringPreferencesKey(name(RUN_HISTORY))
     val restartIfStopped: Preferences.Key<Boolean> = booleanPreferencesKey(name(RESTART_IF_STOPPED))
@@ -27,6 +31,7 @@ class ProfileKeys(val profileId: String) {
         private const val SEPARATOR = "/"
         const val DEFAULT_PACKAGE = "default_package"
         const val RELEASE_ALERTS = "script_release_alerts"
+        const val HIDE_NOT_RUNNING_TAG = "hide_not_running_tag"
         const val RELEASE_SEEN_UP_TO = "script_release_seen_up_to"
         const val RUN_HISTORY = "run_history"
         const val RESTART_IF_STOPPED = "restart_if_stopped"

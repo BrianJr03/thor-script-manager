@@ -105,6 +105,7 @@ fun ActiveScreen(
             NotRunningYetCard(
                 notice = notice,
                 onStart = { onIntent(ControlIntent.Run(notice.folder, notice.start)) },
+                onHide = { onIntent(ControlIntent.HideNotRunningYet(notice.tag)) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = snapshot.busy == null,
             )

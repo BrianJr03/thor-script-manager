@@ -1,11 +1,14 @@
 package jr.brian.thorsm.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,14 +39,17 @@ fun notRunningYetMessage(notice: NotRunningYet): String {
 }
 
 /**
- * An installed version newer than the active one isn't running yet: the message, and Start for it, which the screen
- * runs through its usual start (the Replace warning, AynRamScript's window, the outcome). [scriptName] names the script
- * where a screen lists several (Browse). Only Start takes focus.
+ * An installed version newer than the active one isn't running yet: the message, Start for it, which the screen runs
+ * through its usual start (the Replace warning, AynRamScript's window, the outcome), and Hide, which keeps the notice
+ * away until a newer version is installed. [scriptName] names the script where a screen lists several (Browse). Coming
+ * down into the card lands on Start; Right moves to Hide.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NotRunningYetCard(
     notice: NotRunningYet,
     onStart: () -> Unit,
+    onHide: () -> Unit,
     modifier: Modifier = Modifier,
     scriptName: String? = null,
     enabled: Boolean = true,
@@ -57,35 +63,43 @@ fun NotRunningYetCard(
             Text(title, style = ThorSmTheme.type.subtitle, color = colors.accent)
         }
         Text(notRunningYetMessage(notice), style = ThorSmTheme.type.body, color = colors.textSecondary)
-        ThorButton(
-            stringResource(R.string.start_new_confirm, notice.folder),
-            onStart,
-            kind = ButtonKind.Primary,
-            enabled = enabled,
-            icon = Icons.Filled.PlayArrow,
-        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm),
+        ) {
+            ThorButton(
+                stringResource(R.string.start_new_confirm, notice.folder),
+                onStart,
+                kind = ButtonKind.Primary,
+                enabled = enabled,
+                icon = Icons.Filled.PlayArrow,
+            )
+            ThorButton(stringResource(R.string.action_hide), onHide, icon = Icons.Filled.VisibilityOff)
+        }
     }
 }
 
-private val PREVIEW_NOTICE = NotRunningYet("8.6-16gb", "8.5-16gb", activeRuns = true, AynRamScriptCommands.START_PLUS)
+private val PREVIEW_NOTICE = NotRunningYet("8.6-16gb", "8.6", "8.5-16gb", activeRuns = true, AynRamScriptCommands.START_PLUS)
 
 @ThemePreviews
 @Composable
 private fun NotRunningYetCardPreview() {
-    PreviewSurface { NotRunningYetCard(PREVIEW_NOTICE, onStart = {}) }
+    PreviewSurface { NotRunningYetCard(PREVIEW_NOTICE, onStart = {}, onHide = {}) }
 }
 
 @ThemePreviews
 @Composable
 private fun NotRunningYetCardStoppedPreview() {
-    PreviewSurface { NotRunningYetCard(PREVIEW_NOTICE.copy(activeRuns = false), onStart = {}, enabled = false) }
+    PreviewSurface { NotRunningYetCard(PREVIEW_NOTICE.copy(activeRuns = false), onStart = {}, onHide = {}, enabled = false) }
 }
 
 @ThemePreviews
 @Composable
 private fun NotRunningYetCardNamedPreview() {
     PreviewSurface {
-        val notice = NotRunningYet(PreviewData.SAVESCRIPT_FOLDER, "v0.1.1", activeRuns = true, SaveScriptCommands.START)
-        NotRunningYetCard(notice, onStart = {}, scriptName = PreviewData.SAVESCRIPT)
+        val notice = NotRunningYet(
+            PreviewData.SAVESCRIPT_FOLDER, PreviewData.SAVESCRIPT_FOLDER, "v0.1.1", activeRuns = true, SaveScriptCommands.START,
+        )
+        NotRunningYetCard(notice, onStart = {}, onHide = {}, scriptName = PreviewData.SAVESCRIPT)
     }
 }
