@@ -15,6 +15,7 @@ import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.apps.AppEntry
 import jr.brian.thorsm.data.apps.AppLabels
+import jr.brian.thorsm.data.games.GamesSnapshot
 import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.profile.capabilities
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,6 +61,8 @@ data class ToolsUiState(
     val watched: List<AppEntry> = emptyList(),
     /** The emulators the target version's watch list backs up, installed first; null until it has been read. */
     val watchedEmulators: List<WatchedEmulator>? = null,
+    /** The target version's games choice, by emulator id; empty until read, or when the script has none. */
+    val games: Map<String, GamesState> = emptyMap(),
 ) {
     val folder: String? get() = snapshot.targetFolder
 }
@@ -78,7 +81,33 @@ sealed interface ToolsIntent {
     data class ToggleEmulator(val id: String) : ToolsIntent
     data object SaveEmulators : ToolsIntent
     data object CloseEmulators : ToolsIntent
+
+    /** Makes the games list again (it needs root), then reads it. */
+    data object RefreshGames : ToolsIntent
+
+    /** The user has looked at [emulator]'s games, so none of them are new any more. */
+    data class ViewGames(val emulator: String) : ToolsIntent
+
+    /** Saves [ticked] as [emulator]'s games. Ignored when nothing is ticked, since that would back up nothing. */
+    data class SaveGames(val emulator: String, val ticked: Set<String>) : ToolsIntent
     data object DismissMessage : ToolsIntent
+}
+
+/** The games list of [folder] as last read, and what is happening to it. */
+private data class GamesLocal(
+    val folder: String? = null,
+    val snapshot: GamesSnapshot? = null,
+    val loading: Boolean = false,
+    val error: UiText? = null,
+    val saving: Set<String> = emptySet(),
+    val saveErrors: Map<String, UiText> = emptyMap(),
+) {
+    fun states(): Map<String, GamesState> = snapshot?.states().orEmpty().mapValues { (id, state) ->
+        state.copy(loading = loading, saving = id in saving, error = saveErrors[id] ?: error)
+    }
+
+    /** This, when it's [folder]'s; else a fresh one for [folder], since another version has its own list and settings. */
+    fun forFolder(folder: String): GamesLocal = if (this.folder == folder) this else GamesLocal(folder)
 }
 
 @HiltViewModel(assistedFactory = ToolsViewModel.Factory::class)
@@ -94,13 +123,19 @@ class ToolsViewModel @AssistedInject constructor(
     private val watched = MutableStateFlow<List<AppEntry>>(emptyList())
     private val watchedEmulators = MutableStateFlow<List<WatchedEmulator>?>(null)
     private val hasWatchList = repository.profile.capabilities.watchedEmulators
+    private val games = services.games
+    private val gamesLocal = MutableStateFlow(GamesLocal())
+    private val emulatorsAndGames = combine(watchedEmulators, gamesLocal) { e, g -> e to g.states() }
 
     val state: StateFlow<ToolsUiState> =
-        combine(repository.state, repository.report, local, watched, watchedEmulators) { s, r, l, w, e ->
-            ToolsUiState(s, r, l, w, e)
+        combine(repository.state, repository.report, local, watched, emulatorsAndGames) { s, r, l, w, (e, g) ->
+            ToolsUiState(s, r, l, w, e, g)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
             // Start from what is already known, so the first frame isn't an empty section.
-            ToolsUiState(repository.state.value, repository.report.value, local.value, watched.value, watchedEmulators.value),
+            ToolsUiState(
+                repository.state.value, repository.report.value, local.value, watched.value, watchedEmulators.value,
+                gamesLocal.value.states(),
+            ),
         )
 
     init {
@@ -114,13 +149,16 @@ class ToolsViewModel @AssistedInject constructor(
                     local.update { it.copy(emulatorsSaved = false) }
                     watchedEmulators.value = folder?.let { loadWatchedEmulators(it) }.orEmpty()
                 }
+                if (games != null) readGames(folder)
             }
         }
         // Runs without root finish when the status file changes; react to the outcome either way.
         viewModelScope.launch {
             // drop(1): an outcome from before this screen opened is not a new result.
             repository.state.map { it.lastOutcome }.distinctUntilChanged().drop(1).collect { outcome ->
-                if (outcome is CommandOutcome.Done && outcome.command.kind == CommandKind.LIST && local.value.apps != null) {
+                // The apps list only: the games list is read where it's made.
+                val appsList = repository.profile.firstCommand(CommandKind.LIST)
+                if (outcome is CommandOutcome.Done && outcome.command == appsList && local.value.apps != null) {
                     loadApps(outcome.folder)
                 }
                 if (outcome is CommandOutcome.Done && outcome.command.kind == CommandKind.REPORT) {
@@ -160,6 +198,9 @@ class ToolsViewModel @AssistedInject constructor(
             ToolsIntent.SaveEmulators -> saveEmulators()
             // Nothing was written: the file stays as it was.
             ToolsIntent.CloseEmulators -> local.update { it.copy(emulators = null) }
+            ToolsIntent.RefreshGames -> folder?.let { refreshGames(it) }
+            is ToolsIntent.ViewGames -> markGamesSeen(intent.emulator)
+            is ToolsIntent.SaveGames -> saveGames(intent.emulator, intent.ticked)
             ToolsIntent.DismissMessage -> local.update { it.copy(message = null) }
         }
     }
@@ -246,7 +287,7 @@ class ToolsViewModel @AssistedInject constructor(
                 .onFailure { e ->
                     AppLog.w(TAG, e) { "could not save the watch list of ${picker.folder}" }
                     local.update { l ->
-                        val error = UiText.Res(R.string.emulators_save_failed, listOf(picker.file, e.message.orEmpty()))
+                        val error = UiText.Res(R.string.settings_save_failed, listOf(picker.file, e.message.orEmpty()))
                         l.copy(emulators = l.emulators?.copy(saving = false, error = error))
                     }
                 }
@@ -259,6 +300,74 @@ class ToolsViewModel @AssistedInject constructor(
     private suspend fun loadWatchedEmulators(folder: String): List<WatchedEmulator> {
         val enabled = folders.watchList(folder)?.enabled.orEmpty()
         return enabled.named(appNames(enabled.map { it.packageName }))
+    }
+
+    /** Reads [folder]'s last games list, without making it again; nothing without a folder. */
+    private suspend fun readGames(folder: String?) {
+        val games = games ?: return
+        if (folder == null) {
+            gamesLocal.value = GamesLocal()
+            return
+        }
+        gamesLocal.update { it.forFolder(folder) }
+        val snapshot = games.read(folder)
+        gamesLocal.update { l -> if (l.folder == folder) l.copy(snapshot = snapshot) else l }
+    }
+
+    private fun refreshGames(folder: String) {
+        val games = games ?: return
+        if (gamesLocal.value.let { it.folder == folder && it.loading }) return
+        gamesLocal.update { it.forFolder(folder).copy(loading = true, error = null) }
+        viewModelScope.launch {
+            val read = games.refresh(folder)
+            gamesLocal.update { l ->
+                if (l.folder == folder) l.copy(snapshot = read.snapshot, loading = false, error = read.error) else l
+            }
+        }
+    }
+
+    /** What's seen is the profile's, not the folder's, so it applies to whichever list is shown by then. */
+    private fun markGamesSeen(emulator: String) {
+        val games = games ?: return
+        val keys = gamesLocal.value.states()[emulator]?.keys?.takeIf { it.isNotEmpty() } ?: return
+        viewModelScope.launch {
+            games.markSeen(emulator, keys)
+            gamesLocal.update { l ->
+                val snapshot = l.snapshot ?: return@update l
+                val seen = snapshot.seen[emulator].orEmpty() + keys
+                l.copy(snapshot = snapshot.copy(seen = snapshot.seen + (emulator to seen)))
+            }
+        }
+    }
+
+    private fun saveGames(emulator: String, ticked: Set<String>) {
+        val games = games ?: return
+        val local = gamesLocal.value
+        val folder = local.folder ?: return
+        val snapshot = local.snapshot ?: return
+        val state = local.states()[emulator]?.takeIf { !it.saving } ?: return
+        if (ticked.isEmpty()) return
+        // In the order the list shows them; keys the list doesn't have (none, from a picker) go last.
+        val order = state.rows.map { it.key }.filter { it in ticked } + ticked.filter { it !in state.keys }
+        gamesLocal.update { it.copy(saving = it.saving + emulator, saveErrors = it.saveErrors - emulator) }
+        viewModelScope.launch {
+            val result = games.save(folder, emulator, order, state.keys)
+            val error = result.exceptionOrNull()?.let { e ->
+                AppLog.w(TAG, e) { "could not save the games of $emulator in $folder" }
+                UiText.Res(R.string.settings_save_failed, listOf(repository.profile.config?.file.orEmpty(), e.message.orEmpty()))
+            }
+            val reread = games.reread(folder, snapshot)
+            gamesLocal.update { l ->
+                if (l.folder != folder) return@update l
+                l.copy(
+                    snapshot = l.snapshot?.copy(chosen = reread.chosen, seen = reread.seen),
+                    saving = l.saving - emulator,
+                    saveErrors = if (error == null) l.saveErrors - emulator else l.saveErrors + (emulator to error),
+                )
+            }
+            // A new settings file changes what the version folder holds.
+            repository.refresh()
+        }
     }
 
     /** The name of each of [packages] that is installed here, by package. */

@@ -1,0 +1,151 @@
+package jr.brian.thorsm.data.games
+
+import jr.brian.thorsm.data.conf.WatchListParser
+
+/** What a unit in the games list holds, by the word SaveScript writes for it. */
+enum class GameKind(val word: String) {
+    /** One game's save data. */
+    SAVE("save"),
+
+    /** One game's save states, when SaveScript lists them apart from its save. */
+    STATE("state"),
+
+    /** The emulator's shared system data (the `_shared` unit), not one game's. */
+    SHARED("shared"),
+
+    /** A memory card file, which can hold many games and is backed up whole. */
+    CARD("card");
+
+    companion object {
+        fun of(word: String): GameKind? = entries.firstOrNull { it.word == word }
+    }
+}
+
+/**
+ * One thing SaveScript can back up for an emulator: a game, the shared data or a memory card. Lines with the same
+ * emulator and key are one unit (a save and its states).
+ */
+data class GameUnit(
+    val emulator: String,
+    /** The text the `GAMES_<id>` line holds for it, exactly as SaveScript wrote it. */
+    val key: String,
+    val kind: GameKind,
+    /** The size of all its lines together. */
+    val bytes: Long,
+    /** When it last changed, in seconds since 1970: the newest of its lines. */
+    val mtime: Long,
+    /** Its main path on the device: the save's when it has one. */
+    val path: String,
+    /** Its name, or null when SaveScript left it to ThorSM (`-`). */
+    val name: String?,
+)
+
+/** A line of the games list that was skipped, with why. Line numbers start at 1. */
+data class SkippedLine(val number: Int, val reason: String)
+
+/** savescript_games.txt as read: when SaveScript wrote it, with which version, and every unit in its order. */
+data class GamesList(
+    /** When the list was written, in seconds since 1970. */
+    val time: Long,
+    val version: String,
+    val units: List<GameUnit>,
+    val skipped: List<SkippedLine> = emptyList(),
+) {
+    /** The emulators that have units, in the order they first appear. */
+    val emulators: List<String> get() = units.map { it.emulator }.distinct()
+
+    fun unitsOf(emulator: String): List<GameUnit> = units.filter { it.emulator == emulator }
+}
+
+/**
+ * Reads the list `savescript_ctl.sh games all` writes. The first line is `GAMES<TAB><unix time><TAB><version>`; each
+ * unit is `GAME<TAB><emu><TAB><key><TAB><kind><TAB><bytes><TAB><mtime><TAB><path><TAB><name or ->`. The name is last
+ * and keeps any tabs in it. Lines that don't fit are skipped and returned in [GamesList.skipped]; so are lines of a
+ * type this version doesn't know, so later SaveScript versions can add some.
+ *
+ * Lines with the same emulator and key are one unit, whether SaveScript lists a game's states apart or folds them in:
+ * their sizes add up, the newest time wins, and the path and name come from the save line (any line but a state).
+ */
+object GamesListParser {
+    private const val HEADER = "GAMES"
+    private const val GAME = "GAME"
+    private const val TAB = "\t"
+    private const val NO_NAME = "-"
+    private const val HEADER_FIELDS = 3
+    private const val GAME_FIELDS = 8
+    private const val PATH_START = '/'
+    private const val BYTE_ORDER_MARK = "\uFEFF"
+
+    /** Characters a key can't hold: SaveScript splits the `GAMES_<id>` value at `|`, and lines at tabs and newlines. */
+    private val NOT_IN_KEY = charArrayOf('|', '\t', '\n', '\r', '\u0000')
+    private val WHOLE_NUMBER = Regex("""\d{1,18}""")
+
+    /** Seconds with an optional fraction (`stat` and `find -printf %T@` write either); the fraction is dropped. */
+    private val SECONDS = Regex("""(\d{1,12})(\.\d+)?""")
+
+    /** The list in [text], or null when its first line isn't a GAMES header (not a games list at all). */
+    fun parse(text: String): GamesList? {
+        val lines = text.removePrefix(BYTE_ORDER_MARK).split('\n').map { it.removeSuffix("\r") }
+        val header = lines.first().split(TAB)
+        if (header.size < HEADER_FIELDS || header[0] != HEADER) return null
+        val time = header[1].toSeconds() ?: return null
+        val skipped = mutableListOf<SkippedLine>()
+        val rows = mutableListOf<GameUnit>()
+        lines.drop(1).forEachIndexed { index, line ->
+            if (line.isBlank()) return@forEachIndexed
+            when (val row = parseGame(line)) {
+                is Row.Ok -> rows += row.unit
+                is Row.Bad -> skipped += SkippedLine(index + 2, row.reason)
+            }
+        }
+        return GamesList(time, header[2], group(rows), skipped)
+    }
+
+    /** Whether SaveScript can hold [key] in a `GAMES_<id>` line. */
+    fun isValidKey(key: String): Boolean = key.isNotEmpty() && key.none { it in NOT_IN_KEY }
+
+    private sealed interface Row {
+        data class Ok(val unit: GameUnit) : Row
+        data class Bad(val reason: String) : Row
+    }
+
+    private fun parseGame(line: String): Row {
+        val fields = line.split(TAB, limit = GAME_FIELDS)
+        if (fields[0] != GAME) return Row.Bad("not a GAME line")
+        if (fields.size < GAME_FIELDS) return Row.Bad("${fields.size} fields, not $GAME_FIELDS")
+        val emulator = fields[1]
+        val key = fields[2]
+        val word = fields[3]
+        val size = fields[4]
+        val time = fields[5]
+        val path = fields[6]
+        val name = fields[7].trim()
+        val kind = GameKind.of(word)
+        val bytes = size.toWholeNumber()
+        val mtime = time.toSeconds()
+        return when {
+            !WatchListParser.isValidId(emulator) -> Row.Bad("emulator id '$emulator'")
+            !isValidKey(key) -> Row.Bad("empty key, or one with '|'")
+            kind == null -> Row.Bad("kind '$word'")
+            bytes == null -> Row.Bad("size '$size'")
+            mtime == null -> Row.Bad("time '$time'")
+            !path.startsWith(PATH_START) -> Row.Bad("path '$path'")
+            else -> Row.Ok(GameUnit(emulator, key, kind, bytes, mtime, path, name.takeIf { it.isNotEmpty() && it != NO_NAME }))
+        }
+    }
+
+    /** Folds lines with the same emulator and key into one unit, in the order each first appears. */
+    private fun group(rows: List<GameUnit>): List<GameUnit> =
+        rows.groupBy { it.emulator to it.key }.values.map { same ->
+            val main = same.firstOrNull { it.kind != GameKind.STATE } ?: same.first()
+            main.copy(
+                bytes = same.sumOf { it.bytes },
+                mtime = same.maxOf { it.mtime },
+                name = main.name ?: same.firstNotNullOfOrNull { it.name },
+            )
+        }
+
+    private fun String.toWholeNumber(): Long? = takeIf { WHOLE_NUMBER.matches(it) }?.toLongOrNull()
+
+    private fun String.toSeconds(): Long? = SECONDS.matchEntire(this)?.groupValues?.get(1)?.toLongOrNull()
+}

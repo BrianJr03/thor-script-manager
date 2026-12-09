@@ -1,0 +1,118 @@
+package jr.brian.thorsm.data.games
+
+import jr.brian.thorsm.R
+import jr.brian.thorsm.core.AppLog
+import jr.brian.thorsm.core.UiText
+import jr.brian.thorsm.data.CommandOutcome
+import jr.brian.thorsm.data.ScriptRepository
+import jr.brian.thorsm.data.install.VersionFolders
+import jr.brian.thorsm.data.profile.GamesSpec
+import jr.brian.thorsm.data.profile.ScriptCommandSpec
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** A version folder's games: the list SaveScript wrote, each emulator's choice, and the games ThorSM has shown. */
+data class GamesSnapshot(
+    /** The games list with names filled in; null when the folder has none (yet). */
+    val list: GamesList?,
+    /**
+     * Each emulator's chosen keys, for the watch list's emulators and then any others in the list. Null: no games line,
+     * so nothing of that emulator is backed up.
+     */
+    val chosen: Map<String, List<String>?>,
+    val seen: Map<String, Set<String>>,
+)
+
+/** A refresh of the games list: what could be read, and why the list couldn't be made again (null when it was). */
+data class GamesRead(val snapshot: GamesSnapshot, val error: UiText?)
+
+/**
+ * One profile's games choice ([GamesSpec]): runs the list command, reads its file and fills in the names SaveScript
+ * left out, and reads and saves each emulator's games line. One per profile that has the capability.
+ */
+class GamesRepository(
+    private val folders: VersionFolders,
+    private val scripts: ScriptRepository,
+    private val seen: SeenGames,
+    private val io: CoroutineDispatcher,
+) {
+    private val profile = folders.profile
+    val spec: GamesSpec = requireNotNull(profile.games) { "${profile.id} has no games choice" }
+    private val command: ScriptCommandSpec = requireNotNull(profile.gamesCommand(spec)) { "${profile.id} has no games command" }
+    private val listFile: String = requireNotNull(command.outputFile)
+    private val names = GameNames(::readSmall)
+
+    /** [folder]'s last games list, without making it again, with its choices and the games already shown. */
+    suspend fun read(folder: String): GamesSnapshot {
+        val list = readList(folder)
+        val emulators = (folders.watchList(folder)?.items?.map { it.id }.orEmpty() + list?.emulators.orEmpty()).distinct()
+        return GamesSnapshot(list, chosen(folder, emulators), seen.seen(emulators))
+    }
+
+    /** [snapshot] with its choices and seen games read again, after a save; the list itself is kept. */
+    suspend fun reread(folder: String, snapshot: GamesSnapshot): GamesSnapshot {
+        val emulators = snapshot.chosen.keys
+        return snapshot.copy(chosen = chosen(folder, emulators), seen = seen.seen(emulators))
+    }
+
+    /**
+     * Makes [folder]'s games list again (the command has no launcher, so it needs root), then reads it. When that fails,
+     * the last list is still returned, with the reason.
+     */
+    suspend fun refresh(folder: String): GamesRead {
+        val outcome = if (scripts.state.value.rootAvailable == true) scripts.run(folder, command) else null
+        val snapshot = read(folder)
+        val error = when {
+            outcome == null -> UiText.Res(R.string.games_needs_root)
+            outcome is CommandOutcome.Failed -> outcome.message
+            snapshot.list != null -> null
+            folders.firstExisting(folder, listOf(listFile)) != null -> UiText.Res(R.string.games_list_unreadable, listOf(listFile))
+            else -> UiText.Res(R.string.games_list_missing, listOf(listFile, profile.name))
+        }
+        return GamesRead(snapshot, error)
+    }
+
+    /**
+     * Saves [ticked] as [emulator]'s games line in [folder] ([VersionFolders.writeGames]); [listed] is every key the list
+     * has for it, and all of them count as shown once saved.
+     */
+    suspend fun save(folder: String, emulator: String, ticked: List<String>, listed: Set<String>): Result<Unit> =
+        folders.writeGames(folder, emulator, ticked, listed).onSuccess { seen.markSeen(emulator, listed) }
+
+    /** Marks [keys] of [emulator] as shown, so they're no longer new. */
+    suspend fun markSeen(emulator: String, keys: Collection<String>) = seen.markSeen(emulator, keys)
+
+    private suspend fun chosen(folder: String, emulators: Collection<String>): Map<String, List<String>?> {
+        val conf = folders.settingsText(folder).orEmpty()
+        return emulators.associateWith { GamesConf.chosen(conf, spec, it) }
+    }
+
+    private suspend fun readList(folder: String): GamesList? {
+        val text = folders.readFile(folder, listFile) ?: return null
+        val list = GamesListParser.parse(text)
+        if (list == null) {
+            AppLog.w(TAG) { "$listFile in $folder has no GAMES header" }
+            return null
+        }
+        list.skipped.take(MAX_LOGGED_LINES).forEach { line ->
+            AppLog.w(TAG) { "$listFile line ${line.number} skipped: ${line.reason}" }
+        }
+        if (list.skipped.size > MAX_LOGGED_LINES) {
+            AppLog.w(TAG) { "$listFile: ${list.skipped.size - MAX_LOGGED_LINES} more lines skipped" }
+        }
+        return withContext(io) { names.named(list) }
+    }
+
+    /** A small file on the device ([GameNames.appPath]), or null when it's missing, unreadable or too big for a name. */
+    private fun readSmall(path: String): ByteArray? {
+        val file = File(GameNames.appPath(path))
+        if (!file.isFile || file.length() > GameNames.MAX_SFO_BYTES) return null
+        return runCatching { file.readBytes() }.onFailure { AppLog.w(TAG, it) { "cannot read $file" } }.getOrNull()
+    }
+
+    private companion object {
+        const val TAG = "GamesRepository"
+        const val MAX_LOGGED_LINES = 10
+    }
+}

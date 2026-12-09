@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 
 /**
  * DataStore keys that belong to one script profile, stored as `<profile id>/<name>` in the app's one "thorsm" store.
@@ -22,6 +23,9 @@ class ProfileKeys(val profileId: String) {
     val runHistory: Preferences.Key<String> = stringPreferencesKey(name(RUN_HISTORY))
     val restartIfStopped: Preferences.Key<Boolean> = booleanPreferencesKey(name(RESTART_IF_STOPPED))
 
+    /** The keys of [emulator]'s games that ThorSM has shown, so the ones it hasn't can be marked new. */
+    fun gamesSeen(emulator: String): Preferences.Key<Set<String>> = stringSetPreferencesKey(name("$GAMES_SEEN$SEPARATOR$emulator"))
+
     /** Set once the keys from before multiple scripts were copied into this namespace. */
     val migrated: Preferences.Key<Boolean> = booleanPreferencesKey(name(MIGRATED))
 
@@ -35,6 +39,7 @@ class ProfileKeys(val profileId: String) {
         const val RELEASE_SEEN_UP_TO = "script_release_seen_up_to"
         const val RUN_HISTORY = "run_history"
         const val RESTART_IF_STOPPED = "restart_if_stopped"
+        const val GAMES_SEEN = "games_seen"
         private const val MIGRATED = "migrated_plain_keys"
     }
 }

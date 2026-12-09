@@ -14,6 +14,7 @@ object ProfileValidator {
     private val ARGS = Regex("""[A-Za-z0-9._ -]+""")
     private const val PARENT_DIR = ".."
     private const val ZIP_ROOT_END = "/"
+    private const val GAMES_KEY_SEPARATOR = '|'
 
     /** Every problem with [profiles], one line each; empty when all are fine. */
     fun problems(profiles: List<ScriptProfile>): List<String> {
@@ -52,6 +53,12 @@ object ProfileValidator {
             word("watch list key", it.enabledKey, CONFIG_KEY)
             word("watch list prefix", it.itemPrefix, CONFIG_KEY)
         }
+        profile.games?.let {
+            word("games key prefix", it.keyPrefix, CONFIG_KEY)
+            if (it.sharedKey.isEmpty() || GAMES_KEY_SEPARATOR in it.sharedKey) add("${profile.id}: games shared key '${it.sharedKey}' is not a key")
+            if (profile.watchList == null) add("${profile.id}: games without a watch list")
+            if (profile.gamesCommand(it) == null) add("${profile.id}: games command '${it.commandId}' is not a list command with an output file")
+        }
         profile.variants.forEach { name("variant", it.key) }
         val hasPlaceholder = ScriptProfile.VARIANT_PLACEHOLDER in profile.assetPattern
         when {
@@ -80,6 +87,7 @@ object ProfileValidator {
             word("command id", command.id)
             word("command args", command.args, ARGS)
             command.launchers.forEach { name("command launcher", it) }
+            name("command output file", command.outputFile)
         }
     }
 

@@ -103,6 +103,7 @@
     <string name="glyph_shoulders">L1/R1</string>
     <string name="glyph_dpad">D-pad</string>
     <string name="glyph_triggers">L2/R2</string>
+    <string name="glyph_right_stick">R stick</string>
     <string name="glyph_start">Start</string>
     <string name="hint_jump_lines">Jump 20 lines</string>
     <string name="hint_fullscreen">Full screen</string>
@@ -321,7 +322,10 @@
     <string name="emulators_not_installed">Not installed</string>
     <string name="emulators_on">Backed up</string>
     <string name="emulators_off">Not backed up</string>
-    <string name="emulators_save_failed">Could not save %1$s: %2$s</string>
+    <string name="settings_save_failed">Could not save %1$s: %2$s</string>
+    <string name="games_needs_root">Listing games needs root access.</string>
+    <string name="games_list_missing">%1$s wasn\'t written. Choosing games needs a newer %2$s.</string>
+    <string name="games_list_unreadable">Could not read %1$s.</string>
 
     <!-- Code -->
     <string name="code_title">Code</string>

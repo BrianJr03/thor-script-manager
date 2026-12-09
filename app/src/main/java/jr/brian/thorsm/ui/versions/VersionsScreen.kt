@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +39,8 @@ import jr.brian.thorsm.ui.components.DialogAction
 import jr.brian.thorsm.ui.components.DialogText
 import jr.brian.thorsm.ui.components.FocusCard
 import jr.brian.thorsm.ui.components.GamepadHint
+import jr.brian.thorsm.ui.components.GamepadHints
+import jr.brian.thorsm.ui.components.ScrollingText
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.StatusPill
 import jr.brian.thorsm.ui.components.ThorButton
@@ -49,6 +53,7 @@ import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.top.SectionPane
+import java.time.Instant
 
 /**
  * One script's page in Browse: its installed version folders and the GitHub releases to install from. [pageActions]
@@ -214,8 +219,9 @@ fun ReleaseCard(
         if (installedPackages.isNotEmpty()) {
             Text(stringResource(R.string.versions_installed_packages, installedPackages.joinToString()), style = ThorSmTheme.type.label, color = colors.ram)
         }
-        if (release.notes.isNotEmpty()) {
-            Text(release.notes, style = ThorSmTheme.type.body, color = colors.textSecondary, maxLines = NOTES_PREVIEW_LINES, overflow = TextOverflow.Ellipsis)
+        val notes = remember(release.notes) { ReleaseNotesText.readable(release.notes) }
+        if (notes.isNotEmpty()) {
+            Text(notes, style = ThorSmTheme.type.body, color = colors.textSecondary, maxLines = NOTES_PREVIEW_LINES, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -279,6 +285,9 @@ private fun InstallDialogView(dialog: InstallDialog, progress: InstallProgress?,
         ),
         dismiss = DialogAction(stringResource(R.string.action_cancel), { if (!installing) onIntent(VersionsIntent.CancelInstall) }),
         onDismiss = { if (!installing) onIntent(VersionsIntent.CancelInstall) },
+        // Wide for the notes, which scroll on their own in the space left, so the package choice and buttons stay put.
+        scrollBody = false,
+        wide = true,
     ) {
         if (dialog.choosePackage) PackageChoice(dialog, onIntent)
         Text(
@@ -286,10 +295,19 @@ private fun InstallDialogView(dialog: InstallDialog, progress: InstallProgress?,
             style = ThorSmTheme.type.mono,
             color = ThorSmTheme.colors.textTertiary,
         )
-        if (dialog.release.notes.isNotEmpty()) {
-            Text(dialog.release.notes, style = ThorSmTheme.type.caption, color = ThorSmTheme.colors.textSecondary, maxLines = NOTES_DIALOG_LINES, overflow = TextOverflow.Ellipsis)
-        }
+        val notes = remember(dialog.release.notes) { ReleaseNotesText.readable(dialog.release.notes) }
+        if (notes.isNotEmpty()) ReleaseNotes(notes)
         progress?.let { InstallProgressBar(it) }
+    }
+}
+
+/** A release's full notes, in the space the dialog has left; the stick hint shows once they don't fit. */
+@Composable
+private fun ColumnScope.ReleaseNotes(notes: String) {
+    val scroll = rememberScrollState()
+    ScrollingText(notes, Modifier.weight(1f, fill = false).heightIn(max = ThorSmTheme.spacing.pickerDialogMaxHeight), scroll)
+    if (scroll.maxValue in 1 until Int.MAX_VALUE) {
+        GamepadHints(listOf(GamepadHint(stringResource(R.string.glyph_right_stick), stringResource(R.string.hint_scroll))))
     }
 }
 
@@ -327,7 +345,6 @@ private fun InstallProgressBar(progress: InstallProgress) {
 }
 
 private const val NOTES_PREVIEW_LINES = 4
-private const val NOTES_DIALOG_LINES = 6
 
 @ThemePreviews
 @Composable
@@ -336,6 +353,26 @@ private fun InstalledVersionCardPreview() {
         InstalledVersionCard(PreviewData.versions[1], isActive = true, isLastRan = true, running = true, onActivate = {})
     }
 }
+
+@ThemePreviews
+@Composable
+private fun ReleaseCardLongNotesPreview() {
+    PreviewSurface {
+        ReleaseCard(PREVIEW_RELEASE, latest = true, installedPackages = emptyList(), onActivate = {})
+    }
+}
+
+private val PREVIEW_RELEASE = Release(
+    tag = "8.7",
+    name = "8.7",
+    publishedAt = Instant.parse("2026-12-08T10:00:00Z"),
+    notes = List(4) {
+        "After a game, more RAM now goes back to power saving. The GPU keeps some freed memory for itself, and on one " +
+            "Thor Max this held back most of the RAM."
+    }.joinToString("\n\n") + "\n\n<p align=\"center\"><a href=\"https://example.com\"><img alt=\"Badge\" src=\"x\"/></a></p>",
+    prerelease = false,
+    assets = emptyMap(),
+)
 
 @ThemePreviews
 @Composable

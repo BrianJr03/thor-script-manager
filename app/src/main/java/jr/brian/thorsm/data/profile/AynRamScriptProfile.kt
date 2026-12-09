@@ -56,6 +56,7 @@ val AynRamScriptProfile = ScriptProfile(
     status = StatusSpec("dropcache_status.txt", StatusFormat.AYNRAMSCRIPT),
     config = ConfigSpec("dropcache.conf", example = "dropcache.conf.example"),
     watchList = null,
+    games = null,
     reportFile = "dropcache_report.txt",
     appsListFile = "dropcache_apps.txt",
     windowFile = "dropcache_picker.dex",
