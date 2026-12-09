@@ -22,6 +22,7 @@ import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.domain.ActiveSource
 import jr.brian.thorsm.domain.ActiveState
+import jr.brian.thorsm.domain.StartNewVersion
 import jr.brian.thorsm.ui.CommandButton
 import jr.brian.thorsm.ui.CommandDialogs
 import jr.brian.thorsm.ui.CommandPlacement
@@ -34,6 +35,7 @@ import jr.brian.thorsm.ui.components.ControlsCard
 import jr.brian.thorsm.ui.components.InfoCard
 import jr.brian.thorsm.ui.components.InfoRow
 import jr.brian.thorsm.ui.components.LiveMemoryStrip
+import jr.brian.thorsm.ui.components.NotRunningYetCard
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.StatusPill
 import jr.brian.thorsm.ui.components.StoppedUnexpectedlyCard
@@ -98,6 +100,15 @@ fun ActiveScreen(
         snapshot.lastOutcome?.let { OutcomeBanner(it, onDismiss = { onIntent(ControlIntent.DismissOutcome) }) }
         if (snapshot.active.stoppedUnexpectedly) {
             StoppedUnexpectedlyCard(onStartAgain = { onIntent(ControlIntent.StartAgain) }, enabled = snapshot.busy == null)
+        }
+        state.notRunningYet?.let { notice ->
+            NotRunningYetCard(
+                notice = notice,
+                onStart = { onIntent(ControlIntent.Run(notice.folder, notice.start)) },
+                onHide = { onIntent(ControlIntent.HideNotRunningYet(notice.tag)) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = snapshot.busy == null,
+            )
         }
         val target = snapshot.targetFolder
         if (snapshot.loaded && target == null) {
@@ -232,6 +243,25 @@ private fun ActiveScreenPreview() {
             state = ControlUiState(PreviewData.snapshot),
             onIntent = {},
             tools = ToolsUiState(PreviewData.snapshot),
+            onToolsIntent = {},
+            onOpenBrowse = {},
+            onLeaveLeft = {},
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ActiveScreenNotRunningYetPreview() {
+    PreviewSurface {
+        val snapshot = PreviewData.snapshot
+        ActiveScreen(
+            state = ControlUiState(
+                snapshot,
+                notRunningYet = StartNewVersion.newerInstalledThanActive(snapshot.versions, snapshot.active, snapshot.profile),
+            ),
+            onIntent = {},
+            tools = ToolsUiState(snapshot),
             onToolsIntent = {},
             onOpenBrowse = {},
             onLeaveLeft = {},

@@ -3,8 +3,10 @@ package jr.brian.thorsm.ui.browse
 import jr.brian.thorsm.data.profile.ActiveProfileStore
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.ProfileRegistry
+import jr.brian.thorsm.data.profile.SaveScriptCommands
 import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.settings.TestDataStores
+import jr.brian.thorsm.domain.NotRunningYet
 import jr.brian.thorsm.ui.top.SectionRequest
 import jr.brian.thorsm.ui.top.TopSection
 import kotlinx.coroutines.flow.first
@@ -58,6 +60,26 @@ class BrowseNavigationTest {
 
         assertTrue(selected.isEmpty())
         assertEquals(ayn.id, active.active.value.id)
+    }
+
+    @Test
+    fun `Start on the list's notice opens the page, which runs it once, without switching`() = withNavigator { active, navigator, selected ->
+        val notice = NotRunningYet("v0.1.2", "v0.1.2", "v0.1.1", activeRuns = true, SaveScriptCommands.START)
+        navigator.open(save.id, focusPage = true, start = notice)
+        assertEquals(save.id, navigator.state.value.browsedId)
+        assertEquals(notice, navigator.state.value.start)
+        // Moving focus onto the page leaves the start for the page to run.
+        navigator.focusHandled()
+        assertEquals(notice, navigator.state.value.start)
+        navigator.startHandled()
+        assertNull(navigator.state.value.start)
+        assertEquals(save.id, navigator.state.value.browsedId)
+        assertTrue(selected.isEmpty())
+        assertEquals(ayn.id, active.active.value.id)
+        // Opening a page any other way never starts anything.
+        navigator.close(focusCard = true)
+        navigator.open(save.id, focusPage = true)
+        assertNull(navigator.state.value.start)
     }
 
     @Test

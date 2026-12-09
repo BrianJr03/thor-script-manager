@@ -11,6 +11,7 @@ import jr.brian.thorsm.data.profile.ActiveProfileStore
 import jr.brian.thorsm.data.profile.ScriptProfile
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -91,6 +92,17 @@ class SettingsStore @Inject constructor(
 
     suspend fun setReleaseAlerts(enabled: Boolean, profileId: String = activeProfile.activeId) {
         store.edit { it[ProfileKeys(profileId).releaseAlerts] = enabled }
+    }
+
+    /** The tag of [profileId]'s version whose "isn't running yet" notice was hidden; null when none was. */
+    fun hiddenNotRunningTag(profileId: String): Flow<String?> {
+        val key = ProfileKeys(profileId).hideNotRunningTag
+        return store.data.map { it[key] }.distinctUntilChanged()
+    }
+
+    /** Hides [profileId]'s "isn't running yet" notice for [tag] and older; a newer version shows it again. */
+    suspend fun hideNotRunning(profileId: String, tag: String) {
+        store.edit { it[ProfileKeys(profileId).hideNotRunningTag] = tag }
     }
 
     /** Whether [profileId] restarts when it stops unexpectedly, as it is now. */
