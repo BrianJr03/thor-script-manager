@@ -8,6 +8,32 @@ object AynRamScriptVariants {
     val GB8 = ScriptVariant("8gb", "8 GB", VariantMatch(maxRamKb = 10_000_000))
 }
 
+/**
+ * dropcache_ctl.sh's commands. The ids are the names the run history has always stored, so they never change. Without
+ * root the first launcher a version folder has wins (releases renamed and dropped some launchers over time).
+ */
+object AynRamScriptCommands {
+    const val MODE_PLUS = "plus"
+    const val MODE_BASIC = "basic"
+
+    val START_PLUS = ScriptCommandSpec(
+        "START_PLUS", "start plus", listOf("dropcache_run_plus.sh"), CommandKind.START, mode = MODE_PLUS,
+    )
+    val START = ScriptCommandSpec(
+        "START", "start", listOf("dropcache_run_basic.sh", "dropcache_run.sh"), CommandKind.START, mode = MODE_BASIC,
+    )
+    val STOP = ScriptCommandSpec("STOP", "stop", listOf("dropcache_stop.sh"), CommandKind.STOP)
+    val REPORT = ScriptCommandSpec("REPORT", "report", listOf("dropcache_report.sh"), CommandKind.REPORT)
+    val APPS = ScriptCommandSpec("APPS", "apps", listOf("dropcache_apps.sh"), CommandKind.LIST)
+    val AUTOSTART_ON = ScriptCommandSpec(
+        "AUTOSTART_ON", "autostart on", listOf("dropcache_autostart_on.sh"), CommandKind.TOGGLE, turnsOn = true,
+    )
+    val AUTOSTART_OFF = ScriptCommandSpec(
+        "AUTOSTART_OFF", "autostart off", listOf("dropcache_autostart_off.sh"), CommandKind.TOGGLE, turnsOn = false,
+    )
+    val UNINSTALL = ScriptCommandSpec("UNINSTALL", "uninstall", listOf("dropcache_uninstall.sh"), CommandKind.ONESHOT)
+}
+
 /** asa07-salihg/AynRamScript (see its dropcache_ctl.sh), the script ThorSM was built for. */
 val AynRamScriptProfile = ScriptProfile(
     id = "aynramscript",
@@ -43,5 +69,10 @@ val AynRamScriptProfile = ScriptProfile(
         fingerprintFiles = listOf("dropcache_body.sh", "dropcache_tuning.sh"),
         version = KeyedValue("dropcache_body.sh", "VERSION"),
         variant = KeyedValue("dropcache_tuning.sh", "TUNING"),
+    ),
+    commands = listOf(
+        AynRamScriptCommands.START_PLUS, AynRamScriptCommands.START, AynRamScriptCommands.STOP, AynRamScriptCommands.REPORT,
+        AynRamScriptCommands.APPS, AynRamScriptCommands.AUTOSTART_ON, AynRamScriptCommands.AUTOSTART_OFF,
+        AynRamScriptCommands.UNINSTALL,
     ),
 )

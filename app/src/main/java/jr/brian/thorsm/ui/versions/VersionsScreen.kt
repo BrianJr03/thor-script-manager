@@ -21,13 +21,15 @@ import jr.brian.thorsm.data.InstallProgress
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.github.Release
 import jr.brian.thorsm.data.install.VersionFolders
-import jr.brian.thorsm.data.script.ScriptCommand
+import jr.brian.thorsm.data.profile.CommandKind
+import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.domain.InstalledVersion
 import jr.brian.thorsm.ui.CommandDialogs
 import jr.brian.thorsm.ui.ControlIntent
 import jr.brian.thorsm.ui.ControlUiState
 import jr.brian.thorsm.ui.OutcomeBanner
 import jr.brian.thorsm.ui.PreviewData
+import jr.brian.thorsm.ui.commandDialogAction
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.ControlsCard
 import jr.brian.thorsm.ui.components.ChoiceChip
@@ -71,10 +73,15 @@ fun VersionsScreen(
         )
         ReleasesList(state, onIntent)
     }
-    actionsFor?.let { folder ->
+    val starts = state.snapshot.profile.commandsOf(CommandKind.START)
+    val start = starts.firstOrNull()
+    val folder = actionsFor
+    if (folder != null && start != null) {
         VersionActionsDialog(
             folder = folder,
             replaces = state.snapshot.startReplaces(folder),
+            start = start,
+            otherStart = starts.getOrNull(1),
             onStart = { command -> actionsFor = null; onControl(ControlIntent.Run(folder, command)) },
             onDelete = { actionsFor = null; onIntent(VersionsIntent.RequestDelete(folder)) },
             onDismiss = { actionsFor = null },
@@ -207,15 +214,17 @@ fun ReleaseCard(
 private fun VersionActionsDialog(
     folder: String,
     replaces: Boolean,
-    onStart: (ScriptCommand) -> Unit,
+    start: ScriptCommandSpec,
+    otherStart: ScriptCommandSpec?,
+    onStart: (ScriptCommandSpec) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     ThorDialog(
         title = folder,
-        confirm = DialogAction(stringResource(R.string.command_start_plus), { onStart(ScriptCommand.START_PLUS) }, ButtonKind.Ram),
+        confirm = commandDialogAction(start, onStart),
         dismiss = DialogAction(stringResource(R.string.action_delete), onDelete, ButtonKind.Danger),
-        extra = DialogAction(stringResource(R.string.command_start), { onStart(ScriptCommand.START) }),
+        extra = otherStart?.let { commandDialogAction(it, onStart) },
         onDismiss = onDismiss,
     ) {
         DialogText(stringResource(if (replaces) R.string.versions_actions_replaces else R.string.versions_actions_body))

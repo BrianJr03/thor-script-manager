@@ -5,8 +5,9 @@ import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.install.ZipInstall
 import jr.brian.thorsm.data.log.DropcacheLogParser
 import jr.brian.thorsm.data.log.TestLogs
+import jr.brian.thorsm.data.profile.AynRamScriptProfile
+import jr.brian.thorsm.data.script.CommandLines
 import jr.brian.thorsm.data.script.RuntimeProbe
-import jr.brian.thorsm.data.script.ScriptCommand
 import jr.brian.thorsm.data.script.ScriptFiles
 import jr.brian.thorsm.data.script.ScriptPackage
 import jr.brian.thorsm.domain.InstalledVersion
@@ -202,8 +203,11 @@ class AynRamScriptGoldenTest {
     @Test
     fun `command lines and launchers`() {
         val folder = "/sdcard/Download/AynRamScript/8.6-auto"
-        val lines = ScriptCommand.entries.joinToString("\n") {
-            "${it.name}|${it.args}|${it.launchers}|${it.isStart}|${it.shellLine(folder)}|${it.detachedShellLine(folder)}"
+        val profile = AynRamScriptProfile
+        val lines = profile.commands.joinToString("\n") {
+            val line = CommandLines.shellLine(profile, it, folder)
+            val detached = CommandLines.detachedShellLine(profile, it, folder)
+            "${it.id}|${it.args}|${it.launchers}|${it.isStart}|$line|$detached"
         }
         Golden.check("aynramscript/commands.txt", lines + "\n")
     }

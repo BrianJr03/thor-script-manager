@@ -12,7 +12,8 @@ import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.apps.AppEntry
 import jr.brian.thorsm.data.apps.AppLabels
 import jr.brian.thorsm.data.install.VersionFolders
-import jr.brian.thorsm.data.script.ScriptCommand
+import jr.brian.thorsm.data.profile.AynRamScriptCommands
+import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.script.ScriptFiles
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -96,10 +97,10 @@ class ToolsViewModel @Inject constructor(
         viewModelScope.launch {
             // drop(1): an outcome from before this screen opened is not a new result.
             repository.state.map { it.lastOutcome }.distinctUntilChanged().drop(1).collect { outcome ->
-                if (outcome is CommandOutcome.Done && outcome.command == ScriptCommand.APPS && local.value.apps != null) {
+                if (outcome is CommandOutcome.Done && outcome.command.kind == CommandKind.LIST && local.value.apps != null) {
                     loadApps(outcome.folder)
                 }
-                if (outcome is CommandOutcome.Done && outcome.command == ScriptCommand.REPORT) {
+                if (outcome is CommandOutcome.Done && outcome.command.kind == CommandKind.REPORT) {
                     local.update { it.copy(showReport = true) }
                 }
             }
@@ -112,7 +113,7 @@ class ToolsViewModel @Inject constructor(
     fun onIntent(intent: ToolsIntent) {
         val folder = repository.state.value.targetFolder
         when (intent) {
-            ToolsIntent.RunReport -> folder?.let { viewModelScope.launch { repository.run(it, ScriptCommand.REPORT) } }
+            ToolsIntent.RunReport -> runKind(folder, CommandKind.REPORT)
             ToolsIntent.OpenReport -> local.update { it.copy(showReport = true) }
             ToolsIntent.CloseReport -> local.update { it.copy(showReport = false) }
             ToolsIntent.OpenApps -> folder?.let { openApps(it) }
@@ -128,11 +129,17 @@ class ToolsViewModel @Inject constructor(
         }
     }
 
+    private fun runKind(folder: String?, kind: CommandKind) {
+        val command = repository.profile.firstCommand(kind) ?: return
+        folder?.let { viewModelScope.launch { repository.run(it, command) } }
+    }
+
     private fun openApps(folder: String) {
+        val list = repository.profile.firstCommand(CommandKind.LIST) ?: return
         viewModelScope.launch {
             val current = folders.watchedApps(folder).toSet()
             local.update { it.copy(apps = AppsPicker(folder, loading = true, selected = current)) }
-            repository.run(folder, ScriptCommand.APPS)
+            repository.run(folder, list)
         }
     }
 
@@ -171,13 +178,15 @@ class ToolsViewModel @Inject constructor(
     private fun restart() {
         val picker = local.value.apps ?: return
         val snapshot = repository.state.value
-        val command = if (snapshot.active.mode == MODE_BASIC) ScriptCommand.START else ScriptCommand.START_PLUS
+        val mode = if (snapshot.active.mode == MODE_BASIC) MODE_BASIC else MODE_PLUS
+        val command = snapshot.profile.startCommand(mode) ?: return
         local.update { it.copy(apps = null) }
         viewModelScope.launch { repository.run(picker.folder, command) }
     }
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
-        const val MODE_BASIC = "basic"
+        const val MODE_PLUS = AynRamScriptCommands.MODE_PLUS
+        const val MODE_BASIC = AynRamScriptCommands.MODE_BASIC
     }
 }

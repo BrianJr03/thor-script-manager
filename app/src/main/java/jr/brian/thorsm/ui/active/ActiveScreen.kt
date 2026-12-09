@@ -5,10 +5,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,9 +18,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.ScriptSnapshot
-import jr.brian.thorsm.data.script.ScriptCommand
+import jr.brian.thorsm.data.profile.CommandKind
+import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.domain.ActiveSource
 import jr.brian.thorsm.domain.ActiveState
+import jr.brian.thorsm.ui.CommandButton
 import jr.brian.thorsm.ui.CommandDialogs
 import jr.brian.thorsm.ui.ControlIntent
 import jr.brian.thorsm.ui.ControlUiState
@@ -156,19 +154,14 @@ private fun LastRanCard(folder: String?, at: LocalDateTime?) {
 @Composable
 private fun ActiveControls(folder: String, snapshot: ScriptSnapshot, onIntent: (ControlIntent) -> Unit) {
     val busy = snapshot.busy != null
-    fun run(command: ScriptCommand) = onIntent(ControlIntent.Run(folder, command))
+    val profile = snapshot.profile
+    val run = { command: ScriptCommandSpec -> onIntent(ControlIntent.Run(folder, command)) }
+    val commands = profile.commandsOf(CommandKind.START) +
+        listOfNotNull(profile.firstCommand(CommandKind.STOP), profile.toggleCommand(on = snapshot.active.autostart != true))
     ControlsCard(Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.controls_title, folder), style = ThorSmTheme.type.subtitle, color = ThorSmTheme.colors.textPrimary)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
-            ThorButton(stringResource(R.string.command_start_plus), { run(ScriptCommand.START_PLUS) }, kind = ButtonKind.Ram, enabled = !busy, icon = Icons.Filled.Bolt)
-            ThorButton(stringResource(R.string.command_start), { run(ScriptCommand.START) }, enabled = !busy, icon = Icons.Filled.PlayArrow)
-            ThorButton(stringResource(R.string.command_stop), { run(ScriptCommand.STOP) }, kind = ButtonKind.Danger, enabled = !busy, icon = Icons.Filled.Stop)
-            val autostartOn = snapshot.active.autostart == true
-            ThorButton(
-                stringResource(if (autostartOn) R.string.command_autostart_off else R.string.command_autostart_on),
-                { run(if (autostartOn) ScriptCommand.AUTOSTART_OFF else ScriptCommand.AUTOSTART_ON) },
-                enabled = !busy,
-            )
+            commands.forEach { CommandButton(it, run, enabled = !busy) }
         }
         snapshot.busy?.let {
             Text(stringResource(R.string.busy_running, it.folder), style = ThorSmTheme.type.caption, color = ThorSmTheme.colors.textSecondary)

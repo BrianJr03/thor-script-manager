@@ -8,9 +8,13 @@ import jr.brian.thorsm.data.history.RunHistoryStore
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.meminfo.MemInfo
 import jr.brian.thorsm.data.meminfo.MemInfoReader
+import jr.brian.thorsm.data.profile.AynRamScriptProfile
+import jr.brian.thorsm.data.profile.CommandKind
+import jr.brian.thorsm.data.profile.ScriptCommandSpec
+import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.root.RootShell
+import jr.brian.thorsm.data.script.CommandLines
 import jr.brian.thorsm.data.script.RuntimeProbe
-import jr.brian.thorsm.data.script.ScriptCommand
 import jr.brian.thorsm.data.script.ScriptFiles
 import jr.brian.thorsm.data.script.StatusFile
 import jr.brian.thorsm.data.settings.SettingsStore
@@ -50,6 +54,8 @@ data class ScriptSnapshot(
     val lastOutcome: CommandOutcome? = null,
     val manualRun: ManualRun? = null,
     val windowRun: WindowRun? = null,
+    /** The script these versions belong to; its commands are the buttons screens show. */
+    val profile: ScriptProfile = AynRamScriptProfile,
 ) {
     /** The version the control panel acts on: the active one, else the one that ran last, else the newest. */
     val targetFolder: String?
@@ -65,21 +71,21 @@ data class ScriptSnapshot(
     }
 }
 
-data class Busy(val folder: String, val command: ScriptCommand)
+data class Busy(val folder: String, val command: ScriptCommandSpec)
 
 sealed interface CommandOutcome {
     val folder: String
-    val command: ScriptCommand
+    val command: ScriptCommandSpec
 
     /** The command ran; [status] is the line it wrote to dropcache_status.txt. */
-    data class Done(override val folder: String, override val command: ScriptCommand, val status: StatusFile?) : CommandOutcome
-    data class Failed(override val folder: String, override val command: ScriptCommand, val message: UiText) : CommandOutcome
+    data class Done(override val folder: String, override val command: ScriptCommandSpec, val status: StatusFile?) : CommandOutcome
+    data class Failed(override val folder: String, override val command: ScriptCommandSpec, val message: UiText) : CommandOutcome
 }
 
 /** No PServerBinder: the user runs [launcherPath] from Run script as Root while the app watches the status file. */
 data class ManualRun(
     val folder: String,
-    val command: ScriptCommand,
+    val command: ScriptCommandSpec,
     val launcherPath: String,
     val baseline: StatusFile?,
 )
@@ -87,7 +93,7 @@ data class ManualRun(
 /** A root start (8.5 and later) waiting while AynRamScript's own window is open; it ends when the status file changes. */
 data class WindowRun(
     val folder: String,
-    val command: ScriptCommand,
+    val command: ScriptCommandSpec,
     val baseline: StatusFile?,
 )
 
@@ -96,13 +102,13 @@ object StatusOutcome {
     private const val FAILED_MARKER = "failed"
 
     /** The result once [now] is newer than [baseline], or null while the script hasn't written yet. */
-    fun after(folder: String, command: ScriptCommand, baseline: StatusFile?, now: StatusFile?): CommandOutcome? {
+    fun after(folder: String, command: ScriptCommandSpec, baseline: StatusFile?, now: StatusFile?): CommandOutcome? {
         if (now?.time == null || now.time == baseline?.time) return null
         return of(folder, command, now)
     }
 
     /** [status] as the result of [command]: failed when the script says so. */
-    fun of(folder: String, command: ScriptCommand, status: StatusFile?): CommandOutcome =
+    fun of(folder: String, command: ScriptCommandSpec, status: StatusFile?): CommandOutcome =
         if (status != null && status.state.contains(FAILED_MARKER)) {
             CommandOutcome.Failed(folder, command, UiText.Raw(status.state))
         } else {
@@ -128,7 +134,10 @@ class ScriptRepository @Inject constructor(
     private val refreshLock = Mutex()
     private var watchJob: Job? = null
 
-    private val _state = MutableStateFlow(ScriptSnapshot())
+    /** The script this repository runs. */
+    val profile: ScriptProfile get() = folders.profile
+
+    private val _state = MutableStateFlow(ScriptSnapshot(profile = folders.profile))
     val state: StateFlow<ScriptSnapshot> = _state.asStateFlow()
 
     private val _memory = MutableStateFlow<List<MemInfo>>(emptyList())
@@ -182,22 +191,23 @@ class ScriptRepository @Inject constructor(
      * its status. Without root it sets [ScriptSnapshot.manualRun] and watches the status file for the user's run. A
      * start that opens AynRamScript's own window runs in the background and sets [ScriptSnapshot.windowRun] instead.
      */
-    suspend fun run(folder: String, command: ScriptCommand): CommandOutcome? = commandLock.withLock {
+    suspend fun run(folder: String, command: ScriptCommandSpec): CommandOutcome? = commandLock.withLock {
         if (!root.isAvailable()) {
             startManualRun(folder, command)
             return null
         }
-        if (command.opensWindow(folders.firstExisting(folder, listOf(ScriptFiles.PICKER)) != null)) {
+        val windowFile = profile.windowFile
+        if (command.opensWindow(windowFile != null && folders.firstExisting(folder, listOf(windowFile)) != null)) {
             startWindowRun(folder, command)
             return null
         }
         _state.update { it.copy(busy = Busy(folder, command), lastOutcome = null) }
         val shell = folders.shellPath(folder)
-        val outcome = root.exec(command.shellLine(shell)).fold(
+        val outcome = root.exec(CommandLines.shellLine(profile, command, shell)).fold(
             onSuccess = {
                 history.add(RunRecord(folder, command, System.currentTimeMillis(), viaRoot = true))
                 val status = folders.statusOf(folder)
-                if (command == ScriptCommand.REPORT) loadReport(folder)
+                if (command.kind == CommandKind.REPORT) loadReport(folder)
                 StatusOutcome.of(folder, command, status)
             },
             onFailure = { e ->
@@ -210,7 +220,7 @@ class ScriptRepository @Inject constructor(
         outcome
     }
 
-    private suspend fun startManualRun(folder: String, command: ScriptCommand) {
+    private suspend fun startManualRun(folder: String, command: ScriptCommandSpec) {
         val launcher = folders.firstExisting(folder, command.launchers)
         if (launcher == null) {
             AppLog.w(TAG) { "$folder has none of ${command.launchers}" }
@@ -229,9 +239,9 @@ class ScriptRepository @Inject constructor(
      * Starts in the background, so the root shell doesn't wait the up to 200 seconds AynRamScript's window stays open,
      * and watches the status file for the user's answer in that window.
      */
-    private suspend fun startWindowRun(folder: String, command: ScriptCommand) {
+    private suspend fun startWindowRun(folder: String, command: ScriptCommandSpec) {
         val baseline = folders.statusOf(folder)
-        root.exec(command.detachedShellLine(folders.shellPath(folder))).onFailure { e ->
+        root.exec(CommandLines.detachedShellLine(profile, command, folders.shellPath(folder))).onFailure { e ->
             AppLog.w(TAG, e) { "${command.args} failed for $folder" }
             val failed = CommandOutcome.Failed(folder, command, UiText.Res(R.string.error_root_failed, listOf(e.message.orEmpty())))
             _state.update { it.copy(windowRun = null, lastOutcome = failed) }
@@ -246,7 +256,7 @@ class ScriptRepository @Inject constructor(
     /** Waits for the status file to change after [baseline], then records the run like one that returned right away. */
     private suspend fun watchStatus(
         folder: String,
-        command: ScriptCommand,
+        command: ScriptCommandSpec,
         baseline: StatusFile?,
         viaRoot: Boolean,
         @StringRes timeoutMessage: Int,
@@ -256,7 +266,7 @@ class ScriptRepository @Inject constructor(
             delay(MANUAL_POLL_MS)
             val outcome = StatusOutcome.after(folder, command, baseline, folders.statusOf(folder)) ?: continue
             history.add(RunRecord(folder, command, System.currentTimeMillis(), viaRoot = viaRoot))
-            if (command == ScriptCommand.REPORT) loadReport(folder)
+            if (command.kind == CommandKind.REPORT) loadReport(folder)
             _state.update { it.copy(manualRun = null, windowRun = null, lastOutcome = outcome) }
             refresh()
             return

@@ -8,7 +8,7 @@ import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.code.CodeFocus
 import jr.brian.thorsm.data.code.CodeFocusStore
 import jr.brian.thorsm.data.meminfo.MemInfo
-import jr.brian.thorsm.data.script.ScriptCommand
+import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** A start that would stop another running version, waiting for the user to confirm. */
-data class PendingStart(val folder: String, val command: ScriptCommand, val runningFolder: String)
+data class PendingStart(val folder: String, val command: ScriptCommandSpec, val runningFolder: String)
 
 data class ControlUiState(
     val snapshot: ScriptSnapshot = ScriptSnapshot(),
@@ -30,7 +30,7 @@ data class ControlUiState(
 )
 
 sealed interface ControlIntent {
-    data class Run(val folder: String, val command: ScriptCommand) : ControlIntent
+    data class Run(val folder: String, val command: ScriptCommandSpec) : ControlIntent
     data object ConfirmStart : ControlIntent
     data object CancelStart : ControlIntent
     data object StopWatching : ControlIntent
@@ -73,7 +73,7 @@ class ControlViewModel @Inject constructor(
         }
     }
 
-    private fun run(folder: String, command: ScriptCommand) {
+    private fun run(folder: String, command: ScriptCommandSpec) {
         val snapshot = repository.state.value
         val running = snapshot.active.activeFolder
         if (command.isStart && snapshot.startReplaces(folder) && running != null) {
@@ -83,7 +83,7 @@ class ControlViewModel @Inject constructor(
         }
     }
 
-    private fun launchRun(folder: String, command: ScriptCommand) {
+    private fun launchRun(folder: String, command: ScriptCommandSpec) {
         viewModelScope.launch { repository.run(folder, command) }
     }
 

@@ -1,7 +1,7 @@
 package jr.brian.thorsm.domain
 
+import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.data.script.RuntimeProbe
-import jr.brian.thorsm.data.script.ScriptCommand
 import jr.brian.thorsm.data.script.ScriptPackage
 import jr.brian.thorsm.data.script.StatusFile
 import java.time.Instant
@@ -34,7 +34,7 @@ data class InstalledVersion(
 }
 
 /** A command the app ran (or saw run through Run script as Root), kept in DataStore. */
-data class RunRecord(val folderName: String, val command: ScriptCommand, val timeMillis: Long, val viaRoot: Boolean)
+data class RunRecord(val folderName: String, val command: ScriptCommandSpec, val timeMillis: Long, val viaRoot: Boolean)
 
 /** How [ActiveState.activeFolder] was found. */
 enum class ActiveSource {
@@ -64,11 +64,6 @@ data class ActiveState(
  * in /data/local/tmp, (c) whether that copy is running, and (d) the app's own run history.
  */
 class ActiveResolver(private val zone: ZoneId = ZoneId.systemDefault()) {
-    private companion object {
-        const val MODE_PLUS = "plus"
-        const val MODE_BASIC = "basic"
-    }
-
     fun resolve(versions: List<InstalledVersion>, probe: RuntimeProbe?, history: List<RunRecord>): ActiveState {
         val lastStarts = versions.associate { it.folderName to lastStart(it, history) }
         val lastRan = lastStarts.entries.filter { it.value != null }.maxByOrNull { it.value!! }
@@ -98,9 +93,7 @@ class ActiveResolver(private val zone: ZoneId = ZoneId.systemDefault()) {
 
     /** `plus` or `basic` from the app's last start of [folder], for when neither root nor the status file says. */
     private fun lastStartMode(folder: String?, history: List<RunRecord>): String? =
-        history.lastOrNull { it.folderName == folder && it.command.isStart }?.let {
-            if (it.command == ScriptCommand.START_PLUS) MODE_PLUS else MODE_BASIC
-        }
+        history.lastOrNull { it.folderName == folder && it.command.isStart }?.command?.mode
 
     /** The latest start of [version]: a `running` status line, or a start in the history. */
     fun lastStart(version: InstalledVersion, history: List<RunRecord>): LocalDateTime? {

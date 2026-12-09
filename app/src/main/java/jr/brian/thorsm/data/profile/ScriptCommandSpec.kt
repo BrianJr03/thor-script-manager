@@ -1,0 +1,48 @@
+package jr.brian.thorsm.data.profile
+
+/**
+ * One command a profile's control script takes, e.g. `start plus`. Plain data: screens pick commands by [kind] (and
+ * [mode] or [turnsOn]) and map [id] to a label and icon on their side.
+ *
+ * [id] is stored in the run history, so it never changes once shipped. [args] go after the entry script's path.
+ * [launchers] are the files to run without root, in preference order: the first one a version folder has wins.
+ */
+data class ScriptCommandSpec(
+    val id: String,
+    val args: String,
+    val launchers: List<String>,
+    val kind: CommandKind,
+    /** For a [CommandKind.START]: the mode it starts in (`plus`, `basic`), as the script reports it. */
+    val mode: String? = null,
+    /** For a [CommandKind.TOGGLE]: true when it turns the setting on, false when it turns it off. */
+    val turnsOn: Boolean? = null,
+) {
+    val isStart: Boolean get() = kind == CommandKind.START
+
+    /**
+     * A start opens the script's own window (the profile's `windowFile`) and waits for it whenever the version folder
+     * ships that file. Nothing in the arguments skips it.
+     */
+    fun opensWindow(folderHasWindowFile: Boolean): Boolean = isStart && folderHasWindowFile
+}
+
+/** What a command does, so screens can place it without knowing its id. */
+enum class CommandKind {
+    /** Starts the script; see [ScriptCommandSpec.mode]. */
+    START,
+    STOP,
+
+    /** Runs once and finishes, like uninstall. */
+    ONESHOT,
+
+    /** Writes the profile's report file. */
+    REPORT,
+    CONFIGURE,
+
+    /** Turns a setting on or off; see [ScriptCommandSpec.turnsOn]. */
+    TOGGLE,
+    RESTORE,
+
+    /** Writes a list for a picker, like the installed apps. */
+    LIST,
+}

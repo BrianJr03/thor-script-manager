@@ -13,11 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,7 +28,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.meminfo.MemInfo
-import jr.brian.thorsm.data.script.ScriptCommand
+import jr.brian.thorsm.data.profile.CommandKind
+import jr.brian.thorsm.data.profile.ScriptCommandSpec
+import jr.brian.thorsm.data.profile.ScriptProfile
+import jr.brian.thorsm.ui.CommandButton
 import jr.brian.thorsm.ui.CommandDialogs
 import jr.brian.thorsm.ui.ControlIntent
 import jr.brian.thorsm.ui.ControlUiState
@@ -44,12 +42,10 @@ import jr.brian.thorsm.ui.active.autostartLabel
 import jr.brian.thorsm.ui.active.modeLabel
 import jr.brian.thorsm.ui.code.CodePanel
 import jr.brian.thorsm.ui.commandLabel
-import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.GamepadHint
 import jr.brian.thorsm.ui.components.GamepadHints
 import jr.brian.thorsm.ui.components.InfoCard
 import jr.brian.thorsm.ui.components.Sparkline
-import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.focus.PaddedBringIntoView
 import jr.brian.thorsm.ui.formatKb
 import jr.brian.thorsm.ui.theme.PreviewSurface
@@ -104,7 +100,9 @@ fun ControlPanel(
                 }
             }
             val controls: @Composable ColumnScope.() -> Unit = {
-                if (folder != null && snapshot.storageGranted) PanelButtons(folder, snapshot.busy != null, onIntent, startFocus)
+                if (folder != null && snapshot.storageGranted) {
+                    PanelButtons(folder, snapshot.profile, snapshot.busy != null, onIntent, startFocus)
+                }
                 GamepadHints(
                     listOf(
                         GamepadHint(stringResource(R.string.glyph_a), stringResource(R.string.hint_select)),
@@ -189,12 +187,12 @@ private fun PanelMetric(label: String, value: String?, color: Color, modifier: M
 }
 
 @Composable
-private fun PanelOutcome(outcome: CommandOutcome?, busy: ScriptCommand?) {
+private fun PanelOutcome(outcome: CommandOutcome?, busy: ScriptCommandSpec?) {
     val colors = ThorSmTheme.colors
     val text = when {
-        busy != null -> stringResource(R.string.panel_busy, stringResource(commandLabel(busy)))
-        outcome is CommandOutcome.Done && outcome.command == ScriptCommand.REPORT -> stringResource(R.string.panel_report_ready)
-        outcome is CommandOutcome.Done -> outcome.status?.state ?: stringResource(R.string.outcome_done, stringResource(commandLabel(outcome.command)), outcome.folder)
+        busy != null -> stringResource(R.string.panel_busy, commandLabel(busy).resolve())
+        outcome is CommandOutcome.Done && outcome.command.kind == CommandKind.REPORT -> stringResource(R.string.panel_report_ready)
+        outcome is CommandOutcome.Done -> outcome.status?.state ?: stringResource(R.string.outcome_done, commandLabel(outcome.command).resolve(), outcome.folder)
         outcome is CommandOutcome.Failed -> outcome.message.resolve()
         else -> null
     } ?: return
@@ -202,29 +200,29 @@ private fun PanelOutcome(outcome: CommandOutcome?, busy: ScriptCommand?) {
 }
 
 @Composable
-private fun PanelButtons(folder: String, busy: Boolean, onIntent: (ControlIntent) -> Unit, startFocus: FocusRequester) {
+private fun PanelButtons(
+    folder: String,
+    profile: ScriptProfile,
+    busy: Boolean,
+    onIntent: (ControlIntent) -> Unit,
+    startFocus: FocusRequester,
+) {
     val spacing = ThorSmTheme.spacing
-    fun run(command: ScriptCommand) = onIntent(ControlIntent.Run(folder, command))
+    val run = { command: ScriptCommandSpec -> onIntent(ControlIntent.Run(folder, command)) }
+    val rows = listOf(
+        profile.commandsOf(CommandKind.START),
+        listOfNotNull(profile.firstCommand(CommandKind.STOP), profile.firstCommand(CommandKind.REPORT)),
+    ).filter { it.isNotEmpty() }
     Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            ThorButton(
-                stringResource(R.string.command_start_plus), { run(ScriptCommand.START_PLUS) }, Modifier.weight(1f),
-                kind = ButtonKind.Ram, enabled = !busy, big = true, icon = Icons.Filled.Bolt, focusRequester = startFocus,
-            )
-            ThorButton(
-                stringResource(R.string.command_start), { run(ScriptCommand.START) }, Modifier.weight(1f),
-                enabled = !busy, big = true, icon = Icons.Filled.PlayArrow,
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            ThorButton(
-                stringResource(R.string.command_stop), { run(ScriptCommand.STOP) }, Modifier.weight(1f),
-                kind = ButtonKind.Danger, enabled = !busy, big = true, icon = Icons.Filled.Stop,
-            )
-            ThorButton(
-                stringResource(R.string.command_report), { run(ScriptCommand.REPORT) }, Modifier.weight(1f),
-                enabled = !busy, big = true, icon = Icons.Filled.Description,
-            )
+        rows.forEachIndexed { rowIndex, commands ->
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                commands.forEachIndexed { index, command ->
+                    CommandButton(
+                        command, run, Modifier.weight(1f),
+                        enabled = !busy, big = true, focusRequester = startFocus.takeIf { rowIndex == 0 && index == 0 },
+                    )
+                }
+            }
         }
     }
 }
