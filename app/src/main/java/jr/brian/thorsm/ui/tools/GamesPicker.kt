@@ -155,6 +155,26 @@ data class GamesOverview(
     }
 }
 
+/**
+ * The card's [GamesOverview.summary] for the [enabled] emulators when it warns (games to choose first, else new games
+ * left out), with the first emulator it's about, whose games the bottom screen's note opens. Null when it doesn't warn
+ * or there's no games list yet.
+ */
+fun GamesOverview.note(enabled: List<WatchedEmulator>): GamesNote? {
+    val summary = summary(enabled) ?: return null
+    val first = when (summary) {
+        is GamesSummary.Unchosen -> enabled.firstOrNull { needsChoice(it) }
+        is GamesSummary.NewNotBackedUp -> enabled.firstOrNull { e ->
+            states[e.id]?.let { it.listed && !it.noChoiceYet && it.newUntickedCount > 0 } == true
+        }
+        is GamesSummary.BackingUp -> null
+    } ?: return null
+    return GamesNote(summary, first.id)
+}
+
+/** A warning [summary] of the games choice, and the [emulator] to open first. */
+data class GamesNote(val summary: GamesSummary, val emulator: String)
+
 /** The card's one-line sum-up of the games choice. */
 sealed interface GamesSummary {
     /** [emulators] emulators have no games chosen, so nothing of theirs is backed up. */

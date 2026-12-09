@@ -9,6 +9,10 @@ import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.profile.GamesSpec
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -42,10 +46,20 @@ class GamesRepository(
     private val command: ScriptCommandSpec = requireNotNull(profile.gamesCommand(spec)) { "${profile.id} has no games command" }
     private val listFile: String = requireNotNull(command.outputFile)
     private val names = GameNames(::readSmall)
+    private val _changes = MutableStateFlow(0L)
 
-    /** [folder]'s last games list, without making it again, with its choices and the games already shown. */
-    suspend fun read(folder: String): GamesSnapshot {
-        val list = readList(folder)
+    /**
+     * Goes up each time the list is made again, a choice is saved or games are marked shown, from either screen, so
+     * whatever shows a summary (the bottom screen's note) knows to read again.
+     */
+    val changes: StateFlow<Long> = _changes.asStateFlow()
+
+    /**
+     * [folder]'s last games list, without making it again, with its choices and the games already shown. Without
+     * [named], names SaveScript left out stay out (no PARAM.SFO reads), for a summary that only counts.
+     */
+    suspend fun read(folder: String, named: Boolean = true): GamesSnapshot {
+        val list = readList(folder, named)
         val emulators = (folders.watchList(folder)?.items?.map { it.id }.orEmpty() + list?.emulators.orEmpty()).distinct()
         return GamesSnapshot(list, chosen(folder, emulators), seen.seen(emulators))
     }
@@ -72,6 +86,7 @@ class GamesRepository(
             folders.firstExisting(folder, listOf(listFile)) != null -> UiText.Res(R.string.games_list_unreadable, listOf(listFile))
             else -> UiText.Res(R.string.games_list_missing, listOf(listFile, profile.name))
         }
+        _changes.update { it + 1 }
         return GamesRead(snapshot, error)
     }
 
@@ -80,17 +95,23 @@ class GamesRepository(
      * has for it, and all of them count as shown once saved.
      */
     suspend fun save(folder: String, emulator: String, ticked: List<String>, listed: Set<String>): Result<Unit> =
-        folders.writeGames(folder, emulator, ticked, listed).onSuccess { seen.markSeen(emulator, listed) }
+        folders.writeGames(folder, emulator, ticked, listed).onSuccess {
+            seen.markSeen(emulator, listed)
+            _changes.update { it + 1 }
+        }
 
     /** Marks [keys] of [emulator] as shown, so they're no longer new. */
-    suspend fun markSeen(emulator: String, keys: Collection<String>) = seen.markSeen(emulator, keys)
+    suspend fun markSeen(emulator: String, keys: Collection<String>) {
+        seen.markSeen(emulator, keys)
+        _changes.update { it + 1 }
+    }
 
     private suspend fun chosen(folder: String, emulators: Collection<String>): Map<String, List<String>?> {
         val conf = folders.settingsText(folder).orEmpty()
         return emulators.associateWith { GamesConf.chosen(conf, spec, it) }
     }
 
-    private suspend fun readList(folder: String): GamesList? {
+    private suspend fun readList(folder: String, named: Boolean): GamesList? {
         val text = folders.readFile(folder, listFile) ?: return null
         val list = GamesListParser.parse(text)
         if (list == null) {
@@ -103,7 +124,7 @@ class GamesRepository(
         if (list.skipped.size > MAX_LOGGED_LINES) {
             AppLog.w(TAG) { "$listFile: ${list.skipped.size - MAX_LOGGED_LINES} more lines skipped" }
         }
-        return withContext(io) { names.named(list) }
+        return if (named) withContext(io) { names.named(list) } else list
     }
 
     /** A small file on the device ([GameNames.appPath]), or null when it's missing, unreadable or too big for a name. */

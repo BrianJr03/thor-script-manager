@@ -210,8 +210,12 @@ class ToolsViewModel @AssistedInject constructor(
                     watchedEmulators.value = folder?.let { loadWatchedEmulators(it) }.orEmpty()
                 }
                 if (games != null) {
-                    // Another version has its own settings file: its picker and drafts don't carry over.
-                    local.update { it.copy(games = null, gameDrafts = emptyMap(), gamesFocusBack = null) }
+                    // Another version has its own settings file: its picker and drafts don't carry over. Not on the
+                    // first folder, so a picker the bottom screen asked for while this was starting stays open.
+                    val previous = gamesLocal.value.folder
+                    if (previous != null && previous != folder) {
+                        local.update { it.copy(games = null, gameDrafts = emptyMap(), gamesFocusBack = null) }
+                    }
                     readGames(folder)
                     // Then make the list again, so new games and new choices show without opening anything.
                     if (folder != null && repository.state.value.rootAvailable == true) refreshGames(folder)
@@ -219,6 +223,14 @@ class ToolsViewModel @AssistedInject constructor(
             }
         }
         if (games != null) {
+            // The bottom screen's games note asked for a picker for this script: open it once its version is known.
+            viewModelScope.launch {
+                val folders = repository.state.map { it.targetFolder }.distinctUntilChanged()
+                combine(gamesFocus.open, folders) { open, folder -> open to folder }.collect { (open, folder) ->
+                    if (open == null || folder == null || open.profileId != repository.profile.id) return@collect
+                    if (gamesFocus.take(open)) openGames(folder, open.emulator)
+                }
+            }
             // The bottom screen shows the open picker's focused game while the picker is on screen.
             viewModelScope.launch {
                 combine(local, gamesLocal) { l, g -> l.games?.takeIf { l.gamesPickerShown }?.let { panelState(it, g) } }
@@ -384,10 +396,7 @@ class ToolsViewModel @AssistedInject constructor(
     }
 
     /** The target version's enabled emulators, named, installed first. Empty without a watch list. */
-    private suspend fun loadWatchedEmulators(folder: String): List<WatchedEmulator> {
-        val enabled = folders.watchList(folder)?.enabled.orEmpty()
-        return enabled.named(appNames(enabled.map { it.packageName }))
-    }
+    private suspend fun loadWatchedEmulators(folder: String): List<WatchedEmulator> = enabledEmulators(folders, labels, folder)
 
     /** Reads [folder]'s last games list, without making it again; nothing without a folder. */
     private suspend fun readGames(folder: String?) {

@@ -170,6 +170,36 @@ class GamesPickerTest {
     }
 
     @Test
+    fun `the bottom screen's note is the card's warning, opening the first emulator it's about`() {
+        val retroarch = WatchedEmulator("retroarch", "com.retroarch", "RetroArch")
+        val dolphin = WatchedEmulator("dolphin", "org.dolphinemu.dolphinemu", "Dolphin")
+        val unchosen = GamesState("retroarch", rows.take(1), noChoiceYet = true, listed = true)
+        val states = mapOf("ppsspp" to chosen, "retroarch" to unchosen, "dolphin" to unchosen.copy(emulator = "dolphin"))
+        // Choices first, in the card's order.
+        assertEquals(GamesNote(GamesSummary.Unchosen(2), "dolphin"), GamesOverview(states).note(listOf(ppsspp, dolphin, retroarch)))
+        assertEquals(GamesNote(GamesSummary.Unchosen(2), "retroarch"), GamesOverview(states).note(listOf(retroarch, ppsspp, dolphin)))
+        // Then new games left out: PPSSPP has one.
+        assertEquals(GamesNote(GamesSummary.NewNotBackedUp(1), "ppsspp"), GamesOverview(states).note(listOf(ppsspp)))
+        // Nothing to warn about, or no list yet: no note.
+        val seen = chosen.copy(rows = rows.map { it.copy(new = false) })
+        assertNull(GamesOverview(mapOf("ppsspp" to seen)).note(listOf(ppsspp)))
+        assertNull(GamesOverview(mapOf("ppsspp" to GamesState("ppsspp"))).note(listOf(ppsspp)))
+        assertNull(GamesOverview(emptyMap()).note(emptyList()))
+    }
+
+    @Test
+    fun `an open request is taken once, by the screen for its script`() {
+        val store = GamesFocusStore()
+        val request = GamesOpen("savescript", "retroarch")
+        store.requestOpen(request)
+        assertEquals(request, store.open.value)
+        assertFalse(store.take(GamesOpen("savescript", "dolphin")))
+        assertTrue(store.take(request))
+        assertNull(store.open.value)
+        assertFalse(store.take(request))
+    }
+
+    @Test
     fun `a draft's ticks count in place of the saved ones`() {
         val overview = GamesOverview(mapOf("ppsspp" to chosen), drafts = mapOf("ppsspp" to setOf("ULUS10041DATA00", "UCUS98632", "gone")))
         assertEquals(2, overview.tickedCount("ppsspp"))

@@ -238,17 +238,13 @@ private fun ChipGamesStatus(emulator: WatchedEmulator, games: GamesOverview, pro
 /** The line above Choose emulators: gold when games have to be chosen or new ones aren't backed up. */
 @Composable
 private fun GamesSummaryLine(summary: GamesSummary) {
-    val colors = ThorSmTheme.colors
-    val (text, color) = when (summary) {
-        is GamesSummary.Unchosen ->
-            pluralStringResource(R.plurals.games_summary_unchosen, summary.emulators, summary.emulators) to colors.warning
-        is GamesSummary.NewNotBackedUp ->
-            pluralStringResource(R.plurals.games_new_not_backed_up, summary.games, summary.games) to colors.warning
-        is GamesSummary.BackingUp ->
-            pluralStringResource(R.plurals.games_summary_backing_up, summary.games, summary.games) to colors.textSecondary
-    }
-    val style = if (color == colors.warning) ThorSmTheme.type.subtitle else ThorSmTheme.type.body
-    Text(text, style = style, color = color, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    val warns = summary !is GamesSummary.BackingUp
+    Text(
+        gamesSummaryText(summary),
+        style = if (warns) ThorSmTheme.type.subtitle else ThorSmTheme.type.body,
+        color = if (warns) ThorSmTheme.colors.warning else ThorSmTheme.colors.textSecondary,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 /**

@@ -1,7 +1,9 @@
 package jr.brian.thorsm.ui.tools
 
 import jr.brian.thorsm.core.UiText
+import jr.brian.thorsm.data.apps.AppLabels
 import jr.brian.thorsm.data.conf.WatchItem
+import jr.brian.thorsm.data.install.VersionFolders
 
 /**
  * An emulator from the watch list, with its app's name when the app is installed here (null when it isn't).
@@ -39,6 +41,13 @@ data class EmulatorsPicker(
 
     /** The enabled line Save writes: every chosen id (all of them when all are chosen), then the unknown ones. */
     val toWrite: List<String> get() = order.filter { it in selected } + unknown
+}
+
+/** [folder]'s enabled emulators as the Watched emulators card lists them: named after their installed apps, installed first. */
+suspend fun enabledEmulators(folders: VersionFolders, labels: AppLabels, folder: String): List<WatchedEmulator> {
+    val enabled = folders.watchList(folder)?.enabled.orEmpty()
+    val names = labels.installed(enabled.map { it.packageName }.distinct()).associate { it.packageName to it.label }
+    return enabled.named(names)
 }
 
 /**
