@@ -12,6 +12,7 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ManualRun
+import jr.brian.thorsm.data.WindowRun
 import jr.brian.thorsm.data.script.ScriptCommand
 import jr.brian.thorsm.data.script.StatusFile
 import jr.brian.thorsm.ui.components.ButtonKind
@@ -24,7 +25,10 @@ import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 
-/** Dialogs that belong to running commands: confirm replacing the running version, and the no-root instructions. */
+/**
+ * Dialogs that belong to running commands: confirm replacing the running version, the no-root instructions, and the
+ * wait while AynRamScript's own window is open.
+ */
 @Composable
 fun CommandDialogs(state: ControlUiState, onIntent: (ControlIntent) -> Unit) {
     state.pendingStart?.let { pending ->
@@ -37,7 +41,22 @@ fun CommandDialogs(state: ControlUiState, onIntent: (ControlIntent) -> Unit) {
             DialogText(stringResource(R.string.replace_body, pending.runningFolder, pending.folder))
         }
     }
-    state.snapshot.manualRun?.let { run -> ManualRunDialog(run, onCancel = { onIntent(ControlIntent.CancelManualRun) }) }
+    state.snapshot.manualRun?.let { run -> ManualRunDialog(run, onCancel = { onIntent(ControlIntent.StopWatching) }) }
+    state.snapshot.windowRun?.let { run -> WindowRunDialog(run, onStopWaiting = { onIntent(ControlIntent.StopWatching) }) }
+}
+
+/** A root start (8.5 and later) that opened AynRamScript's own window: answer it there while the app waits. */
+@Composable
+fun WindowRunDialog(run: WindowRun, onStopWaiting: () -> Unit, modifier: Modifier = Modifier) {
+    ThorDialog(
+        title = stringResource(R.string.window_title),
+        confirm = DialogAction(stringResource(R.string.action_stop_waiting), onStopWaiting),
+        onDismiss = onStopWaiting,
+        modifier = modifier,
+    ) {
+        DialogText(stringResource(R.string.window_body, run.folder))
+        DialogText(stringResource(R.string.window_waiting))
+    }
 }
 
 /** No PServerBinder (e.g. Retroid): which file to pick in the firmware's Run script as Root, while the app waits. */
@@ -106,5 +125,13 @@ private fun OutcomeBannerPreview() {
 private fun OutcomeBannerFailedPreview() {
     PreviewSurface {
         OutcomeBanner(CommandOutcome.Failed("8.3-16gb", ScriptCommand.STOP, UiText.Raw("stop failed: pid 1 is still there")), onDismiss = {})
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun WindowRunDialogPreview() {
+    PreviewSurface {
+        WindowRunDialog(WindowRun("8.6-auto", ScriptCommand.START_PLUS, null), onStopWaiting = {})
     }
 }

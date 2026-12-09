@@ -14,6 +14,9 @@ object ScriptFiles {
     const val REPORT = "dropcache_report.txt"
     const val APPS = "dropcache_apps.txt"
 
+    /** AynRamScript's own app window (8.5 and later). While it is shipped, `start` opens it and waits for it. */
+    const val PICKER = "dropcache_picker.dex"
+
     const val RUN_PLUS = "dropcache_run_plus.sh"
     const val RUN = "dropcache_run.sh"
     const val RUN_BASIC = "dropcache_run_basic.sh"

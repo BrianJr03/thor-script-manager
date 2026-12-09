@@ -33,7 +33,7 @@ sealed interface ControlIntent {
     data class Run(val folder: String, val command: ScriptCommand) : ControlIntent
     data object ConfirmStart : ControlIntent
     data object CancelStart : ControlIntent
-    data object CancelManualRun : ControlIntent
+    data object StopWatching : ControlIntent
     data object DismissOutcome : ControlIntent
     data object Refresh : ControlIntent
 }
@@ -67,7 +67,7 @@ class ControlViewModel @Inject constructor(
                 launchRun(it.folder, it.command)
             }
             ControlIntent.CancelStart -> pending.value = null
-            ControlIntent.CancelManualRun -> repository.cancelManualRun()
+            ControlIntent.StopWatching -> repository.stopWatching()
             ControlIntent.DismissOutcome -> repository.clearOutcome()
             ControlIntent.Refresh -> viewModelScope.launch { repository.refresh() }
         }

@@ -1,5 +1,6 @@
 package jr.brian.thorsm.data
 
+import androidx.annotation.StringRes
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.UiText
@@ -48,6 +49,7 @@ data class ScriptSnapshot(
     val busy: Busy? = null,
     val lastOutcome: CommandOutcome? = null,
     val manualRun: ManualRun? = null,
+    val windowRun: WindowRun? = null,
 ) {
     /** The version the control panel acts on: the active one, else the one that ran last, else the newest. */
     val targetFolder: String?
@@ -81,6 +83,32 @@ data class ManualRun(
     val launcherPath: String,
     val baseline: StatusFile?,
 )
+
+/** A root start (8.5 and later) waiting while AynRamScript's own window is open; it ends when the status file changes. */
+data class WindowRun(
+    val folder: String,
+    val command: ScriptCommand,
+    val baseline: StatusFile?,
+)
+
+/** How a command's line in dropcache_status.txt becomes its result. */
+object StatusOutcome {
+    private const val FAILED_MARKER = "failed"
+
+    /** The result once [now] is newer than [baseline], or null while the script hasn't written yet. */
+    fun after(folder: String, command: ScriptCommand, baseline: StatusFile?, now: StatusFile?): CommandOutcome? {
+        if (now?.time == null || now.time == baseline?.time) return null
+        return of(folder, command, now)
+    }
+
+    /** [status] as the result of [command]: failed when the script says so. */
+    fun of(folder: String, command: ScriptCommand, status: StatusFile?): CommandOutcome =
+        if (status != null && status.state.contains(FAILED_MARKER)) {
+            CommandOutcome.Failed(folder, command, UiText.Raw(status.state))
+        } else {
+            CommandOutcome.Done(folder, command, status)
+        }
+}
 
 data class LogText(val text: String, val fromRoot: Boolean)
 
@@ -151,11 +179,16 @@ class ScriptRepository @Inject constructor(
 
     /**
      * Runs [command] for the version in [folder]. With root it runs right away and returns when the script has written
-     * its status. Without root it sets [ScriptSnapshot.manualRun] and watches the status file for the user's run.
+     * its status. Without root it sets [ScriptSnapshot.manualRun] and watches the status file for the user's run. A
+     * start that opens AynRamScript's own window runs in the background and sets [ScriptSnapshot.windowRun] instead.
      */
     suspend fun run(folder: String, command: ScriptCommand): CommandOutcome? = commandLock.withLock {
         if (!root.isAvailable()) {
             startManualRun(folder, command)
+            return null
+        }
+        if (command.opensWindow(folders.firstExisting(folder, listOf(ScriptFiles.PICKER)) != null)) {
+            startWindowRun(folder, command)
             return null
         }
         _state.update { it.copy(busy = Busy(folder, command), lastOutcome = null) }
@@ -165,11 +198,7 @@ class ScriptRepository @Inject constructor(
                 history.add(RunRecord(folder, command, System.currentTimeMillis(), viaRoot = true))
                 val status = folders.statusOf(folder)
                 if (command == ScriptCommand.REPORT) loadReport(folder)
-                if (status != null && status.state.contains(FAILED_MARKER)) {
-                    CommandOutcome.Failed(folder, command, UiText.Raw(status.state))
-                } else {
-                    CommandOutcome.Done(folder, command, status)
-                }
+                StatusOutcome.of(folder, command, status)
             },
             onFailure = { e ->
                 AppLog.w(TAG, e) { "${command.args} failed for $folder" }
@@ -193,38 +222,58 @@ class ScriptRepository @Inject constructor(
         val run = ManualRun(folder, command, "${folders.shellPath(folder)}/$launcher", baseline)
         _state.update { it.copy(manualRun = run, lastOutcome = null) }
         watchJob?.cancel()
-        watchJob = scope.launch { watchStatus(run) }
+        watchJob = scope.launch { watchStatus(folder, command, baseline, viaRoot = false, R.string.error_manual_timeout) }
     }
 
-    /** Waits for the status file to change after the user runs the launcher, then records it like a root run. */
-    private suspend fun watchStatus(run: ManualRun) {
+    /**
+     * Starts in the background, so the root shell doesn't wait the up to 200 seconds AynRamScript's window stays open,
+     * and watches the status file for the user's answer in that window.
+     */
+    private suspend fun startWindowRun(folder: String, command: ScriptCommand) {
+        val baseline = folders.statusOf(folder)
+        root.exec(command.detachedShellLine(folders.shellPath(folder))).onFailure { e ->
+            AppLog.w(TAG, e) { "${command.args} failed for $folder" }
+            val failed = CommandOutcome.Failed(folder, command, UiText.Res(R.string.error_root_failed, listOf(e.message.orEmpty())))
+            _state.update { it.copy(windowRun = null, lastOutcome = failed) }
+            return
+        }
+        AppLog.i(TAG) { "${command.args} for $folder runs in the background while its window is open" }
+        _state.update { it.copy(windowRun = WindowRun(folder, command, baseline), lastOutcome = null) }
+        watchJob?.cancel()
+        watchJob = scope.launch { watchStatus(folder, command, baseline, viaRoot = true, R.string.error_window_timeout) }
+    }
+
+    /** Waits for the status file to change after [baseline], then records the run like one that returned right away. */
+    private suspend fun watchStatus(
+        folder: String,
+        command: ScriptCommand,
+        baseline: StatusFile?,
+        viaRoot: Boolean,
+        @StringRes timeoutMessage: Int,
+    ) {
         val deadline = System.currentTimeMillis() + MANUAL_WATCH_MS
         while (System.currentTimeMillis() < deadline) {
             delay(MANUAL_POLL_MS)
-            val now = folders.statusOf(run.folder) ?: continue
-            if (now.time == null || now.time == run.baseline?.time) continue
-            history.add(RunRecord(run.folder, run.command, System.currentTimeMillis(), viaRoot = false))
-            if (run.command == ScriptCommand.REPORT) loadReport(run.folder)
-            val outcome = if (now.state.contains(FAILED_MARKER)) {
-                CommandOutcome.Failed(run.folder, run.command, UiText.Raw(now.state))
-            } else {
-                CommandOutcome.Done(run.folder, run.command, now)
-            }
-            _state.update { it.copy(manualRun = null, lastOutcome = outcome) }
+            val outcome = StatusOutcome.after(folder, command, baseline, folders.statusOf(folder)) ?: continue
+            history.add(RunRecord(folder, command, System.currentTimeMillis(), viaRoot = viaRoot))
+            if (command == ScriptCommand.REPORT) loadReport(folder)
+            _state.update { it.copy(manualRun = null, windowRun = null, lastOutcome = outcome) }
             refresh()
             return
         }
         _state.update {
             it.copy(
                 manualRun = null,
-                lastOutcome = CommandOutcome.Failed(run.folder, run.command, UiText.Res(R.string.error_manual_timeout)),
+                windowRun = null,
+                lastOutcome = CommandOutcome.Failed(folder, command, UiText.Res(timeoutMessage)),
             )
         }
     }
 
-    fun cancelManualRun() {
+    /** Stops waiting for a manual run or AynRamScript's window. The script itself carries on. */
+    fun stopWatching() {
         watchJob?.cancel()
-        _state.update { it.copy(manualRun = null) }
+        _state.update { it.copy(manualRun = null, windowRun = null) }
     }
 
     fun clearOutcome() {
@@ -265,7 +314,6 @@ class ScriptRepository @Inject constructor(
 
     private companion object {
         const val TAG = "ScriptRepository"
-        const val FAILED_MARKER = "failed"
         const val STATE_POLL_MS = 5_000L
         const val MANUAL_POLL_MS = 2_000L
         const val MANUAL_WATCH_MS = 10 * 60_000L

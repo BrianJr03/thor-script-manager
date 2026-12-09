@@ -20,4 +20,13 @@ enum class ScriptCommand(val args: String, val launchers: List<String>) {
 
     /** The shell line that runs this command for the version in [shellFolder]. */
     fun shellLine(shellFolder: String): String = "sh ${ShellSafe.quote("$shellFolder/${ScriptFiles.CTL}")} $args"
+
+    /** [shellLine] in the background, so the root shell answers at once instead of waiting for the script. */
+    fun detachedShellLine(shellFolder: String): String = "${shellLine(shellFolder)} > /dev/null 2>&1 &"
+
+    /**
+     * From 8.5, `start` opens AynRamScript's own window (watched apps, autostart) and waits up to 200 seconds for it,
+     * whenever the version folder ships [ScriptFiles.PICKER]. Nothing in dropcache.conf or the arguments skips it.
+     */
+    fun opensWindow(folderHasPicker: Boolean): Boolean = isStart && folderHasPicker
 }

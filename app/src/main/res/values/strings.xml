@@ -59,6 +59,7 @@
     <string name="busy_running">Running the command for %1$s…</string>
     <string name="error_root_failed">The root shell failed: %1$s</string>
     <string name="error_no_launcher">This version has no file for that in Run script as Root. Run dropcache_run_plus.sh instead: its window sets the watched apps and autostart.</string>
+    <string name="error_window_timeout">No change in the status file after 10 minutes. Start again, or check dropcache_status.txt.</string>
     <string name="error_manual_timeout">No change in the status file after 10 minutes. Run the file again, or check dropcache_status.txt.</string>
 
     <!-- Gamepad hints -->
@@ -89,6 +90,10 @@
     <string name="manual_title">Run it from Handheld Settings</string>
     <string name="manual_body">This handheld has no root shell for apps. Open Settings, Handheld Settings, Run script as Root (Odin or Thor Settings on some firmware, under Advanced on Retroid) and pick this file:</string>
     <string name="manual_waiting">ThorSM watches dropcache_status.txt and updates as soon as the script writes to it.</string>
+    <string name="window_title">Answer AynRamScript\'s window</string>
+    <string name="window_body">Starting %1$s opens AynRamScript\'s own window. Tick the apps to watch, set autostart and press Start there, or press Cancel to leave everything as it is.</string>
+    <string name="window_waiting">ThorSM waits for the answer in dropcache_status.txt. If the window gets no answer, the script starts by itself after about 3 minutes with the apps it already watches.</string>
+    <string name="action_stop_waiting">Stop waiting</string>
 
     <!-- Active -->
     <string name="active_title">Active</string>
