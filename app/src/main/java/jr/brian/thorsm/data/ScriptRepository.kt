@@ -182,8 +182,15 @@ class ScriptRepository @Inject constructor(
     }
 
     private suspend fun startManualRun(folder: String, command: ScriptCommand) {
+        val launcher = folders.firstExisting(folder, command.launchers)
+        if (launcher == null) {
+            AppLog.w(TAG) { "$folder has none of ${command.launchers}" }
+            val failed = CommandOutcome.Failed(folder, command, UiText.Res(R.string.error_no_launcher))
+            _state.update { it.copy(manualRun = null, lastOutcome = failed) }
+            return
+        }
         val baseline = folders.statusOf(folder)
-        val run = ManualRun(folder, command, "${folders.shellPath(folder)}/${command.launcher}", baseline)
+        val run = ManualRun(folder, command, "${folders.shellPath(folder)}/$launcher", baseline)
         _state.update { it.copy(manualRun = run, lastOutcome = null) }
         watchJob?.cancel()
         watchJob = scope.launch { watchStatus(run) }

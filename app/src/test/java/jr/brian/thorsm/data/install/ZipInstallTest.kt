@@ -5,6 +5,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -20,35 +21,91 @@ class ZipInstallTest {
 
     private val ctl = "/sdcard/Download/AynRamScript/8.3-auto/dropcache_ctl.sh"
 
-    private fun releaseZip(): File = File(requireNotNull(javaClass.classLoader?.getResource("zips/AynRamScript-8.3-auto.zip")).toURI())
+    private fun releaseZip(version: String = "8.3"): File =
+        File(requireNotNull(javaClass.classLoader?.getResource("zips/AynRamScript-$version-auto.zip")).toURI())
 
-    @Test
-    fun `real 8_3 zip installs flat with launchers rewritten`() {
-        val dir = tmp.newFolder("8.3-auto")
-        ZipInstall.extract(releaseZip(), dir)
-        ZipInstall.rewriteLaunchers(dir, ctl)
+    /** What each launcher passes to dropcache_ctl.sh, the same in every release. */
+    private val launcherArgs = mapOf(
+        ScriptFiles.RUN_PLUS to "start plus",
+        ScriptFiles.RUN to "start",
+        ScriptFiles.RUN_BASIC to "start",
+        ScriptFiles.STOP to "stop",
+        ScriptFiles.REPORT_LAUNCHER to "report",
+        ScriptFiles.APPS_LAUNCHER to "apps",
+        ScriptFiles.AUTOSTART_ON to "autostart on",
+        ScriptFiles.AUTOSTART_OFF to "autostart off",
+        ScriptFiles.UNINSTALL to "uninstall",
+    )
 
+    private val shipped83 = setOf(
+        ScriptFiles.RUN_PLUS, ScriptFiles.RUN, ScriptFiles.STOP, ScriptFiles.REPORT_LAUNCHER, ScriptFiles.APPS_LAUNCHER,
+        ScriptFiles.AUTOSTART_ON, ScriptFiles.AUTOSTART_OFF, ScriptFiles.UNINSTALL,
+    )
+    private val shipped86 = setOf(
+        ScriptFiles.RUN_PLUS, ScriptFiles.RUN_BASIC, ScriptFiles.STOP, ScriptFiles.REPORT_LAUNCHER, ScriptFiles.UNINSTALL,
+    )
+
+    private fun install(version: String, ctlPath: String = ctl): File {
+        val dir = tmp.newFolder("$version-auto")
+        ZipInstall.extract(releaseZip(version), dir)
+        ZipInstall.rewriteLaunchers(dir, ctlPath)
+        return dir
+    }
+
+    /** Every launcher is its comment line, then `sh '<ctl>' <args> > /dev/null 2>&1 &`, byte for byte. */
+    private fun assertLaunchersRewritten(version: String, shipped: Set<String>) {
+        val dir = install(version)
         assertTrue(File(dir, ScriptFiles.CTL).isFile)
         assertFalse(File(dir, "AYNRAMSCRIPT").exists())
-        ScriptFiles.LAUNCHERS.forEach { name ->
-            val text = File(dir, name).readText()
-            assertTrue("$name points at the version folder", text.contains("sh $ctl "))
-            assertFalse("$name has no old path", text.contains("/sdcard/Download/AYNRAMSCRIPT/"))
-            assertFalse("$name has no CR", text.contains('\r'))
-            assertEquals("$name stays 2 lines", 2, text.trimEnd().lines().size)
+        assertEquals(shipped, ScriptFiles.LAUNCHERS.filter { File(dir, it).isFile }.toSet())
+        ZipFile(releaseZip(version)).use { zip ->
+            shipped.forEach { name ->
+                val original = zip.getInputStream(zip.getEntry(ScriptFiles.ZIP_ROOT + name)).readBytes().decodeToString()
+                val comment = original.lineSequence().first().trimEnd('\r')
+                assertTrue("$version $name comment", comment.startsWith("# AYNRAMSCRIPT:"))
+                val expected = "$comment\nsh '$ctl' ${launcherArgs.getValue(name)} > /dev/null 2>&1 &\n"
+                assertArrayEquals("$version $name", expected.toByteArray(), File(dir, name).readBytes())
+            }
         }
-        assertTrue(File(dir, ScriptFiles.RUN_PLUS).readText().contains("dropcache_ctl.sh start plus > /dev/null 2>&1 &"))
     }
 
     @Test
+    fun `real 8_3 zip installs flat with launchers rewritten`() = assertLaunchersRewritten("8.3", shipped83)
+
+    @Test
+    fun `real 8_6 zip installs flat with launchers rewritten`() = assertLaunchersRewritten("8.6", shipped86)
+
+    @Test
     fun `script files are byte for byte the zip's`() {
-        val dir = tmp.newFolder("8.3-auto")
-        ZipInstall.extract(releaseZip(), dir)
-        ZipInstall.rewriteLaunchers(dir, ctl)
-        ZipFile(releaseZip()).use { zip ->
-            ScriptFiles.UNTOUCHED.forEach { name ->
-                val original = zip.getInputStream(zip.getEntry(ScriptFiles.ZIP_ROOT + name)).readBytes()
-                assertArrayEquals(name, original, File(dir, name).readBytes())
+        listOf("8.3", "8.6").forEach { version ->
+            val dir = install(version)
+            ZipFile(releaseZip(version)).use { zip ->
+                zip.entries().asSequence().filter { !it.isDirectory }.forEach { entry ->
+                    val name = entry.name.removePrefix(ScriptFiles.ZIP_ROOT)
+                    if (name in ScriptFiles.LAUNCHERS) return@forEach
+                    assertArrayEquals("$version $name", zip.getInputStream(entry).readBytes(), File(dir, name).readBytes())
+                }
+            }
+        }
+    }
+
+    /** Runs each rewritten launcher with /bin/sh against a stand-in dropcache_ctl.sh that records its arguments. */
+    @Test
+    fun `rewritten launchers run the version's dropcache_ctl_sh`() {
+        assumeTrue(File(SH).canExecute())
+        listOf("8.3" to shipped83, "8.6" to shipped86).forEach { (version, shipped) ->
+            val folder = tmp.newFolder("$version with space")
+            val stub = File(folder, ScriptFiles.CTL)
+            val dir = install(version, stub.absolutePath)
+            shipped.forEach { name ->
+                val out = File(folder, "args.txt").apply { delete() }
+                stub.writeText("echo \"$@\" > '${out.absolutePath}'\n")
+                val process = ProcessBuilder(SH, File(dir, name).absolutePath).redirectErrorStream(true).start()
+                assertEquals("$version $name exit", 0, process.waitFor())
+                // The launcher backgrounds the script, so wait for it to write.
+                val deadline = System.currentTimeMillis() + RUN_WAIT_MS
+                while (!(out.isFile && out.readText().isNotEmpty()) && System.currentTimeMillis() < deadline) Thread.sleep(POLL_MS)
+                assertEquals("$version $name", launcherArgs.getValue(name), out.readText().trim())
             }
         }
     }
@@ -93,5 +150,11 @@ class ZipInstallTest {
     fun `tags sort numerically`() {
         val tags = listOf("8.9", "8.10", "8.2", "AYNRAMSCRIPT")
         assertEquals(listOf("AYNRAMSCRIPT", "8.10", "8.9", "8.2"), tags.sortedByDescending(VersionFolders::versionKey))
+    }
+
+    private companion object {
+        const val SH = "/bin/sh"
+        const val RUN_WAIT_MS = 5_000L
+        const val POLL_MS = 20L
     }
 }

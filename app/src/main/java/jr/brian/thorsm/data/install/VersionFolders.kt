@@ -80,6 +80,12 @@ class VersionFolders @Inject constructor(@param:IoDispatcher private val io: Cor
 
     suspend fun readFile(folder: String, fileName: String): String? = withContext(io) { readText(File(folder(folder), fileName)) }
 
+    /** The first of [fileNames] that exists in [folder], or null when it has none of them. */
+    suspend fun firstExisting(folder: String, fileNames: List<String>): String? = withContext(io) {
+        val dir = folder(folder)
+        fileNames.firstOrNull { File(dir, it).isFile }
+    }
+
     suspend fun statusOf(folder: String): StatusFile? = readFile(folder, ScriptFiles.STATUS)?.let(StatusFile::parse)
 
     suspend fun delete(folder: String): Result<Unit> = withContext(io) {
