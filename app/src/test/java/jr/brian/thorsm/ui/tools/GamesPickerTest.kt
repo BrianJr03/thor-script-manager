@@ -84,6 +84,31 @@ class GamesPickerTest {
     }
 
     @Test
+    fun `sizes under a megabyte round up to whole KB, and nothing is 0 KB`() {
+        assertEquals(listOf(0, 1, 1, 2, 43), listOf(0L, 1L, 1_024L, 1_025L, 44_032L).map(::kilobytes))
+    }
+
+    @Test
+    fun `the one tick button unticks once every shown game is ticked`() {
+        assertFalse(GamesPickerView(GamesPicker(ppsspp), chosen).allShownTicked)
+        assertTrue(GamesPickerView(GamesPicker(ppsspp, filter = GamesFilter.TICKED), chosen).allShownTicked)
+        assertTrue(GamesPickerView(GamesPicker(ppsspp, query = "patapon"), chosen).allShownTicked)
+        // Nothing shown: nothing to untick.
+        assertFalse(GamesPickerView(GamesPicker(ppsspp, query = "zelda"), chosen).allShownTicked)
+    }
+
+    @Test
+    fun `the notes get a place in the list only when they have something to say`() {
+        assertFalse(hasNotes(GamesPickerView(GamesPicker(ppsspp), chosen), showUnchosen = true))
+        val first = chosen.copy(noChoiceYet = true, rows = rows.map { it.copy(ticked = false) })
+        // The gold note: here on one screen, on the bottom screen when there is one.
+        assertTrue(hasNotes(GamesPickerView(GamesPicker(ppsspp), first), showUnchosen = true))
+        assertFalse(hasNotes(GamesPickerView(GamesPicker(ppsspp), first), showUnchosen = false))
+        assertTrue(hasNotes(GamesPickerView(GamesPicker(ppsspp, selected = emptySet()), chosen), showUnchosen = false))
+        assertTrue(hasNotes(GamesPickerView(GamesPicker(ppsspp), GamesState("ppsspp", listed = true)), showUnchosen = false))
+    }
+
+    @Test
     fun `before a first choice there are no New pills or New filter`() {
         val first = chosen.copy(noChoiceYet = true)
         val view = GamesPickerView(GamesPicker(ppsspp, filter = GamesFilter.NEW), first)

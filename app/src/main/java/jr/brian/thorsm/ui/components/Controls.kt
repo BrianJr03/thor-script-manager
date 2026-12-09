@@ -273,26 +273,37 @@ fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
 
 /**
  * A section's title, and its [subtitle]. In a debug build the title ends in " · DEBUG", so the build can't be mistaken
- * for the installed release next to it.
+ * for the installed release next to it. [compact] (a picker that needs the room for its list) sets the title smaller,
+ * on one line.
  */
 @Composable
-fun SectionHeader(title: String, modifier: Modifier = Modifier, subtitle: String? = null) {
-    SectionHeaderContent(title, subtitle, debugMarker = BuildConfig.DEBUG, modifier)
+fun SectionHeader(title: String, modifier: Modifier = Modifier, subtitle: String? = null, compact: Boolean = false) {
+    SectionHeaderContent(title, subtitle, debugMarker = BuildConfig.DEBUG, modifier, compact)
 }
 
 @Composable
-private fun SectionHeaderContent(title: String, subtitle: String?, debugMarker: Boolean, modifier: Modifier = Modifier) {
+private fun SectionHeaderContent(
+    title: String,
+    subtitle: String?,
+    debugMarker: Boolean,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+    val style = if (compact) ThorSmTheme.type.title else ThorSmTheme.type.display
+    val lines = if (compact) 1 else Int.MAX_VALUE
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xs)) {
         if (debugMarker) {
             val description = stringResource(R.string.debug_marker_description, title)
             Text(
                 debugTitle(title),
-                style = ThorSmTheme.type.display,
+                style = style,
                 color = ThorSmTheme.colors.textPrimary,
+                maxLines = lines,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { contentDescription = description },
             )
         } else {
-            Text(title, style = ThorSmTheme.type.display, color = ThorSmTheme.colors.textPrimary)
+            Text(title, style = style, color = ThorSmTheme.colors.textPrimary, maxLines = lines, overflow = TextOverflow.Ellipsis)
         }
         if (subtitle != null) Text(subtitle, style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
     }

@@ -67,7 +67,8 @@ fun GameRowItem(
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = spacing.listRowHeight)
+            // One line (details on the bottom screen): a touch target tall, so more games fit.
+            .heightIn(min = if (twoLines) spacing.listRowHeight else spacing.touchTarget)
             .clip(shape)
             .background(if (focused.value) colors.surfaceHigh else colors.surface)
             .border(
@@ -140,13 +141,16 @@ private fun secondLine(row: GameRow): String? {
 /** When the game was last played, as a date; null when the list has no time for it. */
 fun playedDate(row: GameRow): String? = row.playedAtMillis.takeIf { it > 0 }?.let { formatDate(Instant.ofEpochMilli(it)) }
 
-/** A size in bytes as "12 KB", "340 MB" or "1.2 GB". Anything under 1 KB shows as 1 KB, so a small save isn't 0. */
+/** A size in bytes as "12 KB", "340 MB" or "1.2 GB". A save under 1 KB shows as 1 KB so it isn't 0; nothing is 0 KB. */
 @Composable
 fun formatBytes(bytes: Long): String = when {
     bytes >= BYTES_PER_GB -> stringResource(R.string.unit_gb, bytes / BYTES_PER_GB.toDouble())
     bytes >= BYTES_PER_MB -> stringResource(R.string.unit_mb, (bytes / BYTES_PER_MB).toInt())
-    else -> stringResource(R.string.unit_kb, ((bytes + BYTES_PER_KB - 1) / BYTES_PER_KB).coerceAtLeast(1).toInt())
+    else -> stringResource(R.string.unit_kb, kilobytes(bytes))
 }
+
+/** [bytes] in whole KB, rounded up: 1 byte is 1 KB, and 0 is 0. */
+fun kilobytes(bytes: Long): Int = ((bytes.coerceAtLeast(0) + BYTES_PER_KB - 1) / BYTES_PER_KB).toInt()
 
 private const val BYTES_PER_MB = BYTES_PER_KB * 1024
 private const val BYTES_PER_GB = BYTES_PER_MB * 1024

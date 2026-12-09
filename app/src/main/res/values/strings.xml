@@ -387,6 +387,7 @@
     <string name="games_played">Played %1$s</string>
     <string name="games_played_with_key">Played %1$s · %2$s</string>
     <string name="hint_jump_rows">Jump 20 rows</string>
+    <string name="hint_tick">Tick</string>
     <!-- Games: the focused game's details (bottom screen) -->
     <string name="games_panel_title">%1$s games</string>
     <string name="games_panel_empty">Move to a game to see its details.</string>
