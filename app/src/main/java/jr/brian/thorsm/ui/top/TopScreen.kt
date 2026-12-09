@@ -150,8 +150,11 @@ fun TopScreen(
         // Focus stays on the rail: the page opens without taking it.
         asked.browseProfileId?.let { browse.onIntent(BrowseIntent.Open(it, focusPage = false)) }
         go(asked.section)
-        // The section's own rail item: [current] in this effect is still the section before [go].
-        if (fullscreen) showRail() else runCatching { railFocus.getValue(asked.section).requestFocus() }
+        // The section's own rail item: [current] in this effect is still the section before [go]. A games picker the
+        // bottom screen asked for takes focus itself as it opens, so the rail leaves it there.
+        if (!asked.gamesPicker) {
+            if (fullscreen) showRail() else runCatching { railFocus.getValue(asked.section).requestFocus() }
+        }
         onRequestHandled()
     }
     // The rail's items only exist again once it is composed; focus them a frame later.

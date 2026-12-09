@@ -4,6 +4,7 @@ import jr.brian.thorsm.data.profile.ProfileRegistry
 import jr.brian.thorsm.data.profile.TestProfiles
 import jr.brian.thorsm.data.profile.capabilities
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -68,5 +69,12 @@ class TopSectionTest {
         assertEquals(SectionRequest(TopSection.CODE), SectionRequest.of("CODE", "savescript"))
         assertNull(SectionRequest.of(null, "savescript"))
         assertNull(SectionRequest.of("NOPE", null))
+    }
+
+    @Test
+    fun `the bottom screen's games note asks for a picker that keeps the focus`() {
+        assertEquals(SectionRequest(TopSection.ACTIVE, gamesPicker = true), SectionRequest.of("ACTIVE", null, gamesPicker = true))
+        // Anything else still puts focus on the section's rail item.
+        assertFalse(requireNotNull(SectionRequest.of("ACTIVE", null)).gamesPicker)
     }
 }

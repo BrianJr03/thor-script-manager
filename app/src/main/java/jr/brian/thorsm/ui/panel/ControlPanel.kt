@@ -74,8 +74,11 @@ import jr.brian.thorsm.ui.theme.BottomScreenPreviews
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.tools.GamesNoteCard
+import jr.brian.thorsm.ui.tools.GamesNoteRoute
 import jr.brian.thorsm.ui.tools.GamesPanel
 import jr.brian.thorsm.ui.tools.GamesPanelViewModel
+import jr.brian.thorsm.ui.tools.GamesSummary
 import jr.brian.thorsm.ui.top.ScriptSwitcherIntent
 import jr.brian.thorsm.ui.top.ScriptSwitcherUiState
 import jr.brian.thorsm.ui.top.ScriptSwitcherViewModel
@@ -105,7 +108,10 @@ fun ControlPanelRoute(modifier: Modifier = Modifier, requestInitialFocus: Boolea
     } else if (shownGames != null && !inline) {
         GamesPanel(shownGames, modifier.background(ThorSmTheme.colors.bg))
     } else {
-        ControlPanel(state, vm::onIntent, scripts, switcher::onIntent, modifier, requestInitialFocus)
+        ControlPanel(
+            state, vm::onIntent, scripts, switcher::onIntent, modifier, requestInitialFocus,
+            gamesNote = { GamesNoteRoute(profile.id, it) },
+        )
     }
 }
 
@@ -114,6 +120,9 @@ fun ControlPanelRoute(modifier: Modifier = Modifier, requestInitialFocus: Boolea
  * script that has one) above big buttons for the script's commands on the active (or last run) version. On a wide
  * screen (the Thor's bottom screen) the buttons sit in one row of 4, on a narrow side panel in a 2x2 grid. Commands past
  * the 4th go under More….
+ *
+ * [gamesNote] is the gold note about games that aren't backed up (SaveScript), above the graph and buttons; it draws
+ * nothing while there's nothing to say.
  */
 @Composable
 fun ControlPanel(
@@ -123,6 +132,7 @@ fun ControlPanel(
     onScriptsIntent: (ScriptSwitcherIntent) -> Unit,
     modifier: Modifier = Modifier,
     requestInitialFocus: Boolean = false,
+    gamesNote: @Composable (Modifier) -> Unit = {},
 ) {
     val spacing = ThorSmTheme.spacing
     val snapshot = state.snapshot
@@ -153,6 +163,7 @@ fun ControlPanel(
                                     compact = true,
                                 )
                             }
+                            gamesNote(Modifier.widthIn(max = spacing.panelGraphMaxWidth).fillMaxWidth().padding(bottom = spacing.lg))
                             PanelMemory(snapshot.profile.capabilities.liveMemory, state.memory)
                             if (folder != null && snapshot.storageGranted) {
                                 val columns = if (wide) WIDE_COLUMNS else NARROW_COLUMNS
@@ -389,6 +400,17 @@ private fun ControlPanelExpandedPreview() {
 private fun ControlPanelSaveScriptPreview() {
     PreviewSurface {
         ControlPanel(ControlUiState(PREVIEW_SAVE_SNAPSHOT), {}, ScriptSwitcherUiState("savescript", PREVIEW_SCRIPTS), {})
+    }
+}
+
+@BottomScreenPreviews
+@Composable
+private fun ControlPanelGamesNotePreview() {
+    PreviewSurface {
+        ControlPanel(
+            ControlUiState(PREVIEW_SAVE_SNAPSHOT), {}, ScriptSwitcherUiState("savescript", PREVIEW_SCRIPTS), {},
+            gamesNote = { GamesNoteCard(GamesSummary.Unchosen(2), onOpen = {}, modifier = it) },
+        )
     }
 }
 
