@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.BuildConfig
 import jr.brian.thorsm.R
 import jr.brian.thorsm.ui.components.StatusPill
+import jr.brian.thorsm.ui.focus.PaddedBringIntoView
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
@@ -48,7 +52,8 @@ import jr.brian.thorsm.ui.theme.ThorSmTheme
  * away, no A press needed. Only those key presses open sections: focus that lands on an item by itself (Android gives
  * the first item focus when the focused control disappears) must not switch away. The switcher isn't a section: Up
  * from the first section focuses it without opening anything, and Down from it goes back to the first section.
- * D-pad Right goes into the content pane via [onRight].
+ * D-pad Right goes into the content pane via [onRight]. The switcher stays put while the sections scroll under it, so
+ * every section can be reached on a short screen or at a large font size; a focused section scrolls into view.
  */
 @Composable
 fun Rail(
@@ -103,16 +108,26 @@ fun Rail(
                 .focusRequester(switcherFocus)
                 .onFocusChanged { switcherFocused = it.isFocused },
         )
-        sections.forEachIndexed { index, section ->
-            RailItem(
-                section = section,
-                selected = section == current,
-                onSelect = { onSelect(section) },
-                modifier = (focusRequesters[section]?.let { Modifier.focusRequester(it) } ?: Modifier)
-                    .onFocusChanged { if (it.isFocused) focusedIndex = index else if (focusedIndex == index) focusedIndex = -1 },
-            )
+        PaddedBringIntoView {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                sections.forEachIndexed { index, section ->
+                    RailItem(
+                        section = section,
+                        selected = section == current,
+                        onSelect = { onSelect(section) },
+                        modifier = (focusRequesters[section]?.let { Modifier.focusRequester(it) } ?: Modifier)
+                            .onFocusChanged { if (it.isFocused) focusedIndex = index else if (focusedIndex == index) focusedIndex = -1 },
+                    )
+                }
+                if (BuildConfig.DEBUG) DebugBuildPill(Modifier.align(Alignment.CenterHorizontally))
+            }
         }
-        if (BuildConfig.DEBUG) DebugBuildPill(Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
@@ -141,7 +156,8 @@ private fun RailItem(section: TopSection, selected: Boolean, onSelect: () -> Uni
             )
             .focusControl(focused, onSelect)
             .onTap(onTap = onSelect)
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
+            // The 48dp minimum height keeps the touch target; the tight padding only matters at large font sizes.
+            .padding(horizontal = spacing.md, vertical = spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
@@ -170,6 +186,23 @@ private fun RailWithSwitcherPreview() {
             onSelect = {},
             onRight = {},
             switcher = { ScriptSwitcherPill(ScriptOption("otherscript", "OtherScript", running = false), onOpen = {}, modifier = it) },
+        )
+    }
+}
+
+/** Every section under the switcher on a short screen: the list scrolls, the switcher stays. */
+@ThemePreviews
+@Composable
+private fun RailShortScreenPreview() {
+    PreviewSurface {
+        Rail(
+            current = TopSection.UNINSTALL,
+            sections = TopSection.entries,
+            focusRequesters = remember { emptyMap() },
+            onSelect = {},
+            onRight = {},
+            modifier = Modifier.height(ThorSmTheme.spacing.pickerDialogMaxHeight),
+            switcher = { ScriptSwitcherPill(ScriptOption("aynramscript", "AynRamScript", running = true), onOpen = {}, modifier = it) },
         )
     }
 }
