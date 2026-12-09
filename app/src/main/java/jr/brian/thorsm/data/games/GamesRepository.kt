@@ -8,7 +8,7 @@ import jr.brian.thorsm.data.ScriptRepository
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.profile.GamesSpec
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
-import jr.brian.thorsm.data.root.RootShell
+import jr.brian.thorsm.data.root.RootCommands
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,7 +40,7 @@ class GamesRepository(
     private val folders: VersionFolders,
     private val scripts: ScriptRepository,
     private val seen: SeenGames,
-    private val root: RootShell,
+    private val root: RootCommands,
     private val io: CoroutineDispatcher,
 ) {
     // Root is asked directly: the snapshot's root flag is only filled while the script is on screen.
@@ -77,10 +77,15 @@ class GamesRepository(
     /**
      * Makes [folder]'s games list again (the command has no launcher, so it needs root), then reads it. When that fails,
      * the last list is still returned, with the reason. The run leaves no result banner on the other screens: the
-     * games screens show it themselves.
+     * games screens show it themselves. A [quiet] run ([ScriptRepository.runQuietly]) shows nothing at all, not even
+     * the busy state, and a failure is only logged.
      */
-    suspend fun refresh(folder: String): GamesRead {
-        val outcome = if (root.isAvailable()) scripts.run(folder, command) else null
+    suspend fun refresh(folder: String, quiet: Boolean = false): GamesRead {
+        val outcome = when {
+            !root.isAvailable() -> null
+            quiet -> scripts.runQuietly(folder, command)
+            else -> scripts.run(folder, command)
+        }
         if (outcome != null && scripts.state.value.lastOutcome == outcome) scripts.clearOutcome()
         val snapshot = read(folder)
         val error = when {
@@ -90,16 +95,18 @@ class GamesRepository(
             folders.firstExisting(folder, listOf(listFile)) != null -> UiText.Res(R.string.games_list_unreadable, listOf(listFile))
             else -> UiText.Res(R.string.games_list_missing, listOf(listFile, profile.name))
         }
+        if (quiet && error != null) AppLog.w(TAG) { "the games list of $folder wasn't made in the background: $outcome" }
         _changes.update { it + 1 }
         return GamesRead(snapshot, error)
     }
 
     /**
-     * Makes [folder]'s games list once for this run of the app (root only), whichever screen or script asks first;
-     * later calls for the folder do nothing. Picker open and Try again call [refresh] instead, on purpose. Null when
-     * nothing ran now; the result also reaches every reader through [changes].
+     * Makes [folder]'s games list once for this run of the app (root only), whichever screen or script asks first,
+     * quietly in the background; later calls for the folder do nothing. Picker open and Try again call [refresh]
+     * instead, on purpose, and show it. Null when nothing ran now; the result also reaches every reader through
+     * [changes].
      */
-    suspend fun makeListOnce(folder: String): GamesRead? = listOnce.run(folder) { refresh(folder) }
+    suspend fun makeListOnce(folder: String): GamesRead? = listOnce.run(folder) { refresh(folder, quiet = true) }
 
     /**
      * Saves [ticked] as [emulator]'s games line in [folder] ([VersionFolders.writeGames]); [listed] is every key the list

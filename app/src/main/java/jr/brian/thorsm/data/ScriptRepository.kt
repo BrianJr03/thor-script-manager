@@ -10,7 +10,7 @@ import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.data.profile.ScriptProfile
-import jr.brian.thorsm.data.root.RootShell
+import jr.brian.thorsm.data.root.RootCommands
 import jr.brian.thorsm.data.script.CommandLines
 import jr.brian.thorsm.data.script.RuntimeProbe
 import jr.brian.thorsm.data.script.StatusFile
@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Everything both screens show about the script. One instance, so the top and bottom screens stay in sync. */
 data class ScriptSnapshot(
@@ -125,7 +126,7 @@ data class ReportText(val folder: String, val text: String, val timeMillis: Long
  * screens so they stay in sync.
  */
 class ScriptRepository(
-    private val root: RootShell,
+    private val root: RootCommands,
     private val folders: VersionFolders,
     private val history: RunHistoryStore,
     private val scope: CoroutineScope,
@@ -135,6 +136,9 @@ class ScriptRepository(
     private val runningCommand = RuntimeProbe.runningCommand(folders.profile.runtime)
     private val commandLock = Mutex()
     private val refreshLock = Mutex()
+
+    /** Quiet commands running or waiting for [commandLock] ([runQuietly]). */
+    private val quietRuns = AtomicInteger(0)
     private var watchJob: Job? = null
 
     /** The script this repository runs. */
@@ -196,8 +200,46 @@ class ScriptRepository(
      * Runs [command] for the version in [folder]. With root it runs right away and returns when the script has written
      * its status. Without root it sets [ScriptSnapshot.manualRun] and watches the status file for the user's run. A
      * start that opens AynRamScript's own window runs in the background and sets [ScriptSnapshot.windowRun] instead.
+     *
+     * While a quiet command ([runQuietly]) has the root shell, this one waits its turn, shown as busy from the start so
+     * the press isn't lost, and runs right after it.
      */
-    suspend fun run(folder: String, command: ScriptCommandSpec): CommandOutcome? = commandLock.withLock {
+    suspend fun run(folder: String, command: ScriptCommandSpec): CommandOutcome? {
+        val waiting = Busy(folder, command).takeIf { quietRuns.get() > 0 }
+        waiting?.let { busy -> _state.update { it.copy(busy = busy, lastOutcome = null) } }
+        try {
+            return runInTurn(folder, command)
+        } finally {
+            // Waited, then didn't go through the root shell after all (no root by then), or was cancelled: not busy.
+            if (waiting != null) _state.update { if (it.busy == waiting) it.copy(busy = null) else it }
+        }
+    }
+
+    /**
+     * Runs [command] for the version in [folder] in the background, root only, with nothing on screen: no busy state, no
+     * run history and no result to show (the games list made when the app starts). Commands the user starts meanwhile
+     * wait their turn ([run]) instead of running beside it, since each command reports through the same status file.
+     * Null without root; a failure is logged and returned.
+     */
+    suspend fun runQuietly(folder: String, command: ScriptCommandSpec): CommandOutcome? {
+        if (!root.isAvailable()) return null
+        quietRuns.incrementAndGet()
+        try {
+            return commandLock.withLock {
+                root.exec(CommandLines.shellLine(profile, command, folders.shellPath(folder))).fold(
+                    onSuccess = { StatusOutcome.of(folder, command, folders.statusOf(folder)) },
+                    onFailure = { e ->
+                        AppLog.w(TAG, e) { "${command.args} failed for $folder (in the background)" }
+                        CommandOutcome.Failed(folder, command, UiText.Res(R.string.error_root_failed, listOf(e.message.orEmpty())))
+                    },
+                )
+            }
+        } finally {
+            quietRuns.decrementAndGet()
+        }
+    }
+
+    private suspend fun runInTurn(folder: String, command: ScriptCommandSpec): CommandOutcome? = commandLock.withLock {
         if (!root.isAvailable()) {
             startManualRun(folder, command)
             return null
