@@ -21,6 +21,7 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.ControlsCard
 import jr.brian.thorsm.ui.components.ThorButton
+import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -34,7 +35,7 @@ fun StorageGate(rootAvailable: Boolean, onGrantWithRoot: () -> Unit, onOpenSetti
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) { first.requestFocusOrLog(TAG) { "the storage screen's first button" } }
     Box(
         modifier.fillMaxSize().background(colors.bg).windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.Center,
@@ -59,3 +60,5 @@ fun StorageGate(rootAvailable: Boolean, onGrantWithRoot: () -> Unit, onOpenSetti
 private fun StorageGatePreview() {
     PreviewSurface { StorageGate(rootAvailable = true, onGrantWithRoot = {}, onOpenSettings = {}) }
 }
+
+private const val TAG = "StorageGate"
