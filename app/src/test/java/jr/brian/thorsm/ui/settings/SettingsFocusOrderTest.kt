@@ -13,7 +13,6 @@ import jr.brian.thorsm.data.update.AppUpdateState
 import jr.brian.thorsm.ui.focus.FocusOrderTestKit
 import jr.brian.thorsm.ui.top.TOP_SCREEN
 import org.junit.Assert.assertEquals
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,7 +67,6 @@ class SettingsFocusOrderTest {
         assertEquals(chips, kit.walk(Key.DirectionRight))
     }
 
-    @Ignore("Fails until #83 lands: Down skips the cards and jumps to Check for updates")
     @Test
     fun downVisitsEveryCardThenCheckForUpdatesLast() {
         showSettings()

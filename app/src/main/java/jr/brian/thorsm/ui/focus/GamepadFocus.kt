@@ -33,6 +33,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
+import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -96,7 +97,9 @@ class FocusedBounds {
     /** Moves focus back to [lastInPane]; false when there's none or it has left the composition. */
     fun returnToPane(): Boolean {
         val r = lastInPane ?: return false
-        return runCatching { r.requestFocus() }.isSuccess
+        return runCatching { r.requestFocus() }
+            .onFailure { AppLog.w(TAG, it) { "cannot return focus to the last control in the pane" } }
+            .isSuccess
     }
 }
 
@@ -198,3 +201,5 @@ fun Modifier.verticalFocusTrap(trapLeft: Boolean = false): Modifier = focusPrope
         }
     }
 }.focusGroup()
+
+private const val TAG = "GamepadFocus"
