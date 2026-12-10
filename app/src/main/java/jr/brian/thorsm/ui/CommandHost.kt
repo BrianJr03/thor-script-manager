@@ -49,17 +49,20 @@ fun CommandDialogs(state: ControlUiState, onIntent: (ControlIntent) -> Unit) {
     state.snapshot.windowRun?.let { run -> WindowRunDialog(run, onStopWaiting = { onIntent(ControlIntent.StopWatching) }) }
 }
 
-/** A root start (8.5 and later) that opened AynRamScript's own window: answer it there while the app waits. */
+/**
+ * A root start (8.5 and later) that opened AynRamScript's own window, which 8.8 and later call the menu ([WindowRun.menu]):
+ * answer it there while the app waits.
+ */
 @Composable
 fun WindowRunDialog(run: WindowRun, onStopWaiting: () -> Unit, modifier: Modifier = Modifier) {
     ThorDialog(
-        title = stringResource(R.string.window_title),
+        title = stringResource(if (run.menu) R.string.menu_title else R.string.window_title),
         confirm = DialogAction(stringResource(R.string.action_stop_waiting), onStopWaiting),
         onDismiss = onStopWaiting,
         modifier = modifier,
     ) {
-        DialogText(stringResource(R.string.window_body, run.folder))
-        DialogText(stringResource(R.string.window_waiting))
+        DialogText(stringResource(if (run.menu) R.string.menu_body else R.string.window_body, run.folder))
+        DialogText(stringResource(if (run.menu) R.string.menu_waiting else R.string.window_waiting))
     }
 }
 
@@ -203,5 +206,13 @@ private fun ManualRunDialogPreview() {
 private fun WindowRunDialogPreview() {
     PreviewSurface {
         WindowRunDialog(WindowRun("8.6-auto", AynRamScriptCommands.START_PLUS, null), onStopWaiting = {})
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun MenuRunDialogPreview() {
+    PreviewSurface {
+        WindowRunDialog(WindowRun("8.8-auto", AynRamScriptCommands.START_PLUS, null, menu = true), onStopWaiting = {})
     }
 }

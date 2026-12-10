@@ -21,6 +21,7 @@ import jr.brian.thorsm.domain.ActiveSource
 import jr.brian.thorsm.domain.ActiveState
 import jr.brian.thorsm.domain.InstalledVersion
 import jr.brian.thorsm.domain.RunRecord
+import jr.brian.thorsm.domain.SkipMenu
 import jr.brian.thorsm.domain.StartAgain
 import jr.brian.thorsm.domain.StartModes
 import kotlinx.coroutines.CoroutineScope
@@ -123,6 +124,8 @@ data class WindowRun(
     val folder: String,
     val command: ScriptCommandSpec,
     val baseline: StatusFile?,
+    /** The version calls its window "the menu" (8.8 and later: it can skip it), so the screens do too. */
+    val menu: Boolean = false,
 )
 
 /**
@@ -217,6 +220,8 @@ class ScriptRepository(
     /** Checks a version's files before each command runs them. */
     private val gate: ScriptFileGate,
     private val scope: CoroutineScope,
+    /** "Start without the menu" from Settings, read at each start. */
+    private val startWithoutMenu: suspend () -> Boolean = { false },
 ) {
     private val resolver = ActiveResolver()
     private val probeCommand = RuntimeProbe.command(folders.profile.runtime)
@@ -354,13 +359,16 @@ class ScriptRepository(
             return null
         }
         val windowFile = profile.windowFile
-        if (command.opensWindow(windowFile != null && folders.firstExisting(folder, listOf(windowFile)) != null)) {
+        val hasWindow = windowFile != null && folders.firstExisting(folder, listOf(windowFile)) != null
+        val extraArgs = skipMenuArgs(folder, command, hasWindow)
+        val skipsWindow = extraArgs.isNotEmpty() || skipsWindowInSettings(folder, command, hasWindow)
+        if (command.opensWindow(hasWindow, skipsWindow)) {
             startWindowRun(folder, command)
             return null
         }
         _state.update { it.copy(busy = Busy(folder, command), lastOutcome = null) }
         val shell = folders.shellPath(folder)
-        val outcome = root.exec(CommandLines.shellLine(profile, command, shell)).fold(
+        val outcome = root.exec(CommandLines.shellLine(profile, command, shell, extraArgs)).fold(
             onSuccess = {
                 history.add(RunRecord(folder, command, System.currentTimeMillis(), viaRoot = true))
                 val status = folders.statusOf(folder)
@@ -376,6 +384,25 @@ class ScriptRepository(
         refresh()
         outcome
     }
+
+    /**
+     * The window-skip argument for a start in [folder] when "Start without the menu" is on and the version takes it
+     * ([SkipMenu.extraArgs]); none otherwise, so an older version starts as it always has.
+     */
+    private suspend fun skipMenuArgs(folder: String, command: ScriptCommandSpec, hasWindow: Boolean): List<String> {
+        val skip = profile.windowSkip
+        if (skip == null || !hasWindow || !command.isStart || !startWithoutMenu()) return emptyList()
+        val args = SkipMenu.extraArgs(skip, command, on = true, supports = folders.takesWindowSkip(folder))
+        if (args.isEmpty()) AppLog.i(TAG) { "$folder doesn't take ${skip.arg}; its start opens the menu" }
+        return args
+    }
+
+    /**
+     * A start in [folder] whose settings file turns the window off (`WINDOW=off`) doesn't wait for the window. Only a
+     * version that knows the setting (it takes the skip argument too) honors it; an older one opens the window anyway.
+     */
+    private suspend fun skipsWindowInSettings(folder: String, command: ScriptCommandSpec, hasWindow: Boolean): Boolean =
+        hasWindow && command.isStart && folders.windowOffInSettings(folder) && folders.takesWindowSkip(folder)
 
     /**
      * [command] didn't run because of [closed]; the screens show why when [banner]: unless the user chose it just now,
@@ -449,7 +476,8 @@ class ScriptRepository(
             return
         }
         AppLog.i(TAG) { "${command.args} for $folder runs in the background while its window is open" }
-        _state.update { it.copy(windowRun = WindowRun(folder, command, baseline), lastOutcome = null) }
+        val run = WindowRun(folder, command, baseline, menu = folders.takesWindowSkip(folder))
+        _state.update { it.copy(windowRun = run, lastOutcome = null) }
         watchJob?.cancel()
         watchJob = scope.launch { watchStatus(folder, command, baseline, viaRoot = true, R.string.error_window_timeout) }
     }

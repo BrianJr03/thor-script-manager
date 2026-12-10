@@ -20,6 +20,7 @@ import jr.brian.thorsm.data.profile.ProfileRegistry
 import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.data.root.RootShell
+import jr.brian.thorsm.data.settings.SettingsStore
 import jr.brian.thorsm.data.snapshots.SnapshotsRepository
 import jr.brian.thorsm.di.AppScope
 import jr.brian.thorsm.di.IoDispatcher
@@ -80,6 +81,7 @@ class ScriptRepositories @Inject constructor(
     root: RootShell,
     github: GitHubReleasesClient,
     trust: TrustPrompts,
+    settings: SettingsStore,
     @IoDispatcher io: CoroutineDispatcher,
     @AppScope scope: CoroutineScope,
 ) {
@@ -92,7 +94,7 @@ class ScriptRepositories @Inject constructor(
         val installer = VersionInstaller(context, github, folders, hashes, io)
         val releases = ReleasesRepository(profile, github, installer, SeenReleases(store, profile.id))
         val gate = ScriptFileGate(profile, hashes, trust) { folder -> withContext(io) { folders.shellPath(folder) } }
-        val scripts = ScriptRepository(root, folders, history, gate, scope)
+        val scripts = ScriptRepository(root, folders, history, gate, scope) { settings.startWithoutMenu(profile.id) }
         val games = if (profile.capabilities.games) GamesRepository(folders, scripts, SeenGames(store, profile.id), root, io) else null
         val snapshots = if (profile.capabilities.snapshots) SnapshotsRepository(folders, scripts, games, root, io) else null
         ProfileServices(profile, folders, history, releases, scripts, games, snapshots, hashes)

@@ -150,6 +150,9 @@
     <string name="window_title">Answer AynRamScript\'s window</string>
     <string name="window_body">Starting %1$s opens AynRamScript\'s own window. Tick the apps to watch, set autostart and press Start there, or press Cancel to leave everything as it is.</string>
     <string name="window_waiting">ThorSM waits for the answer in dropcache_status.txt. If the window gets no answer, the script starts by itself after about 3 minutes with the apps it already watches.</string>
+    <string name="menu_title">Answer AynRamScript\'s menu</string>
+    <string name="menu_body">Starting %1$s opens AynRamScript\'s menu on the top screen. Tick the apps to watch, set autostart and press Start there, or press Cancel to leave everything as it is.</string>
+    <string name="menu_waiting">ThorSM waits for the answer in dropcache_status.txt. If the menu gets no answer, the script starts by itself after about 3 minutes with the apps it already watches. To skip the menu, turn on Start without the menu in Settings.</string>
     <string name="action_stop_waiting">Stop waiting</string>
 
     <!-- A version ThorSM has no record of (copied by hand, or installed before ThorSM checked files): asked once -->
@@ -442,6 +445,8 @@
     <string name="settings_default_package_ram">Match this device\'s RAM</string>
     <string name="settings_start_mode">Start mode</string>
     <string name="settings_start_mode_body">The mode Start runs %1$s in. Plus is the one %1$s recommends. If a version doesn\'t have the chosen mode, Start uses the other one.</string>
+    <string name="settings_start_without_menu">Start without the menu</string>
+    <string name="settings_start_without_menu_body">Start runs %1$s right away with the apps and autostart already saved, instead of opening its menu first. Only versions that support it (8.8 or later) skip the menu, and only when ThorSM starts them with root.</string>
     <string name="settings_live_poll">Live memory refresh</string>
     <string name="settings_live_poll_value">Every %1$d s</string>
     <string name="settings_second_display">Second display</string>

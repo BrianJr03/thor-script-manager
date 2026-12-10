@@ -44,6 +44,30 @@ class CommandLinesTest {
     }
 
     @Test
+    fun `a start that skips the window opens none`() {
+        assertFalse(AynRamScriptCommands.START_PLUS.opensWindow(folderHasWindowFile = true, skipsWindow = true))
+    }
+
+    @Test
+    fun `extra arguments go after the command's own, unquoted`() {
+        assertEquals(
+            "sh '$folder/dropcache_ctl.sh' start plus nowindow",
+            CommandLines.shellLine(profile, AynRamScriptCommands.START_PLUS, folder, listOf("nowindow")),
+        )
+        assertEquals(
+            "sh '$folder/dropcache_ctl.sh' start nowindow",
+            CommandLines.shellLine(profile, AynRamScriptCommands.START, folder, listOf("nowindow")),
+        )
+    }
+
+    @Test
+    fun `an unsafe extra argument is refused`() {
+        listOf("nowindow; reboot", "-rf", "", "..").forEach { arg ->
+            assertTrue(arg, runCatching { CommandLines.shellLine(profile, AynRamScriptCommands.START, folder, listOf(arg)) }.isFailure)
+        }
+    }
+
+    @Test
     fun `the line uses the profile's entry script`() {
         val other = profile.copy(entry = "ctl.sh")
         assertEquals("sh '$folder/ctl.sh' stop", CommandLines.shellLine(other, AynRamScriptCommands.STOP, folder))

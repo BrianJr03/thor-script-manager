@@ -1,5 +1,6 @@
 package jr.brian.thorsm.data.settings
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import jr.brian.thorsm.data.profile.ActiveProfileStore
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
@@ -43,6 +44,24 @@ class StartModeSettingTest {
 
             settings.setStartMode(StartMode.PLUS, ayn)
             assertEquals(StartMode.PLUS, settings.startMode(ayn).first())
+        }
+    }
+
+    @Test
+    fun `Start without the menu is on until turned off, per script`() {
+        TestDataStores.use(storeFile()) { store, scope ->
+            val settings = SettingsStore(store, ActiveProfileStore(store, registry, scope))
+            assertEquals(true, settings.startWithoutMenu(ayn))
+            assertEquals(true, settings.settingsFor(ayn).first().startWithoutMenu)
+
+            settings.setStartWithoutMenu(false, ayn)
+            assertEquals(false, settings.startWithoutMenu(ayn))
+            assertEquals(false, settings.settingsFor(ayn).first().startWithoutMenu)
+            assertEquals(true, settings.startWithoutMenu(save))
+            assertEquals(false, store.data.first()[booleanPreferencesKey("aynramscript/start_without_menu")])
+
+            settings.setStartWithoutMenu(true, ayn)
+            assertEquals(true, settings.startWithoutMenu(ayn))
         }
     }
 

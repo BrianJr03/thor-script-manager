@@ -82,4 +82,6 @@ val AynRamScriptProfile = ScriptProfile(
         AynRamScriptCommands.APPS, AynRamScriptCommands.AUTOSTART_ON, AynRamScriptCommands.AUTOSTART_OFF,
         AynRamScriptCommands.UNINSTALL,
     ),
+    // 8.8 and later: `start [plus] nowindow`, or WINDOW=off in dropcache.conf.
+    windowSkip = WindowSkip(arg = "nowindow", confKey = "WINDOW", confOff = "off"),
 )

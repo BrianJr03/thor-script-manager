@@ -50,6 +50,12 @@ object ProfileValidator {
         name("report file", profile.reportFile)
         name("apps list file", profile.appsListFile)
         name("window file", profile.windowFile)
+        profile.windowSkip?.let {
+            name("window skip argument", it.arg)
+            word("window skip key", it.confKey, CONFIG_KEY)
+            word("window skip value", it.confOff)
+            if (profile.windowFile == null) add("${profile.id}: window skip without a window file")
+        }
         profile.watchList?.let {
             word("watch list key", it.enabledKey, CONFIG_KEY)
             word("watch list prefix", it.itemPrefix, CONFIG_KEY)

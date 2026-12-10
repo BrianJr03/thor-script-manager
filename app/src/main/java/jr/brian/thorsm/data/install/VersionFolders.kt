@@ -15,6 +15,7 @@ import jr.brian.thorsm.data.profile.StatusFormat
 import jr.brian.thorsm.data.script.StatusFile
 import jr.brian.thorsm.data.script.releasePackage
 import jr.brian.thorsm.domain.InstalledVersion
+import jr.brian.thorsm.domain.SkipMenu
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -126,6 +127,16 @@ class VersionFolders(
             Unit
         }
     }
+
+    /** [folder]'s control script takes the argument that skips the script's window ([SkipMenu.supported]). */
+    suspend fun takesWindowSkip(folder: String): Boolean {
+        val skip = profile.windowSkip ?: return false
+        return SkipMenu.supported(skip, readFile(folder, profile.entry))
+    }
+
+    /** [folder]'s settings file turns the script's window off for every start ([SkipMenu.offInSettings]). */
+    suspend fun windowOffInSettings(folder: String): Boolean =
+        SkipMenu.offInSettings(profile.windowSkip, config?.let { readFile(folder, it.file) })
 
     /** The apps in [folder]'s dropcache.conf, or the script's default when it has no APPS line. */
     suspend fun watchedApps(folder: String): List<String> =
