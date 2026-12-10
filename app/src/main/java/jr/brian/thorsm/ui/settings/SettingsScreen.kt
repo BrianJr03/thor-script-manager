@@ -94,7 +94,7 @@ fun SettingsScreen(
             ThorButton(stringResource(R.string.action_refresh), { onIntent(SettingsIntent.Refresh) }, Modifier.testTag(SettingsTags.REFRESH))
         }
         AppUpdateCard(updateState, canInstallUpdates, onUpdateIntent)
-        InfoCard {
+        InfoCard(focusable = false) {
             Text(stringResource(R.string.settings_about), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
             Text(
                 stringResource(R.string.settings_about_body, snapshot.profile.name, snapshot.profile.repo),

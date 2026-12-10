@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+- Pressing down no longer skips options and jumps to the bottom of a page.
+- A button that turns itself off while you're on it, like Check for updates, keeps the controller focus.
+
 ## [1.5.0] - 2026-12-09
 
 ### Added
