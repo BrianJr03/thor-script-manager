@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
     /** A place to open from outside (a release alert opens its script's page in Browse); cleared once shown. */
     private var request by mutableStateOf<SectionRequest?>(null)
 
-    /** Debug builds: bumped by [EXTRA_DEBUG_TOUR] to start the onboarding tour (Replay lands with the real steps). */
+    /** Debug builds: bumped by [EXTRA_DEBUG_TOUR] to start the onboarding tour, like Replay tour in Settings. */
     private var debugTourRequests by mutableIntStateOf(0)
 
     /** Right-stick scrolling for long text (release notes); fed by [dispatchGenericMotionEvent]. */
@@ -153,6 +153,7 @@ class MainActivity : ComponentActivity() {
                                     tourActive = tourState.running,
                                     tourSection = tourState.currentStep?.section,
                                     focusTracker = focusTracker,
+                                    onReplayTour = { tour.onIntent(TourIntent.Start) },
                                 )
                             }
                         }

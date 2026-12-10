@@ -87,7 +87,7 @@ import jr.brian.thorsm.ui.update.AppUpdateViewModel
  *
  * While the onboarding tour runs ([tourActive]) the screen shows [tourSection] when the step names one; when the tour
  * ends it goes back to the section it was on and puts focus back where it was (the rail item, or the section's last
- * used control).
+ * used control). [onReplayTour] starts the tour again (Settings' Replay tour).
  *
  * [focusTracker] is the activity's, so dialogs hosted beside this screen (the update dialog, the trust prompt) can give
  * focus back to the control that opened them.
@@ -104,6 +104,7 @@ fun TopScreen(
     tourActive: Boolean = false,
     tourSection: TopSection? = null,
     focusTracker: FocusedBounds = remember { FocusedBounds() },
+    onReplayTour: () -> Unit = {},
 ) {
     val switcherVm: ScriptSwitcherViewModel = hiltViewModel()
     // Browse keeps its own script (the one whose page is open), separate from the active one.
@@ -221,7 +222,9 @@ fun TopScreen(
         if (!back.inPane || !focusPane()) runCatching { railFocus.getValue(back.section).requestFocus() }
     }
     LaunchedEffect(tourActive, tourSection) {
-        if (tourActive) tourSection?.let(::go)
+        if (!tourActive || tourSection == null) return@LaunchedEffect
+        tourReturn?.let { if (tourSection != it.section) tourReturn = it.copy(left = true) }
+        go(tourSection)
     }
 
     CompositionLocalProvider(LocalFocusedBounds provides tracker, LocalFocusKeys provides sectionFocus.keys) {
@@ -268,7 +271,7 @@ fun TopScreen(
                             ScriptSwitcherPill(
                                 option,
                                 onOpen = { switcherVm.onIntent(ScriptSwitcherIntent.Open) },
-                                modifier = pillModifier,
+                                modifier = pillModifier.tourTarget(TourSpot.SWITCHER),
                                 othersRunning = switcher.othersRunning,
                             )
                         }
@@ -303,11 +306,15 @@ fun TopScreen(
                             go(TopSection.BROWSE)
                         },
                         onOpenAllFilesSettings = onOpenAllFilesSettings,
+                        onReplayTour = onReplayTour,
                     )
                 }
             }
             if (singleScreen) {
-                ControlPanelRoute(Modifier.width(ThorSmTheme.spacing.sidePanelWidth).fillMaxHeight(), inline = true)
+                ControlPanelRoute(
+                    Modifier.width(ThorSmTheme.spacing.sidePanelWidth).fillMaxHeight().tourTarget(TourSpot.PANEL),
+                    inline = true,
+                )
             }
         }
     }
@@ -330,6 +337,7 @@ private fun SectionsHost(
     onLeaveLeft: () -> Unit,
     onOpenBrowse: () -> Unit,
     onOpenAllFilesSettings: () -> Unit,
+    onReplayTour: () -> Unit,
 ) {
     // Only the current section is composed, with no transition: during even a zero-length NavHost transition both
     // sections drew for a frame, so titles overlapped. The view models belong to the activity, so a section shows its
@@ -407,6 +415,7 @@ private fun SectionsHost(
                     canInstallUpdates = updates.canInstall,
                     onUpdateIntent = updates::onIntent,
                     onLeaveLeft = onLeaveLeft,
+                    onReplayTour = onReplayTour,
                 )
             }
         }

@@ -1,7 +1,10 @@
 package jr.brian.thorsm.ui.onboarding
 
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -9,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
@@ -28,6 +32,10 @@ class TourTargets {
     private val nodes = mutableStateMapOf<Any, Pair<TourSpot, Rect>>()
 
     var paneBounds: Rect? by mutableStateOf(null)
+        internal set
+
+    /** The spot the shown step lights, or null (no spot, or the tour is hidden). Set by the tour host. */
+    var lit: TourSpot? by mutableStateOf(null)
         internal set
 
     /** The joined bounds of every node marked [spot], or null when none is on screen. */
@@ -60,14 +68,28 @@ class TourTargets {
 /** Provided only while the tour runs, so [tourTarget] and [tourPane] cost nothing otherwise. */
 val LocalTourTargets = staticCompositionLocalOf<TourTargets?> { null }
 
-/** Marks this element as (part of) [spot] for the tour's spotlight. */
+/**
+ * Marks this element as (part of) [spot] for the tour's spotlight. With [scrollTo] the element scrolls into view when
+ * its step shows, so a target further down a section (Settings' Replay card) is lit rather than skipped. Use it on one
+ * node per spot: the first one, when the spot joins a header and its cards.
+ */
 @Composable
-fun Modifier.tourTarget(spot: TourSpot): Modifier {
+fun Modifier.tourTarget(spot: TourSpot, scrollTo: Boolean = false): Modifier {
     val targets = LocalTourTargets.current ?: return this
     val token = remember { Any() }
     DisposableEffect(targets, spot) { onDispose { targets.remove(token) } }
     // Unclipped bounds: a card scrolled partly out of the pane still reports where it really is.
-    return onGloballyPositioned { targets.put(token, spot, Rect(it.positionInRoot(), it.size.toSize())) }
+    val marked = onGloballyPositioned { targets.put(token, spot, Rect(it.positionInRoot(), it.size.toSize())) }
+    if (!scrollTo) return marked
+    val requester = remember { BringIntoViewRequester() }
+    val shown = targets.lit == spot
+    LaunchedEffect(shown) {
+        if (!shown) return@LaunchedEffect
+        // A frame first: the step's section may have only just been composed.
+        withFrameNanos { }
+        requester.bringIntoView()
+    }
+    return marked.bringIntoViewRequester(requester)
 }
 
 /** Marks this element as the scrolling content pane, the area in-pane spots ([TourSpot.inPane]) are clipped to. */

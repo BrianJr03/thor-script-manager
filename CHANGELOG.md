@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- A short tour shows you around ThorSM the first time you open it; replay it any time from Settings.
+
 ### Fixed
 - Pressing down no longer skips options and jumps to the bottom of a page.
 - A button that turns itself off while you're on it, like Check for updates, keeps the controller focus.

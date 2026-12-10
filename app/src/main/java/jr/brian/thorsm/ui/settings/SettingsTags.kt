@@ -26,6 +26,7 @@ object SettingsTags {
     const val REFRESH = "$BUTTON.refresh"
     const val CHECK_FOR_UPDATES = "$BUTTON.check_for_updates"
     const val INSTALL_UPDATE = "$BUTTON.install_update"
+    const val REPLAY_TOUR = "$BUTTON.replay_tour"
 
     private fun onOff(on: Boolean) = if (on) "on" else "off"
 }

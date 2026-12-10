@@ -11,6 +11,18 @@ import jr.brian.thorsm.ui.top.TopSection
 enum class TourSpot(val inPane: Boolean) {
     /** The section rail, switcher included. */
     RAIL(inPane = false),
+
+    /** The script switcher pill at the top of the rail (only with more than one script). */
+    SWITCHER(inPane = false),
+
+    /** The control panel beside the content (single-screen devices only; on the Thor it is on the bottom screen). */
+    PANEL(inPane = false),
+
+    /** The Tools section's header and tool cards. */
+    TOOLS(inPane = true),
+
+    /** The Replay tour card in Settings. */
+    REPLAY_TOUR(inPane = true),
 }
 
 /** One line of a step's controls legend: a gamepad glyph ("A", "L1/R1") and what it does. */
@@ -31,8 +43,8 @@ data class TourStep(
 )
 
 /**
- * The tour's steps. A placeholder pair for now, enough to exercise the machinery (a centered step, then the rail):
- * the real steps and their strings replace it, and only then does [TOUR_AUTO_START] turn on.
+ * The tour's steps: a centered welcome, the rail, the switcher, the control panel (explained in words on the Thor, where
+ * it is on the bottom screen), Tools, and Settings, where the tour can be replayed.
  */
 val TOUR_STEPS: List<TourStep> = listOf(
     TourStep(null, null, R.string.tour_welcome_title, R.string.tour_welcome_body),
@@ -43,6 +55,10 @@ val TOUR_STEPS: List<TourStep> = listOf(
             TourControl(R.string.glyph_y, R.string.hint_fullscreen),
         ),
     ),
+    TourStep(null, TourSpot.SWITCHER, R.string.tour_switcher_title, R.string.tour_switcher_body),
+    TourStep(null, TourSpot.PANEL, R.string.tour_panel_title, R.string.tour_panel_body),
+    TourStep(TopSection.TOOLS, TourSpot.TOOLS, R.string.tour_tools_title, R.string.tour_tools_body),
+    TourStep(TopSection.SETTINGS, TourSpot.REPLAY_TOUR, R.string.tour_settings_title, R.string.tour_settings_body),
 )
 
 /** The step after [step] in a tour of [count] steps, or null when the tour ends there. */

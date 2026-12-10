@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import jr.brian.thorsm.ui.top.TopSection
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -25,8 +26,46 @@ class TourStepsTest {
     }
 
     @Test
-    fun `the placeholder tour lights the rail`() {
-        assertTrue(TOUR_STEPS.any { it.spot == TourSpot.RAIL })
+    fun `the tour is short`() {
+        assertTrue(TOUR_STEPS.size in 5..6)
+    }
+
+    @Test
+    fun `every step has its own title and body`() {
+        for (step in TOUR_STEPS) {
+            assertNotEquals(0, step.titleRes)
+            assertNotEquals(0, step.bodyRes)
+            step.controls.forEach {
+                assertNotEquals(0, it.glyphRes)
+                assertNotEquals(0, it.labelRes)
+            }
+        }
+        assertEquals(TOUR_STEPS.size, TOUR_STEPS.map { it.titleRes }.distinct().size)
+        assertEquals(TOUR_STEPS.size, TOUR_STEPS.map { it.bodyRes }.distinct().size)
+    }
+
+    @Test
+    fun `the tour lights the rail, the switcher, the panel, Tools and Replay`() {
+        assertEquals(
+            listOf(TourSpot.RAIL, TourSpot.SWITCHER, TourSpot.PANEL, TourSpot.TOOLS, TourSpot.REPLAY_TOUR),
+            TOUR_STEPS.mapNotNull { it.spot },
+        )
+    }
+
+    @Test
+    fun `an in-pane spot comes with the section it lives in`() {
+        val home = mapOf(TourSpot.TOOLS to TopSection.TOOLS, TourSpot.REPLAY_TOUR to TopSection.SETTINGS)
+        for (step in TOUR_STEPS) {
+            val spot = step.spot ?: continue
+            if (spot.inPane) assertEquals(home.getValue(spot), step.section)
+        }
+    }
+
+    @Test
+    fun `the tour ends in Settings on Replay`() {
+        val last = TOUR_STEPS.last()
+        assertEquals(TopSection.SETTINGS, last.section)
+        assertEquals(TourSpot.REPLAY_TOUR, last.spot)
     }
 
     @Test
@@ -80,6 +119,13 @@ class TourStepsTest {
     }
 
     @Test
+    fun `a spot on the right edge puts the callout to its left`() {
+        val panel = Rect(900f, 0f, 1280f, 720f)
+        val placement = placeCallout(panel, inPane = false, layer = layer, callout = callout, metrics = metrics)
+        assertEquals(900f - 16f - 420f, placement.callout.x)
+    }
+
+    @Test
     fun `a pane spot with room below puts the callout under it`() {
         val card = Rect(400f, 100f, 800f, 200f)
         val placement = placeCallout(card, inPane = true, layer = layer, callout = callout, metrics = metrics)
@@ -102,6 +148,18 @@ class TourStepsTest {
         val hole = assertNotNullAndGet(placement.hole)
         assertEquals(720f - 16f - 200f - 16f, hole.bottom)
         assertEquals(hole.bottom + 16f, placement.callout.y)
+    }
+
+    @Test
+    fun `a pane spot low on the screen is cut at the top so the callout fits above it`() {
+        // A tall callout (large font): room neither above nor below the card, nor under a card cut at the bottom.
+        val card = Rect(400f, 300f, 800f, 700f)
+        val tall = Size(420f, 400f)
+        val placement = placeCallout(card, inPane = true, layer = layer, callout = tall, metrics = metrics)
+        val hole = assertNotNullAndGet(placement.hole)
+        assertEquals(16f + 400f + 16f, hole.top)
+        assertEquals(700f, hole.bottom)
+        assertEquals(16f, placement.callout.y)
     }
 
     @Test

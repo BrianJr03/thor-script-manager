@@ -54,6 +54,8 @@ import jr.brian.thorsm.ui.components.InfoCard
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.components.sectionHints
+import jr.brian.thorsm.ui.onboarding.TourSpot
+import jr.brian.thorsm.ui.onboarding.tourTarget
 import jr.brian.thorsm.ui.snapshots.SnapshotsCard
 import jr.brian.thorsm.ui.snapshots.SnapshotsIntent
 import jr.brian.thorsm.ui.snapshots.SnapshotsPane
@@ -154,6 +156,7 @@ private fun ToolsHome(
     SectionPane(onLeaveLeft, sectionHints(), modifier) {
         SectionHeader(
             stringResource(R.string.tools_title),
+            Modifier.tourTarget(TourSpot.TOOLS, scrollTo = true),
             subtitle = folder?.let { stringResource(R.string.tools_subtitle, it) } ?: stringResource(R.string.tools_no_version),
         )
         control.snapshot.lastOutcome?.let { OutcomeBanner(it, control.appNames, onDismiss = { onControl(ControlIntent.DismissOutcome) }) }
@@ -164,7 +167,10 @@ private fun ToolsHome(
             }
         }
         if (capabilities.watchedApps) {
-            WatchedAppsCard(state.watched, enabled = folder != null && !busy, onOpen = { onIntent(ToolsIntent.OpenApps) }, openButton = buttons.apps)
+            WatchedAppsCard(
+                state.watched, enabled = folder != null && !busy, onOpen = { onIntent(ToolsIntent.OpenApps) }, openButton = buttons.apps,
+                modifier = Modifier.tourTarget(TourSpot.TOOLS),
+            )
         }
         if (capabilities.watchedEmulators) {
             WatchedEmulatorsCard(
@@ -176,12 +182,14 @@ private fun ToolsHome(
                 openButton = buttons.emulators,
                 games = state.gamesOverview,
                 onGamesIntent = onIntent,
+                modifier = Modifier.tourTarget(TourSpot.TOOLS),
             )
         }
         if (snapshots.available) {
             SnapshotsCard(
                 snapshots, state.snapshot.profile.name, enabled = folder != null && !busy,
                 onOpen = { onSnapshotsIntent(SnapshotsIntent.Open) }, openButton = buttons.snapshots,
+                modifier = Modifier.tourTarget(TourSpot.TOOLS),
             )
         }
         val reportFile = state.snapshot.profile.reportFile
@@ -193,6 +201,7 @@ private fun ToolsHome(
                 onReport = { onIntent(ToolsIntent.RunReport) },
                 onView = { onIntent(ToolsIntent.OpenReport) },
                 reportButton = buttons.report,
+                modifier = Modifier.tourTarget(TourSpot.TOOLS),
             )
         }
     }

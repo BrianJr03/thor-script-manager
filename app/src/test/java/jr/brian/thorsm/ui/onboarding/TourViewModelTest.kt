@@ -150,6 +150,37 @@ class TourViewModelTest {
     }
 
     @Test
+    fun `an auto tour finished with Done never starts on its own again`() = autoTourOnceThen(TourIntent.Finish)
+
+    @Test
+    fun `an auto tour skipped with Y never starts on its own again`() = autoTourOnceThen(TourIntent.Skip)
+
+    @Test
+    fun `an auto tour closed with B on its first step never starts on its own again`() = autoTourOnceThen(TourIntent.Back)
+
+    /**
+     * First launch: the tour starts on its own and [end] closes it. The next launch, a new view model on the same
+     * store, it stays put.
+     */
+    private fun autoTourOnceThen(end: TourIntent) = runTest(dispatcher) {
+        val store = OnboardingStore(InMemoryPreferences())
+        val first = TourViewModel(store, autoStart = true)
+        advanceUntilIdle()
+        first.onIntent(TourIntent.GateChanged(open))
+        assertEquals(0, first.state.value.stepIndex)
+        first.onIntent(end)
+        assertFalse(first.state.value.running)
+        advanceUntilIdle()
+        assertTrue(store.tourSeen.first())
+
+        val next = TourViewModel(store, autoStart = true)
+        advanceUntilIdle()
+        next.onIntent(TourIntent.GateChanged(open))
+        assertFalse(next.state.value.running)
+        assertEquals(true, next.state.value.seen)
+    }
+
+    @Test
     fun `next and skip do nothing when the tour isn't running`() = withVm { vm, store ->
         vm.onIntent(TourIntent.Next)
         vm.onIntent(TourIntent.Skip)

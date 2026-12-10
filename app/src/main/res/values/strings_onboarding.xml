@@ -3,15 +3,28 @@
     <!-- Onboarding tour: the callout's buttons and step count. -->
     <string name="tour_next">Next</string>
     <string name="tour_back">Back</string>
-    <string name="tour_skip">Skip tour</string>
+    <string name="tour_skip">Skip</string>
     <string name="tour_done">Done</string>
     <string name="tour_close">Close</string>
     <string name="tour_step_count">Step %1$d of %2$d</string>
 
-    <!-- Placeholder steps that exercise the tour; the real steps replace them. -->
+    <!-- The tour's steps, in order. -->
     <string name="tour_welcome_title">Welcome to ThorSM</string>
-    <string name="tour_welcome_body">A quick look around. Press A for the next step, B to go back, or Y to skip.</string>
+    <string name="tour_welcome_body">ThorSM installs, runs and explains the root scripts on your Thor. Here\'s a quick look around.</string>
     <string name="tour_rail_title">Sections</string>
-    <string name="tour_rail_body">Every part of ThorSM has a section here. Pick one with the D-pad and press A to open it.</string>
-    <string name="tour_rail_control_sections">Step through the sections</string>
+    <string name="tour_rail_body">Each part of ThorSM has a section here. Move with the D-pad and press A to open one.</string>
+    <string name="tour_rail_control_sections">Previous or next section</string>
+    <string name="tour_switcher_title">Your script</string>
+    <string name="tour_switcher_body">ThorSM shows one script at a time, and the dot shows whether it\'s running. Press A here to switch scripts.</string>
+    <string name="tour_panel_title">Control panel</string>
+    <string name="tour_panel_body">The bottom screen has a control panel for the active script, with its state and big buttons to start and stop it. With only one screen, it sits on the right.</string>
+    <string name="tour_tools_title">Extras for your script</string>
+    <string name="tour_tools_body">Choose which apps or emulators the script watches, browse save snapshots and run its report. What\'s here depends on the script.</string>
+    <string name="tour_settings_title">Replay this tour</string>
+    <string name="tour_settings_body">Settings has options for ThorSM and the active script. Come back here to take this tour again any time.</string>
+
+    <!-- The Replay tour card in Settings. -->
+    <string name="settings_tour">Tour</string>
+    <string name="settings_tour_body">A quick look around ThorSM and its controls.</string>
+    <string name="settings_replay_tour">Replay tour</string>
 </resources>
