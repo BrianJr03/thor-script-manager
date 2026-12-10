@@ -50,6 +50,8 @@ data class ScriptProfile(
     val watchList: WatchListSpec?,
     /** Per watch-list item, which of its games the script backs up (SaveScript's `GAMES_<id>` lines). */
     val games: GamesSpec?,
+    /** The snapshots the script keeps and can put back (SaveScript's `list` and `restore`). */
+    val snapshots: SnapshotsSpec?,
     /** Written by the report command. */
     val reportFile: String?,
     /** Written by the apps command: the installed packages, for the watched-apps picker. */
@@ -98,6 +100,13 @@ data class ScriptProfile(
     /** [spec]'s list command, when this profile has it as a list command with an output file. */
     fun gamesCommand(spec: GamesSpec): ScriptCommandSpec? =
         command(spec.commandId)?.takeIf { it.kind == CommandKind.LIST && it.outputFile != null }
+
+    /** [spec]'s list command, when this profile has it as a list command with an output file. */
+    fun snapshotsListCommand(spec: SnapshotsSpec): ScriptCommandSpec? =
+        command(spec.listCommandId)?.takeIf { it.kind == CommandKind.LIST && it.outputFile != null }
+
+    /** [spec]'s restore command, when this profile has it as a restore command. */
+    fun restoreCommand(spec: SnapshotsSpec): ScriptCommandSpec? = command(spec.restoreCommandId)?.takeIf { it.kind == CommandKind.RESTORE }
 
     /** The toggle command that turns its setting [on] or off. */
     fun toggleCommand(on: Boolean): ScriptCommandSpec? =
@@ -153,6 +162,19 @@ data class WatchListSpec(
  * of that item is backed up. [sharedKey] is the unit that holds an item's shared system data rather than one game.
  */
 data class GamesSpec(val commandId: String, val keyPrefix: String, val sharedKey: String)
+
+/**
+ * The snapshots a script keeps: the [listCommandId] list command writes one line per snapshot to its output file, and
+ * the [restoreCommandId] restore command puts one back, given the watch-list item and the snapshot after its args
+ * (`restore <emulator> <snapshot>`). [destKey] in the settings file names the folder that holds them ([defaultDest]
+ * without it), one folder per item, each snapshot with a header file next to it.
+ */
+data class SnapshotsSpec(
+    val listCommandId: String,
+    val restoreCommandId: String,
+    val destKey: String,
+    val defaultDest: String,
+)
 
 /** A `KEY=value` line in one of the script's files, e.g. `VERSION=` in dropcache_body.sh. */
 data class KeyedValue(val file: String, val key: String)

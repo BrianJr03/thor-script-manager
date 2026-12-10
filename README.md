@@ -67,12 +67,12 @@ content pane. The rail only shows the sections the active script can use.
 
 | Section | What it does |
 |---|---|
-| Active | The active script's controls (AynRamScript: Start plus, Start, Stop, Autostart on/off; SaveScript: Start, Stop, Back up, Autostart on/off), then the active version, the one that ran last, running state, process and autostart. For AynRamScript also the watched apps (Choose apps), the mode (plus/basic) and a live memory strip; for SaveScript the watched emulators (Choose emulators, and each one's games). |
+| Active | The active script's controls (AynRamScript: Start plus, Start, Stop, Autostart on/off; SaveScript: Start, Stop, Back up, Autostart on/off), then the active version, the one that ran last, running state, process and autostart. For AynRamScript also the watched apps (Choose apps), the mode (plus/basic) and a live memory strip; for SaveScript the watched emulators (Choose emulators, and each one's games) and Snapshots (browse and restore). |
 | Browse | Every script ThorSM supports (AynRamScript, SaveScript): what it does, its repo, the latest release, what's installed, whether an update is out and whether it runs. A opens its page: installed version folders and the GitHub releases with date and notes. A on a release shows its full notes (they scroll with touch or the right stick) and installs it with the package you pick. Install a release and package, start a version, delete a folder, or Make active. Opening a page doesn't switch scripts. |
 | Code | Any installed version's scripts, a line at a time: the launcher, the control script, the files the running copy is made from, and the settings example. The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
 | Performance | AynRamScript only. Its log split into sessions. Charts over time for free memory, file cache, memory pressure and free memory outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
 | Settings | Package to install by default (for scripts with packages), live memory refresh rate, second display on/off, new release notifications for the active script, root and storage status, install folder, app updates. |
-| Tools | The watched-apps picker (AynRamScript), the watched-emulators and games pickers (SaveScript) and Report: runs the script's report, shows it, Share. |
+| Tools | The watched-apps picker (AynRamScript), the watched-emulators and games pickers and Snapshots (SaveScript) and Report: runs the script's report, shows it, Share. |
 | Uninstall | What uninstalling the active script does, and the button for it (after a confirmation). Version folders stay. |
 
 **Bottom screen** (the first non-zero display): a compact control panel for the active script, with its running
@@ -240,7 +240,7 @@ never deletes it; the version folders are subfolders next to its files.
 [SaveScript](https://github.com/BrianJr03/save-script) keeps versioned backups of emulator saves. Its
 [README](https://github.com/BrianJr03/save-script#readme) has the details: emulators, settings, where snapshots go,
 how long they're kept, and restore. Commands:
-`savescript_ctl.sh start|stop|now all|report|list|games all|autostart on|off|uninstall`.
+`savescript_ctl.sh start|stop|now all|report|list|games all|restore <emu> <id>|autostart on|off|uninstall`.
 
 - **Snapshots.** A snapshot is a dated archive of an emulator's save files on disk (memory cards, SRAM, PSP save data
   and similar). Snapshots are small and keep working across emulator updates. Save states are left out unless you
@@ -268,8 +268,12 @@ how long they're kept, and restore. Commands:
 - **Report** (in Tools) writes `savescript_report.txt`: settings, tools, save folders and the log.
 - **Uninstall** stops the watcher, turns autostart off and removes the running copy. Your snapshots and version
   folders stay.
-- **Coming to ThorSM:** restoring a snapshot, and a browser for your snapshots. Until then, see SaveScript's README
-  for restoring by hand.
+- **Snapshots** (Browse snapshots, in Active or Tools) restores a backup: pick an emulator, then one of its
+  snapshots, newest first, with its date, size, files, the emulator's version, the games it holds and badges
+  (Pre-restore, Close, Interval, States). ThorSM has SaveScript write `savescript_list.txt` with `list` (root) and
+  reads each snapshot's `.meta` header as data. Restore asks first (focus starts on Cancel), then runs
+  `restore <emu> <id>`: SaveScript checks the snapshot, closes the emulator, keeps your current files in a
+  pre-restore snapshot and copies the snapshot back. On the Thor the bottom screen shows the focused snapshot.
 
 Its settings live in `savescript.conf` in the version folder; without one, the values in `savescript.conf.example`
 apply. The first save in Watched emulators creates `savescript.conf` as a copy of the example, comments and all, with

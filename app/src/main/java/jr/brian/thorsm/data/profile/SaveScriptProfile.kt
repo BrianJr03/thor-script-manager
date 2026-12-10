@@ -18,6 +18,16 @@ object SaveScriptCommands {
      * for the games picker. No launcher ships for it.
      */
     val GAMES = ScriptCommandSpec("GAMES", "games all", emptyList(), CommandKind.LIST, outputFile = "savescript_games.txt")
+
+    /**
+     * Puts a snapshot back: `restore <emu> <id>`, with the two values added by [restore]. SaveScript checks the snapshot
+     * against its manifest, closes the emulator, keeps the current files in a pre-restore snapshot, then copies. No
+     * launcher ships for it.
+     */
+    val RESTORE = ScriptCommandSpec("RESTORE", "restore", emptyList(), CommandKind.RESTORE)
+
+    /** [RESTORE] for [emulator]'s snapshot [snapshot]; null when either isn't a safe id (see [ScriptCommandSpec.withValues]). */
+    fun restore(emulator: String, snapshot: String): ScriptCommandSpec? = RESTORE.withValues(listOf(emulator, snapshot))
     val AUTOSTART_ON = ScriptCommandSpec(
         "AUTOSTART_ON", "autostart on", listOf("savescript_autostart_on.sh"), CommandKind.TOGGLE, turnsOn = true,
     )
@@ -63,6 +73,14 @@ val SaveScriptProfile = ScriptProfile(
     watchList = WatchListSpec(enabledKey = "ENABLED", itemPrefix = "EMU_", emptyMeansAll = true),
     // `GAMES_retroarch="Pokemon Emerald (USA)|_shared"` picks the emulator's games; without the line none are backed up.
     games = GamesSpec(commandId = SaveScriptCommands.GAMES.id, keyPrefix = "GAMES_", sharedKey = "_shared"),
+    // `list` writes savescript_list.txt; snapshots live in DEST (default /sdcard/SaveBackups) as <emu>/<id>.tar.gz or a
+    // folder, each with <emu>/<id>.meta.
+    snapshots = SnapshotsSpec(
+        listCommandId = SaveScriptCommands.LIST.id,
+        restoreCommandId = SaveScriptCommands.RESTORE.id,
+        destKey = "DEST",
+        defaultDest = "/sdcard/SaveBackups",
+    ),
     reportFile = "savescript_report.txt",
     appsListFile = null,
     windowFile = null,
@@ -83,7 +101,7 @@ val SaveScriptProfile = ScriptProfile(
     ),
     commands = listOf(
         SaveScriptCommands.START, SaveScriptCommands.STOP, SaveScriptCommands.BACKUP_NOW, SaveScriptCommands.REPORT,
-        SaveScriptCommands.LIST, SaveScriptCommands.GAMES, SaveScriptCommands.AUTOSTART_ON,
+        SaveScriptCommands.LIST, SaveScriptCommands.GAMES, SaveScriptCommands.RESTORE, SaveScriptCommands.AUTOSTART_ON,
         SaveScriptCommands.AUTOSTART_OFF, SaveScriptCommands.UNINSTALL,
     ),
 )

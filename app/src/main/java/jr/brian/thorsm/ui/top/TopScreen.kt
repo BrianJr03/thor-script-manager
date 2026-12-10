@@ -61,6 +61,7 @@ import jr.brian.thorsm.ui.performance.PerformanceViewModel
 import jr.brian.thorsm.ui.profileViewModel
 import jr.brian.thorsm.ui.settings.SettingsScreen
 import jr.brian.thorsm.ui.settings.SettingsViewModel
+import jr.brian.thorsm.ui.snapshots.SnapshotsViewModel
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.tools.LocalDetailsOnBottomScreen
 import jr.brian.thorsm.ui.tools.ToolsScreen
@@ -244,7 +245,7 @@ fun TopScreen(
                 CompositionLocalProvider(
                     LocalInContentPane provides true,
                     LocalFullscreen provides fullscreen,
-                    // The games picker's details go where Code's explanations go.
+                    // The games picker's and the snapshot browser's details go where Code's explanations go.
                     LocalDetailsOnBottomScreen provides !inlineExplanation,
                 ) {
                     SectionsHost(
@@ -300,8 +301,10 @@ private fun SectionsHost(
             TopSection.ACTIVE -> {
                 val vm = profileViewModel<ControlViewModel, ControlViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
                 val tools = profileViewModel<ToolsViewModel, ToolsViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
+                val snapshots = profileViewModel<SnapshotsViewModel, SnapshotsViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 val toolsState by tools.state.collectAsStateWithLifecycle()
+                val snapshotsState by snapshots.state.collectAsStateWithLifecycle()
                 ActiveScreen(
                     state = state,
                     onIntent = vm::onIntent,
@@ -309,6 +312,8 @@ private fun SectionsHost(
                     onToolsIntent = tools::onIntent,
                     onOpenBrowse = onOpenBrowse,
                     onLeaveLeft = onLeaveLeft,
+                    snapshots = snapshotsState,
+                    onSnapshotsIntent = snapshots::onIntent,
                 )
             }
             TopSection.BROWSE -> BrowseRoute(onLeaveLeft)
@@ -322,9 +327,14 @@ private fun SectionsHost(
             TopSection.TOOLS -> {
                 val vm = profileViewModel<ToolsViewModel, ToolsViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
                 val control = profileViewModel<ControlViewModel, ControlViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
+                val snapshots = profileViewModel<SnapshotsViewModel, SnapshotsViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 val controlState by control.state.collectAsStateWithLifecycle()
-                ToolsScreen(state, controlState, vm::onIntent, control::onIntent, vm::reportFile, onLeaveLeft)
+                val snapshotsState by snapshots.state.collectAsStateWithLifecycle()
+                ToolsScreen(
+                    state, controlState, vm::onIntent, control::onIntent, vm::reportFile, onLeaveLeft,
+                    snapshots = snapshotsState, onSnapshotsIntent = snapshots::onIntent,
+                )
             }
             TopSection.UNINSTALL -> {
                 val vm = profileViewModel<ControlViewModel, ControlViewModel.Factory>(profileId) { factory, id -> factory.create(id) }

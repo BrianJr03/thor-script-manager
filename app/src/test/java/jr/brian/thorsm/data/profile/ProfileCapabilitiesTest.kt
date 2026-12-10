@@ -19,6 +19,7 @@ class ProfileCapabilitiesTest {
                 modes = true,
                 performanceLog = true,
                 report = true,
+                snapshots = false,
                 uninstall = true,
             ),
             caps,
@@ -36,6 +37,7 @@ class ProfileCapabilitiesTest {
         assertFalse(caps.modes)
         assertFalse(caps.performanceLog)
         assertFalse(caps.report)
+        assertFalse(caps.snapshots)
         assertFalse(caps.uninstall)
         assertFalse(caps.tools)
     }

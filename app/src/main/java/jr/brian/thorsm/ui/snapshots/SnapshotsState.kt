@@ -1,0 +1,196 @@
+package jr.brian.thorsm.ui.snapshots
+
+import jr.brian.thorsm.core.UiText
+import jr.brian.thorsm.data.CommandOutcome
+import jr.brian.thorsm.data.snapshots.Snapshot
+import jr.brian.thorsm.data.snapshots.SnapshotGames
+import jr.brian.thorsm.data.snapshots.SnapshotsData
+import jr.brian.thorsm.data.snapshots.byEmulator
+import jr.brian.thorsm.ui.tools.WatchedEmulator
+
+/** One game a snapshot holds: its [name] from the games list (null: show the [key]), or the shared system data. */
+data class SnapshotGame(val key: String, val name: String?, val shared: Boolean)
+
+/** What a snapshot's header says it holds. */
+sealed interface SnapshotContents {
+    /** The header couldn't be read or didn't say. */
+    data object Unknown : SnapshotContents
+
+    /** Everything the emulator had: a pre-restore snapshot. */
+    data object Everything : SnapshotContents
+
+    data class Games(val games: List<SnapshotGame>) : SnapshotContents
+}
+
+/** An emulator with snapshots: named after its app when installed, its snapshots newest first. */
+data class SnapshotEmulator(
+    val emulator: WatchedEmulator,
+    val snapshots: List<Snapshot>,
+    /** Game names by key, from the games list. */
+    val gameNames: Map<String, String> = emptyMap(),
+    /** The key of the emulator's shared system data in a games line (SaveScript's `_shared`); null when it has none. */
+    val sharedKey: String? = null,
+) {
+    val id: String get() = emulator.id
+    val newest: Snapshot? get() = snapshots.firstOrNull()
+    val oldest: Snapshot? get() = snapshots.lastOrNull()
+    val bytes: Long get() = snapshots.sumOf { it.bytes }
+
+    fun snapshot(id: String?): Snapshot? = snapshots.firstOrNull { it.id == id }
+
+    fun contentsOf(snapshot: Snapshot): SnapshotContents = when (val games = snapshot.games) {
+        null -> SnapshotContents.Unknown
+        SnapshotGames.Everything -> SnapshotContents.Everything
+        is SnapshotGames.Chosen -> SnapshotContents.Games(games.keys.map { SnapshotGame(it, gameNames[it], it == sharedKey) })
+    }
+}
+
+/** Which list the pane shows: the emulators, or one emulator's snapshots. */
+enum class SnapshotsStep { EMULATORS, SNAPSHOTS }
+
+/**
+ * The snapshot browser of one script as the screens show it: the card's summary, and while it is [open] the pane, with
+ * the emulators or the [selected] one's snapshots, the [confirm]ation, the running restore and its result.
+ */
+data class SnapshotsUiState(
+    /** The script keeps snapshots; without, there's no card and nothing opens. */
+    val available: Boolean = false,
+    val folder: String? = null,
+    val open: Boolean = false,
+    /** The list is being made or read. */
+    val loading: Boolean = false,
+    /** Why the list couldn't be made again; the last one still shows. */
+    val error: UiText? = null,
+    /** The folder has a list; false before the first one is made. */
+    val listed: Boolean = false,
+    /** Every emulator with snapshots, by name. */
+    val emulators: List<SnapshotEmulator> = emptyList(),
+    val selected: SnapshotEmulator? = null,
+    /** The focused snapshot of [selected]. */
+    val focused: Snapshot? = null,
+    /** The snapshot the confirmation asks about; null while none is open. */
+    val confirm: Snapshot? = null,
+    /** The snapshot being put back right now. */
+    val restoring: Snapshot? = null,
+    /** A command of the script is running (a restore, or a button on either screen): Restore waits for it. */
+    val busy: Boolean = false,
+    /** No root shell: the list can't be made again and nothing can be put back. */
+    val rootMissing: Boolean = false,
+    /** The last restore's result, until it's dismissed or another command runs. */
+    val outcome: CommandOutcome? = null,
+    /** The emulator whose row takes focus back now that its snapshots have closed. */
+    val focusBack: String? = null,
+) {
+    val step: SnapshotsStep get() = if (selected == null) SnapshotsStep.EMULATORS else SnapshotsStep.SNAPSHOTS
+    val canRestore: Boolean get() = !busy && !rootMissing && restoring == null
+    val total: Int get() = emulators.sumOf { it.snapshots.size }
+    val newest: Snapshot? get() = emulators.mapNotNull { it.newest }.maxWithOrNull(compareBy<Snapshot> { it.time }.thenBy { it.id })
+}
+
+/** What the bottom screen shows while the pane is on screen. */
+data class SnapshotsPanelState(
+    val step: SnapshotsStep,
+    /** The selected emulator, or in the emulators step the focused one; null before one has focus. */
+    val emulator: SnapshotEmulator?,
+    /** The focused snapshot, in the snapshots step. */
+    val focused: Snapshot?,
+)
+
+/**
+ * The browser's own state, apart from the script's: the folder's last [data] and its emulators' names, and where the
+ * user is. Its changes are pure, so the flows can be tested without a device.
+ */
+data class SnapshotsBrowser(
+    val folder: String? = null,
+    val data: SnapshotsData = SnapshotsData(),
+    /** The watch list's emulators, named; an emulator with snapshots but no line here shows by its id. */
+    val names: Map<String, WatchedEmulator> = emptyMap(),
+    val sharedKey: String? = null,
+    val loading: Boolean = false,
+    val error: UiText? = null,
+    val open: Boolean = false,
+    val selected: String? = null,
+    val focusedEmulator: String? = null,
+    val focused: String? = null,
+    val confirm: String? = null,
+    val restoring: Snapshot? = null,
+    val focusBack: String? = null,
+    /** The pane is on screen (not another section), so the bottom screen follows it. */
+    val shown: Boolean = false,
+) {
+    /** Every emulator with snapshots, by name (then id), each with its snapshots newest first. */
+    val emulators: List<SnapshotEmulator> by lazy {
+        byEmulator(data.snapshots).map { (id, snapshots) ->
+            SnapshotEmulator(names[id] ?: WatchedEmulator(id, packageName = "", label = null), snapshots, data.gameNames[id].orEmpty(), sharedKey)
+        }.sortedWith(compareBy<SnapshotEmulator, String>(String.CASE_INSENSITIVE_ORDER) { it.emulator.name }.thenBy { it.id })
+    }
+
+    fun emulator(id: String?): SnapshotEmulator? = emulators.firstOrNull { it.id == id }
+
+    /** The browser for [folder]: this one when it's the same folder, else a fresh one (another version has its own list). */
+    fun forFolder(folder: String?): SnapshotsBrowser =
+        if (folder == this.folder) this else SnapshotsBrowser(folder = folder, sharedKey = sharedKey, open = open, shown = shown)
+
+    fun opened(): SnapshotsBrowser = copy(open = true, selected = null, focused = null, confirm = null, focusBack = null)
+
+    fun closed(): SnapshotsBrowser = copy(open = false, selected = null, focused = null, confirm = null, focusBack = null)
+
+    /** [emulator]'s snapshots, when it has any. */
+    fun selecting(emulator: String): SnapshotsBrowser =
+        if (emulator(emulator) == null) this else copy(selected = emulator, focusedEmulator = emulator, focused = null, focusBack = null)
+
+    /** B: closes the confirmation, else goes back from the snapshots to the emulators (focusing that one), else closes. */
+    fun back(): SnapshotsBrowser = when {
+        confirm != null -> copy(confirm = null)
+        selected != null -> copy(selected = null, focused = null, focusBack = selected)
+        else -> closed()
+    }
+
+    /** Opens the confirmation for [id], one of the selected emulator's snapshots. */
+    fun asking(id: String): SnapshotsBrowser = if (emulator(selected)?.snapshot(id) == null) this else copy(confirm = id, focused = id)
+
+    /** A new list: the selection, focus and confirmation stay while what they point at is still in it. */
+    fun withData(data: SnapshotsData, error: UiText?): SnapshotsBrowser {
+        val next = copy(data = data, error = error, loading = false)
+        val selected = next.emulator(selected)
+        return next.copy(
+            selected = selected?.id,
+            focused = focused?.takeIf { selected?.snapshot(it) != null },
+            confirm = confirm?.takeIf { selected?.snapshot(it) != null },
+            focusBack = if (selected == null && this.selected != null) this.selected else focusBack,
+        )
+    }
+
+    /** The screens' view, with the script's [busy] state, [rootMissing] and its last restore [outcome]. */
+    fun uiState(busy: Boolean, rootMissing: Boolean, outcome: CommandOutcome?): SnapshotsUiState {
+        val selected = emulator(selected)
+        return SnapshotsUiState(
+            available = true,
+            folder = folder,
+            open = open,
+            loading = loading,
+            error = error,
+            listed = data.listed,
+            emulators = emulators,
+            selected = selected,
+            focused = selected?.snapshot(focused),
+            confirm = selected?.snapshot(confirm),
+            restoring = restoring,
+            busy = busy,
+            rootMissing = rootMissing,
+            outcome = outcome,
+            focusBack = focusBack,
+        )
+    }
+
+    /** The bottom screen's view, while the pane is open and on screen; null otherwise. */
+    fun panelState(): SnapshotsPanelState? {
+        if (!open || !shown) return null
+        val selected = emulator(selected)
+        return if (selected != null) {
+            SnapshotsPanelState(SnapshotsStep.SNAPSHOTS, selected, selected.snapshot(focused))
+        } else {
+            SnapshotsPanelState(SnapshotsStep.EMULATORS, emulator(focusedEmulator), focused = null)
+        }
+    }
+}

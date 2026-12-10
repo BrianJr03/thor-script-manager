@@ -1,0 +1,125 @@
+package jr.brian.thorsm.data.snapshots
+
+import jr.brian.thorsm.R
+import jr.brian.thorsm.core.AppLog
+import jr.brian.thorsm.core.UiText
+import jr.brian.thorsm.data.CommandOutcome
+import jr.brian.thorsm.data.ScriptRepository
+import jr.brian.thorsm.data.games.GamesRepository
+import jr.brian.thorsm.data.install.VersionFolders
+import jr.brian.thorsm.data.profile.ScriptCommandSpec
+import jr.brian.thorsm.data.profile.SnapshotsSpec
+import jr.brian.thorsm.data.root.RootCommands
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import java.io.IOException
+
+/** A version folder's snapshots as last listed, with names for the games they hold. */
+data class SnapshotsData(
+    /** The folder has a list; false before the first one is made. */
+    val listed: Boolean = false,
+    /** In the list's order; [byEmulator] sorts them for the screens. */
+    val snapshots: List<Snapshot> = emptyList(),
+    /** Game names by emulator and key, from the games list; a key without one shows as itself. */
+    val gameNames: Map<String, Map<String, String>> = emptyMap(),
+)
+
+/** A refresh of the list: what could be read, and why the list couldn't be made again (null when it was). */
+data class SnapshotsRead(val data: SnapshotsData, val error: UiText?)
+
+/**
+ * One profile's snapshots ([SnapshotsSpec]): makes the list (root), reads it with each snapshot's header, and puts a
+ * snapshot back through the normal command path. One per profile that has the capability.
+ */
+class SnapshotsRepository(
+    private val folders: VersionFolders,
+    private val scripts: ScriptRepository,
+    private val games: GamesRepository?,
+    private val root: RootCommands,
+    private val io: CoroutineDispatcher,
+) {
+    private val profile = folders.profile
+    val spec: SnapshotsSpec = requireNotNull(profile.snapshots) { "${profile.id} has no snapshots" }
+    private val listCommand: ScriptCommandSpec = requireNotNull(profile.snapshotsListCommand(spec)) { "${profile.id} has no snapshots list" }
+    private val restoreCommand: ScriptCommandSpec = requireNotNull(profile.restoreCommand(spec)) { "${profile.id} has no restore" }
+    private val listFile: String = requireNotNull(listCommand.outputFile)
+
+    /** [folder]'s last list, without making it again, each snapshot with its header's reason and games. */
+    suspend fun read(folder: String): SnapshotsData {
+        val list = folders.readFile(folder, listFile)?.let(SnapshotListParser::parse) ?: return SnapshotsData(gameNames = gameNames(folder))
+        list.skipped.take(MAX_LOGGED_LINES).forEach { line -> AppLog.w(TAG) { "$listFile line ${line.number} skipped: ${line.reason}" } }
+        if (list.skipped.size > MAX_LOGGED_LINES) AppLog.w(TAG) { "$listFile: ${list.skipped.size - MAX_LOGGED_LINES} more lines skipped" }
+        val dest = SnapshotsFolder.of(folders.settingsText(folder), spec)
+        if (dest == null && list.snapshots.isNotEmpty()) AppLog.w(TAG) { "${spec.destKey} in $folder isn't a folder ThorSM can read" }
+        val snapshots = withContext(io) {
+            list.snapshots.map { snapshot ->
+                val meta = dest?.let { SnapshotMetaParser.readHeader(SnapshotsFolder.metaFile(it, snapshot)) }?.let(SnapshotMetaParser::parse)
+                if (meta != null && !meta.belongsTo(snapshot)) {
+                    AppLog.w(TAG) { "the header of ${snapshot.emulator}/${snapshot.id} names another snapshot; left out" }
+                }
+                withMeta(snapshot, meta)
+            }
+        }
+        return SnapshotsData(listed = true, snapshots = snapshots, gameNames = gameNames(folder))
+    }
+
+    /**
+     * Makes [folder]'s list again (the command has no launcher, so it needs root), then reads it. When that fails the
+     * last list is still returned, with the reason. The run leaves no result banner: the snapshots screen shows its own.
+     * Not [quiet], someone opened the screen or pressed Refresh, so a version ThorSM didn't install can ask whether to
+     * trust it; a [quiet] run (after a restore) shows nothing and asks nothing ([ScriptRepository.runQuietly]).
+     */
+    suspend fun refresh(folder: String, quiet: Boolean = false): SnapshotsRead {
+        val outcome = when {
+            !root.isAvailable() -> null
+            quiet -> scripts.runQuietly(folder, listCommand)
+            else -> scripts.run(folder, listCommand, interactive = true)
+        }
+        if (outcome != null && scripts.state.value.lastOutcome == outcome) scripts.clearOutcome()
+        val data = read(folder)
+        val error = when {
+            outcome == null -> UiText.Res(R.string.snapshots_needs_root)
+            outcome is CommandOutcome.Failed -> outcome.message
+            data.listed -> null
+            else -> UiText.Res(R.string.snapshots_list_missing, listOf(listFile, profile.name))
+        }
+        if (error != null) AppLog.w(TAG) { "the snapshots list of $folder wasn't made: $outcome" }
+        return SnapshotsRead(data, error)
+    }
+
+    /**
+     * Puts [snapshot] back with `restore <emulator> <id>`, through [ScriptRepository.run] like any button: the file
+     * check first, the busy state while it runs, and its result on every screen (done, failed, or a warning when another
+     * snapshot or restore held SaveScript's lock). It waits for SaveScript, which checks the snapshot, closes the
+     * emulator, keeps the current files in a pre-restore snapshot and copies; that takes seconds, about as long as Back
+     * up. Null when nothing ran (no root: there's no launcher for it).
+     */
+    suspend fun restore(folder: String, snapshot: Snapshot): CommandOutcome? {
+        val command = restoreCommand.withValues(listOf(snapshot.emulator, snapshot.id))
+        if (command == null) {
+            AppLog.w(TAG) { "not a snapshot SaveScript can restore: ${snapshot.emulator} ${snapshot.id}" }
+            return CommandOutcome.Failed(folder, restoreCommand, UiText.Res(R.string.snapshots_invalid))
+        }
+        AppLog.i(TAG) { "restoring ${snapshot.emulator} ${snapshot.id} with $folder" }
+        return scripts.run(folder, command)
+    }
+
+    /** Names for the games in [folder]'s games list, by emulator and key. Empty without one. */
+    private suspend fun gameNames(folder: String): Map<String, Map<String, String>> {
+        val games = games ?: return emptyMap()
+        val units = try {
+            games.read(folder).list?.units
+        } catch (e: IOException) {
+            AppLog.w(TAG, e) { "cannot read the games of $folder" }
+            null
+        } ?: return emptyMap()
+        return units.groupBy { it.emulator }.mapValues { (_, units) ->
+            units.mapNotNull { unit -> unit.name?.let { unit.key to it } }.toMap()
+        }
+    }
+
+    private companion object {
+        const val TAG = "SnapshotsRepository"
+        const val MAX_LOGGED_LINES = 10
+    }
+}

@@ -20,6 +20,7 @@ import jr.brian.thorsm.data.profile.ProfileRegistry
 import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.data.root.RootShell
+import jr.brian.thorsm.data.snapshots.SnapshotsRepository
 import jr.brian.thorsm.di.AppScope
 import jr.brian.thorsm.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
@@ -38,6 +39,8 @@ class ProfileServices(
     val scripts: ScriptRepository,
     /** The games choice; null when the profile has none. */
     val games: GamesRepository?,
+    /** The snapshot browser and restore; null when the profile has none. */
+    val snapshots: SnapshotsRepository?,
     /** What each version folder's files were when ThorSM installed them, or when the user trusted them. */
     val hashes: VersionHashes,
 )
@@ -91,7 +94,8 @@ class ScriptRepositories @Inject constructor(
         val gate = ScriptFileGate(profile, hashes, trust) { folder -> withContext(io) { folders.shellPath(folder) } }
         val scripts = ScriptRepository(root, folders, history, gate, scope)
         val games = if (profile.capabilities.games) GamesRepository(folders, scripts, SeenGames(store, profile.id), root, io) else null
-        ProfileServices(profile, folders, history, releases, scripts, games, hashes)
+        val snapshots = if (profile.capabilities.snapshots) SnapshotsRepository(folders, scripts, games, root, io) else null
+        ProfileServices(profile, folders, history, releases, scripts, games, snapshots, hashes)
     }
 
     /** [profileId]'s services. Throws for an id the registry doesn't know. */

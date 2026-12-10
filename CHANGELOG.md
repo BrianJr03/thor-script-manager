@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Restore a SaveScript backup from ThorSM: pick an emulator and a snapshot, confirm, and SaveScript puts it back after saving your current files.
+
 ### Changed
 - A backup that's busy or still settling now shows as a warning with what to do, not as done.
 

@@ -60,6 +60,13 @@ object ProfileValidator {
             if (profile.watchList == null) add("${profile.id}: games without a watch list")
             if (profile.gamesCommand(it) == null) add("${profile.id}: games command '${it.commandId}' is not a list command with an output file")
         }
+        profile.snapshots?.let {
+            word("snapshots folder key", it.destKey, CONFIG_KEY)
+            path("snapshots folder", it.defaultDest)
+            if (profile.config == null) add("${profile.id}: snapshots without a settings file")
+            if (profile.snapshotsListCommand(it) == null) add("${profile.id}: snapshots list command '${it.listCommandId}' is not a list command with an output file")
+            if (profile.restoreCommand(it) == null) add("${profile.id}: snapshots restore command '${it.restoreCommandId}' is not a restore command")
+        }
         profile.variants.forEach { name("variant", it.key) }
         val hasPlaceholder = ScriptProfile.VARIANT_PLACEHOLDER in profile.assetPattern
         when {

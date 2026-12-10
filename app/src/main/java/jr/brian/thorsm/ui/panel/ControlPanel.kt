@@ -73,6 +73,8 @@ import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.focus.PaddedBringIntoView
 import jr.brian.thorsm.ui.formatKb
 import jr.brian.thorsm.ui.profileViewModel
+import jr.brian.thorsm.ui.snapshots.SnapshotsPanel
+import jr.brian.thorsm.ui.snapshots.SnapshotsPanelViewModel
 import jr.brian.thorsm.ui.theme.BottomScreenPreviews
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
@@ -105,11 +107,17 @@ fun ControlPanelRoute(modifier: Modifier = Modifier, requestInitialFocus: Boolea
     val games: GamesPanelViewModel = hiltViewModel()
     val gamesPanel by games.panel.collectAsStateWithLifecycle()
     val shownGames = gamesPanel
+    // While the snapshot browser is open on the top screen, the bottom screen shows the focused snapshot.
+    val snapshots: SnapshotsPanelViewModel = hiltViewModel()
+    val snapshotsPanel by snapshots.panel.collectAsStateWithLifecycle()
+    val shownSnapshots = snapshotsPanel
     // While the top screen's Code section is open, the bottom screen explains its focused line.
     if (state.codeOpen && !inline) {
         CodePanel(state.codeFocus, modifier.background(ThorSmTheme.colors.bg))
     } else if (shownGames != null && !inline) {
         GamesPanel(shownGames, modifier.background(ThorSmTheme.colors.bg))
+    } else if (shownSnapshots != null && !inline) {
+        SnapshotsPanel(shownSnapshots, modifier.background(ThorSmTheme.colors.bg))
     } else {
         ControlPanel(
             state, vm::onIntent, scripts, switcher::onIntent, modifier, requestInitialFocus,

@@ -43,6 +43,10 @@ import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.components.runningLabel
 import jr.brian.thorsm.ui.components.sectionHints
 import jr.brian.thorsm.ui.formatDateTime
+import jr.brian.thorsm.ui.snapshots.SnapshotsCard
+import jr.brian.thorsm.ui.snapshots.SnapshotsIntent
+import jr.brian.thorsm.ui.snapshots.SnapshotsPane
+import jr.brian.thorsm.ui.snapshots.SnapshotsUiState
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -58,8 +62,9 @@ import java.time.LocalDateTime
 
 /**
  * Which version is active, which ran last, whether it runs, and the controls for it. The watched apps come first,
- * then the controls, then the watched emulators (a longer card, so it doesn't push the controls down). A picker
- * replaces the pane, and closing it puts focus back on the button that opened it.
+ * then the controls, then the watched emulators and the snapshots (longer cards, so they don't push the controls
+ * down). A picker or the snapshot browser replaces the pane, and closing it puts focus back on the button that opened
+ * it.
  */
 @Composable
 fun ActiveScreen(
@@ -70,17 +75,26 @@ fun ActiveScreen(
     onOpenBrowse: () -> Unit,
     onLeaveLeft: () -> Unit,
     modifier: Modifier = Modifier,
+    snapshots: SnapshotsUiState = SnapshotsUiState(),
+    onSnapshotsIntent: (SnapshotsIntent) -> Unit = {},
 ) {
     val snapshot = state.snapshot
     val capabilities = snapshot.profile.capabilities
     val appsButton = remember { FocusRequester() }
     val emulatorsButton = remember { FocusRequester() }
+    val snapshotsButton = remember { FocusRequester() }
     var returnFocus by remember { mutableStateOf<FocusRequester?>(null) }
     val appsPicker = tools.local.apps
     val emulatorsPicker = tools.local.emulators
     // Over Choose emulators when opened from there; its emulator gets focus back when it closes.
     tools.gamesPicker?.let { gamesPicker ->
         GamesPickerPane(gamesPicker, onToolsIntent, onLeaveLeft, modifier)
+        CommandDialogs(state, onIntent)
+        return
+    }
+    if (snapshots.open) {
+        returnFocus = snapshotsButton
+        SnapshotsPane(snapshots, snapshot.profile.name, onSnapshotsIntent, onLeaveLeft, modifier)
         CommandDialogs(state, onIntent)
         return
     }
@@ -136,6 +150,12 @@ fun ActiveScreen(
                         openButton = emulatorsButton,
                         games = tools.gamesOverview,
                         onGamesIntent = onToolsIntent,
+                    )
+                }
+                if (snapshots.available) {
+                    SnapshotsCard(
+                        snapshots, snapshot.profile.name, enabled = snapshot.busy == null,
+                        onOpen = { onSnapshotsIntent(SnapshotsIntent.Open) }, openButton = snapshotsButton,
                     )
                 }
             }
