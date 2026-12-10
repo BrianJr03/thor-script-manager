@@ -1,8 +1,10 @@
-Thor Script Manager 1.5.0
+Thor Script Manager 1.6.0
 
-- Restore a SaveScript backup from ThorSM: open Snapshots, pick an emulator and a snapshot, and confirm. SaveScript keeps your current saves in a safety snapshot first.
-- Back up no longer says it failed when it worked.
-- A backup that's busy or still settling shows as a warning with what to do.
-- Works with SaveScript 0.1.4: Peanuts Native and Banana Native, and Switch game names.
+- A short tour shows you around the first time you open ThorSM. Replay it any time from Settings.
+- AynRamScript has one Start button. Pick Plus or Basic in Settings.
+- Controller navigation is smoother everywhere: down no longer skips options, sections remember where you were, L1 and R1 keep you in the section, and the side menu opens a section only when you press A.
+- Dialogs open on the safe button and take you back where you were when they close.
+- The control you're on is easier to see and looks the same everywhere.
+- Choose apps no longer hangs when root access is denied.
 
 Coming from 1.1.0 or later: ThorSM offers this update itself (or Settings, App updates, Check for updates). Coming from 1.0.0: install the APK below.

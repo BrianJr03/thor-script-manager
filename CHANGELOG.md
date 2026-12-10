@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-10
+
 ### Added
 - A short tour shows you around ThorSM the first time you open it; replay it any time from Settings.
 
