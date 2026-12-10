@@ -53,6 +53,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
+import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
@@ -98,12 +99,12 @@ fun ThorTextField(
         if (!editing) return
         editing = false
         keyboard?.hide()
-        runCatching { outer.requestFocus() }
+        outer.requestFocusOrLog(TAG) { "the text field after editing" }
     }
 
     LaunchedEffect(editing) {
         if (editing) {
-            runCatching { field.requestFocus() }
+            field.requestFocusOrLog(TAG) { "the text field's editor" }
             keyboard?.show()
         }
     }
@@ -267,3 +268,5 @@ private fun ThorTextFieldLargeFontPreview() {
         ThorTextField(value = "8.4-auto", onValueChange = {}, label = "Version", modifier = Modifier.fillMaxWidth())
     }
 }
+
+private const val TAG = "ThorTextField"
