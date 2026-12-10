@@ -1,0 +1,263 @@
+package jr.brian.thorsm.ui.snapshots
+
+import jr.brian.thorsm.core.UiText
+import jr.brian.thorsm.data.Busy
+import jr.brian.thorsm.data.CommandOutcome
+import jr.brian.thorsm.data.ScriptSnapshot
+import jr.brian.thorsm.data.profile.SaveScriptCommands
+import jr.brian.thorsm.data.profile.SaveScriptProfile
+import jr.brian.thorsm.data.snapshots.Snapshot
+import jr.brian.thorsm.data.snapshots.SnapshotGames
+import jr.brian.thorsm.data.snapshots.SnapshotReason
+import jr.brian.thorsm.data.snapshots.SnapshotsData
+import jr.brian.thorsm.data.snapshots.SnapshotsRead
+import jr.brian.thorsm.ui.tools.WatchedEmulator
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The snapshot browser's flows, as the ViewModel runs them: list, emulator, snapshot, confirm, restore, and back. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class SnapshotsControllerTest {
+    private val dolphinNew = Snapshot("dolphin", "2026-12-09_222144", 1_796_872_904, 28_648_292, 186, "2609b", false, SnapshotReason.MANUAL, SnapshotGames.Chosen(listOf("_shared", "RMCE")))
+    private val dolphinOld = Snapshot("dolphin", "2026-12-08_190210", 1_796_756_530, 2_996_896, 12, "2609b", true, SnapshotReason.CLOSE)
+    private val peanuts = Snapshot("peanuts", "2026-12-09_222152", 1_796_872_912, 2_306, 2, "0.1.11", false)
+    private val other = Snapshot("aethersx2", "2026-12-01_120000", 1_796_000_000, 8_650_752, 1, null, false)
+    private val data = SnapshotsData(
+        listed = true,
+        snapshots = listOf(dolphinOld, dolphinNew, peanuts, other),
+        gameNames = mapOf("dolphin" to mapOf("RMCE" to "Mario Kart Wii")),
+    )
+
+    @Test
+    fun `the last list is read for the version, without making it, emulators by name`() = withController { controller, source, _ ->
+        val state = controller.state.value
+        assertTrue(state.available)
+        assertTrue(state.listed)
+        assertFalse(state.open)
+        assertTrue(source.refreshes.isEmpty())
+        // By name; one with no line in the settings by its id.
+        assertEquals(listOf("aethersx2", "dolphin", "peanuts"), state.emulators.map { it.id })
+        assertEquals(4, state.total)
+        assertEquals(peanuts, state.newest)
+        assertEquals("Mario Kart Wii", state.emulators[1].gameNames["RMCE"])
+    }
+
+    @Test
+    fun `opening makes the list again, showing the last one meanwhile`() = withController { controller, source, _ ->
+        val made = CompletableDeferred<Unit>()
+        source.refreshGate = made
+        controller.onIntent(SnapshotsIntent.Open)
+        assertTrue(controller.state.value.open)
+        assertTrue(controller.state.value.loading)
+        assertEquals(3, controller.state.value.emulators.size)
+        // A second press while it's being made does nothing.
+        controller.onIntent(SnapshotsIntent.Refresh)
+        source.data = data.copy(snapshots = data.snapshots - other)
+        made.complete(Unit)
+        assertEquals(listOf("v0.1.4" to false), source.refreshes)
+        assertFalse(controller.state.value.loading)
+        assertEquals(listOf("dolphin", "peanuts"), controller.state.value.emulators.map { it.id })
+    }
+
+    @Test
+    fun `an emulator opens its snapshots, newest first, and the bottom screen follows focus`() = withController { controller, _, focus ->
+        controller.onIntent(SnapshotsIntent.Open)
+        controller.onIntent(SnapshotsIntent.PaneShown(true))
+        assertEquals(SnapshotsPanelState(SnapshotsStep.EMULATORS, emulator = null, focused = null), focus.panel.value)
+        controller.onIntent(SnapshotsIntent.FocusEmulator("dolphin"))
+        assertEquals("dolphin", focus.panel.value?.emulator?.id)
+        controller.onIntent(SnapshotsIntent.SelectEmulator("dolphin"))
+        val state = controller.state.value
+        assertEquals(SnapshotsStep.SNAPSHOTS, state.step)
+        assertEquals(listOf(dolphinNew, dolphinOld), state.selected?.snapshots)
+        controller.onIntent(SnapshotsIntent.FocusSnapshot(dolphinOld.id))
+        assertEquals(SnapshotsPanelState(SnapshotsStep.SNAPSHOTS, state.selected, dolphinOld), focus.panel.value)
+        assertEquals(dolphinOld, controller.state.value.focused)
+        // Another section: the bottom screen goes back to the panel.
+        controller.onIntent(SnapshotsIntent.PaneShown(false))
+        assertNull(focus.panel.value)
+        // An emulator with no snapshots opens nothing.
+        controller.onIntent(SnapshotsIntent.Back)
+        controller.onIntent(SnapshotsIntent.SelectEmulator("ppsspp"))
+        assertNull(controller.state.value.selected)
+    }
+
+    @Test
+    fun `B closes the confirmation, then goes back to the emulators, then closes`() = withController { controller, _, _ ->
+        controller.onIntent(SnapshotsIntent.Open)
+        controller.onIntent(SnapshotsIntent.SelectEmulator("dolphin"))
+        controller.onIntent(SnapshotsIntent.AskRestore(dolphinNew.id))
+        assertEquals(dolphinNew, controller.state.value.confirm)
+        controller.onIntent(SnapshotsIntent.Back)
+        assertNull(controller.state.value.confirm)
+        assertEquals("dolphin", controller.state.value.selected?.id)
+        controller.onIntent(SnapshotsIntent.Back)
+        assertNull(controller.state.value.selected)
+        // Focus goes back to the emulator it came from.
+        assertEquals("dolphin", controller.state.value.focusBack)
+        controller.onIntent(SnapshotsIntent.FocusReturned)
+        assertNull(controller.state.value.focusBack)
+        controller.onIntent(SnapshotsIntent.Back)
+        assertFalse(controller.state.value.open)
+    }
+
+    @Test
+    fun `the confirmed snapshot is put back, then the list is made again quietly`() = withController { controller, source, _ ->
+        controller.onIntent(SnapshotsIntent.Open)
+        controller.onIntent(SnapshotsIntent.SelectEmulator("dolphin"))
+        controller.onIntent(SnapshotsIntent.AskRestore(dolphinOld.id))
+        // Cancel puts nothing back.
+        controller.onIntent(SnapshotsIntent.CancelRestore)
+        assertNull(controller.state.value.confirm)
+        assertTrue(source.restores.isEmpty())
+
+        val done = CompletableDeferred<Unit>()
+        source.restoreGate = done
+        controller.onIntent(SnapshotsIntent.AskRestore(dolphinOld.id))
+        controller.onIntent(SnapshotsIntent.ConfirmRestore)
+        assertNull(controller.state.value.confirm)
+        assertEquals(dolphinOld, controller.state.value.restoring)
+        assertFalse(controller.state.value.canRestore)
+        assertEquals(listOf("v0.1.4" to dolphinOld), source.restores)
+        // A second confirmation while it runs puts nothing else back.
+        controller.onIntent(SnapshotsIntent.AskRestore(dolphinNew.id))
+        assertNull(controller.state.value.confirm)
+
+        done.complete(Unit)
+        assertNull(controller.state.value.restoring)
+        assertEquals(listOf("v0.1.4" to false, "v0.1.4" to true), source.refreshes)
+        // Still on that emulator's snapshots.
+        assertEquals("dolphin", controller.state.value.selected?.id)
+    }
+
+    @Test
+    fun `nothing is asked or put back while a command runs or without root`() = withController { controller, source, _ ->
+        controller.onIntent(SnapshotsIntent.Open)
+        controller.onIntent(SnapshotsIntent.SelectEmulator("dolphin"))
+        source.scripts.update { it.copy(busy = Busy("v0.1.4", SaveScriptCommands.BACKUP_NOW)) }
+        controller.onIntent(SnapshotsIntent.AskRestore(dolphinNew.id))
+        assertNull(controller.state.value.confirm)
+        assertTrue(controller.state.value.busy)
+
+        source.scripts.update { it.copy(busy = null) }
+        controller.onIntent(SnapshotsIntent.AskRestore(dolphinNew.id))
+        // Something started between the question and the answer.
+        source.scripts.update { it.copy(rootAvailable = false) }
+        controller.onIntent(SnapshotsIntent.ConfirmRestore)
+        assertTrue(controller.state.value.rootMissing)
+        assertNull(controller.state.value.confirm)
+        assertTrue(source.restores.isEmpty())
+    }
+
+    @Test
+    fun `only this version's restore result shows, and Dismiss clears it`() = withController { controller, source, _ ->
+        val restore = SaveScriptCommands.restore("dolphin", dolphinOld.id)!!
+        val done = CommandOutcome.Done("v0.1.4", restore, null)
+        source.scripts.update { it.copy(lastOutcome = done) }
+        assertEquals(done, controller.state.value.outcome)
+        source.scripts.update { it.copy(lastOutcome = CommandOutcome.Done("v0.1.4", SaveScriptCommands.BACKUP_NOW, null)) }
+        assertNull(controller.state.value.outcome)
+        source.scripts.update { it.copy(lastOutcome = CommandOutcome.Failed("v0.1.3", restore, UiText.Raw("restore failed: x"))) }
+        assertNull(controller.state.value.outcome)
+        controller.onIntent(SnapshotsIntent.DismissOutcome)
+        assertEquals(1, source.cleared)
+    }
+
+    @Test
+    fun `another version starts over with its own list`() = withController { controller, source, _ ->
+        controller.onIntent(SnapshotsIntent.Open)
+        controller.onIntent(SnapshotsIntent.SelectEmulator("dolphin"))
+        source.data = SnapshotsData(listed = true, snapshots = listOf(peanuts))
+        source.scripts.update { it.copy(active = it.active.copy(activeFolder = "v0.1.3")) }
+        val state = controller.state.value
+        assertEquals("v0.1.3", state.folder)
+        assertNull(state.selected)
+        // Still open, now on the other version's emulators.
+        assertTrue(state.open)
+        assertEquals(listOf("peanuts"), state.emulators.map { it.id })
+    }
+
+    @Test
+    fun `a new list without the open emulator goes back to the emulators`() {
+        val browser = SnapshotsBrowser(folder = "v0.1.4", data = data, open = true).selecting("dolphin").asking(dolphinNew.id)
+        val after = browser.withData(SnapshotsData(listed = true, snapshots = listOf(peanuts)), error = null)
+        assertNull(after.selected)
+        assertNull(after.confirm)
+        assertEquals("dolphin", after.focusBack)
+        // While it's still there, the selection and the question stay.
+        val kept = browser.withData(data.copy(snapshots = listOf(dolphinNew)), error = null)
+        assertEquals("dolphin", kept.selected)
+        assertEquals(dolphinNew.id, kept.confirm)
+    }
+
+    @Test
+    fun `the bottom screen lets go when the view model goes`() = withController { controller, _, focus ->
+        controller.onIntent(SnapshotsIntent.Open)
+        controller.onIntent(SnapshotsIntent.PaneShown(true))
+        assertTrue(focus.panel.value != null)
+        controller.cleared()
+        assertNull(focus.panel.value)
+    }
+
+    private fun withController(block: suspend TestScope.(SnapshotsController, FakeSource, SnapshotsFocusStore) -> Unit) =
+        runTest(UnconfinedTestDispatcher()) {
+            val source = FakeSource(data)
+            val focus = SnapshotsFocusStore()
+            val controller = SnapshotsController(source, focus, backgroundScope, SharingStarted.Eagerly)
+            block(controller, source, focus)
+        }
+
+    /** A script with version v0.1.4 active and root; refreshes and restores wait for their gates when set. */
+    private class FakeSource(var data: SnapshotsData) : SnapshotsSource {
+        override val scripts = MutableStateFlow(
+            ScriptSnapshot(
+                loaded = true,
+                rootAvailable = true,
+                active = ScriptSnapshot.EMPTY_ACTIVE.copy(activeFolder = "v0.1.4"),
+                profile = SaveScriptProfile,
+            ),
+        )
+        override val restoreCommandId = SaveScriptCommands.RESTORE.id
+        override val sharedKey = "_shared"
+        val refreshes = mutableListOf<Pair<String, Boolean>>()
+        val restores = mutableListOf<Pair<String, Snapshot>>()
+        var refreshGate: CompletableDeferred<Unit>? = null
+        var restoreGate: CompletableDeferred<Unit>? = null
+        var cleared = 0
+
+        override suspend fun read(folder: String): SnapshotsData = data
+
+        override suspend fun refresh(folder: String, quiet: Boolean): SnapshotsRead {
+            refreshes += folder to quiet
+            refreshGate?.await()
+            return SnapshotsRead(data, error = null)
+        }
+
+        override suspend fun restore(folder: String, snapshot: Snapshot): CommandOutcome? {
+            restores += folder to snapshot
+            restoreGate?.await()
+            return CommandOutcome.Done(folder, SaveScriptCommands.restore(snapshot.emulator, snapshot.id)!!, null)
+        }
+
+        override suspend fun emulators(folder: String): Map<String, WatchedEmulator> = mapOf(
+            "dolphin" to WatchedEmulator("dolphin", "org.dolphinemu.dolphinemu", "Dolphin"),
+            "peanuts" to WatchedEmulator("peanuts", "dev.nxnative.android.peanuts", "Peanuts Native"),
+            "ppsspp" to WatchedEmulator("ppsspp", "org.ppsspp.ppsspp", "PPSSPP"),
+        )
+
+        override fun clearOutcome() {
+            cleared++
+        }
+    }
+}

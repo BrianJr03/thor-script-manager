@@ -19,11 +19,13 @@ data class ProfileCapabilities(
     val performanceLog: Boolean,
     /** Tools' report card: a report command and the file it writes. */
     val report: Boolean,
+    /** The snapshot browser and restore: a snapshots spec with its list and restore commands, and a settings file for the folder. */
+    val snapshots: Boolean,
     /** The Uninstall section: an uninstall command. */
     val uninstall: Boolean,
 ) {
     /** Tools has something to show. */
-    val tools: Boolean get() = watchedApps || watchedEmulators || report
+    val tools: Boolean get() = watchedApps || watchedEmulators || report || snapshots
 }
 
 val ScriptProfile.capabilities: ProfileCapabilities
@@ -35,5 +37,6 @@ val ScriptProfile.capabilities: ProfileCapabilities
         modes = runtime.modeFile != null && commandsOf(CommandKind.START).mapNotNull { it.mode }.distinct().size > 1,
         performanceLog = runtime.logFile != null && runtime.logFormat != null,
         report = reportFile != null && firstCommand(CommandKind.REPORT) != null,
+        snapshots = config != null && snapshots?.let { snapshotsListCommand(it) != null && restoreCommand(it) != null } == true,
         uninstall = command(AynRamScriptCommands.UNINSTALL.id) != null,
     )

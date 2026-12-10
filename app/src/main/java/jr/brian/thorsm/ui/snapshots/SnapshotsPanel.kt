@@ -1,0 +1,151 @@
+package jr.brian.thorsm.ui.snapshots
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import jr.brian.thorsm.R
+import jr.brian.thorsm.data.snapshots.Snapshot
+import jr.brian.thorsm.data.snapshots.SnapshotReason
+import jr.brian.thorsm.ui.components.InfoCard
+import jr.brian.thorsm.ui.components.InfoRow
+import jr.brian.thorsm.ui.theme.BottomScreenPreviews
+import jr.brian.thorsm.ui.theme.PreviewSurface
+import jr.brian.thorsm.ui.theme.ThemePreviews
+import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.tools.EmulatorIcon
+import jr.brian.thorsm.ui.tools.emulatorName
+import jr.brian.thorsm.ui.tools.formatBytes
+
+/**
+ * The bottom screen while the snapshot browser is open on the top screen: the focused emulator's snapshots at a
+ * glance, or the focused snapshot's details and how to put it back.
+ */
+@Composable
+fun SnapshotsPanel(state: SnapshotsPanelState, modifier: Modifier = Modifier) {
+    val colors = ThorSmTheme.colors
+    val spacing = ThorSmTheme.spacing
+    val emulator = state.emulator
+    val details = Modifier.fillMaxWidth().widthIn(max = spacing.explanationWidth)
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        PanelTitle(state)
+        val focused = state.focused
+        when {
+            emulator == null -> PanelNote(stringResource(R.string.snapshots_panel_pick))
+            state.step == SnapshotsStep.EMULATORS -> EmulatorSummary(emulator, details)
+            focused == null -> PanelNote(stringResource(R.string.snapshots_panel_empty))
+            else -> {
+                SnapshotDetails(emulator, focused, details)
+                Text(stringResource(R.string.snapshots_panel_hint), style = ThorSmTheme.type.body, color = colors.textSecondary)
+            }
+        }
+    }
+}
+
+/** "Snapshots", or the emulator's icon and "Dolphin snapshots" once one is open. */
+@Composable
+private fun PanelTitle(state: SnapshotsPanelState) {
+    val emulator = state.emulator?.takeIf { state.step == SnapshotsStep.SNAPSHOTS }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
+        emulator?.let { EmulatorIcon(it.emulator) }
+        Text(
+            emulator?.let { stringResource(R.string.snapshots_emulator_title, emulatorName(it.emulator)) } ?: stringResource(R.string.snapshots_title),
+            style = ThorSmTheme.type.subtitle,
+            color = ThorSmTheme.colors.textPrimary,
+        )
+    }
+}
+
+@Composable
+private fun PanelNote(text: String) {
+    Text(text, style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
+}
+
+/** An emulator's snapshots at a glance: how many, the newest and oldest, and their size together. */
+@Composable
+fun EmulatorSummary(emulator: SnapshotEmulator, modifier: Modifier = Modifier) {
+    InfoCard(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
+            EmulatorIcon(emulator.emulator)
+            Text(emulatorName(emulator.emulator), style = ThorSmTheme.type.subtitle, color = ThorSmTheme.colors.textPrimary)
+        }
+        InfoRow(stringResource(R.string.snapshots_detail_count), emulator.snapshots.size.toString())
+        InfoRow(stringResource(R.string.snapshots_detail_newest), takenAt(emulator.newest))
+        InfoRow(stringResource(R.string.snapshots_detail_oldest), takenAt(emulator.oldest))
+        InfoRow(stringResource(R.string.snapshots_detail_total), formatBytes(emulator.bytes))
+    }
+}
+
+/** One snapshot's details: when and why it was taken, its size, files, the emulator's version, states, games and id. */
+@Composable
+fun SnapshotDetails(emulator: SnapshotEmulator, snapshot: Snapshot, modifier: Modifier = Modifier) {
+    val colors = ThorSmTheme.colors
+    InfoCard(modifier) {
+        Text(takenAt(snapshot), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
+        SnapshotBadges(snapshot)
+        InfoRow(stringResource(R.string.snapshots_detail_why), reasonText(emulator, snapshot))
+        InfoRow(stringResource(R.string.games_detail_size), formatBytes(snapshot.bytes))
+        InfoRow(stringResource(R.string.snapshots_detail_files), snapshot.files.toString())
+        InfoRow(stringResource(R.string.snapshots_detail_version), snapshot.emulatorVersion ?: stringResource(R.string.value_unknown))
+        InfoRow(
+            stringResource(R.string.snapshots_detail_states),
+            stringResource(if (snapshot.states) R.string.snapshots_states_included else R.string.snapshots_states_left_out),
+        )
+        InfoRow(stringResource(R.string.snapshots_detail_games), contentsText(emulator, snapshot))
+        InfoRow(stringResource(R.string.games_detail_key), snapshot.id, valueStyle = ThorSmTheme.type.mono, valueColor = colors.textSecondary)
+    }
+}
+
+/** Why it was taken, in the user's words; Unknown when the header didn't say. */
+@Composable
+private fun reasonText(emulator: SnapshotEmulator, snapshot: Snapshot): String {
+    val name = emulatorName(emulator.emulator)
+    return when {
+        snapshot.preRestore -> stringResource(R.string.snapshots_reason_prerestore)
+        snapshot.reason == SnapshotReason.MANUAL -> stringResource(R.string.snapshots_reason_manual)
+        snapshot.reason == SnapshotReason.CLOSE -> stringResource(R.string.snapshots_reason_close, name)
+        snapshot.reason == SnapshotReason.INTERVAL -> stringResource(R.string.snapshots_reason_interval, name)
+        else -> stringResource(R.string.value_unknown)
+    }
+}
+
+@BottomScreenPreviews
+@Composable
+private fun SnapshotsPanelSnapshotPreview() {
+    PreviewSurface {
+        SnapshotsPanel(SnapshotsPanelState(SnapshotsStep.SNAPSHOTS, PreviewSnapshots.emulator, PreviewSnapshots.snapshots[1]))
+    }
+}
+
+@BottomScreenPreviews
+@Composable
+private fun SnapshotsPanelEmulatorPreview() {
+    PreviewSurface {
+        SnapshotsPanel(SnapshotsPanelState(SnapshotsStep.EMULATORS, PreviewSnapshots.emulator, focused = null))
+    }
+}
+
+@BottomScreenPreviews
+@Composable
+private fun SnapshotsPanelPickPreview() {
+    PreviewSurface { SnapshotsPanel(SnapshotsPanelState(SnapshotsStep.EMULATORS, emulator = null, focused = null)) }
+}
+
+@ThemePreviews
+@Composable
+private fun SnapshotDetailsPreRestorePreview() {
+    PreviewSurface { SnapshotDetails(PreviewSnapshots.emulator, PreviewSnapshots.snapshots[0]) }
+}

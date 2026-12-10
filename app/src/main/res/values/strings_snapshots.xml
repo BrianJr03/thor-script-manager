@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The snapshot browser and restore (SaveScript): the card in Active and Tools, the browser, the confirmation and the bottom screen's details. -->
+<resources>
+    <!-- The card -->
+    <string name="snapshots_title">Snapshots</string>
+    <string name="snapshots_card_body">Put a backup back: pick an emulator, then one of its snapshots. %1$s closes the emulator and keeps your current saves first.</string>
+    <string name="snapshots_open">Browse snapshots</string>
+    <string name="snapshots_card_summary">%1$s of %2$s, newest %3$s</string>
+    <plurals name="snapshots_count">
+        <item quantity="one">%1$d snapshot</item>
+        <item quantity="other">%1$d snapshots</item>
+    </plurals>
+    <plurals name="snapshots_emulator_count">
+        <item quantity="one">%1$d emulator</item>
+        <item quantity="other">%1$d emulators</item>
+    </plurals>
+    <string name="snapshots_card_none">No snapshots yet.</string>
+    <string name="snapshots_card_no_list">Not listed yet. Browse to list them.</string>
+
+    <!-- The browser -->
+    <string name="snapshots_subtitle">Pick an emulator, then a snapshot to put back.</string>
+    <string name="snapshots_emulator_title">%1$s snapshots</string>
+    <plurals name="snapshots_emulator_subtitle">
+        <item quantity="one">%1$d snapshot, newest first</item>
+        <item quantity="other">%1$d snapshots, newest first</item>
+    </plurals>
+    <string name="snapshots_all_emulators">All emulators</string>
+    <string name="snapshots_loading">Listing the snapshots…</string>
+    <string name="snapshots_refreshing">Updating the list…</string>
+    <string name="snapshots_empty">No snapshots yet. %1$s takes one when you back up, when an emulator closes, and every so often while one is open.</string>
+    <string name="snapshots_no_list">No list yet. Refresh to make one.</string>
+    <string name="snapshots_needs_root">Listing snapshots needs root access.</string>
+    <string name="snapshots_list_missing">%1$s wasn\'t written. Browsing snapshots needs a newer %2$s.</string>
+    <string name="snapshots_invalid">That snapshot\'s name isn\'t one the script accepts, so nothing was changed.</string>
+    <string name="snapshots_restore_needs_root">Putting a snapshot back needs root access.</string>
+    <string name="snapshots_restoring">Putting back the %1$s snapshot from %2$s…</string>
+    <string name="snapshots_restoring_body">%1$s is closed first, and your current saves are kept in a safety snapshot.</string>
+    <string name="hint_restore">Restore</string>
+
+    <!-- Rows -->
+    <plurals name="snapshots_emulator_row">
+        <item quantity="one">%1$d snapshot · newest %2$s</item>
+        <item quantity="other">%1$d snapshots · newest %2$s</item>
+    </plurals>
+    <plurals name="snapshots_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <string name="snapshots_version">Version %1$s</string>
+    <string name="snapshots_row_detail">%1$s · %2$s</string>
+    <string name="snapshots_unknown_time">Unknown time</string>
+    <string name="snapshots_badge_prerestore">Pre-restore</string>
+    <string name="snapshots_badge_close">Close</string>
+    <string name="snapshots_badge_interval">Interval</string>
+    <string name="snapshots_badge_states">States</string>
+    <string name="snapshots_games_separator">", "</string>
+    <string name="snapshots_games_everything">Everything %1$s had</string>
+    <string name="snapshots_games_unknown">Not recorded</string>
+
+    <!-- The bottom screen's details -->
+    <string name="snapshots_panel_pick">Move to an emulator to see its snapshots.</string>
+    <string name="snapshots_panel_empty">Move to a snapshot to see what it holds.</string>
+    <string name="snapshots_panel_hint">Press A on the top screen to put it back. You confirm first.</string>
+    <string name="snapshots_detail_why">Why</string>
+    <string name="snapshots_detail_files">Files</string>
+    <string name="snapshots_detail_version">Emulator version</string>
+    <string name="snapshots_detail_states">Save states</string>
+    <string name="snapshots_detail_games">Games</string>
+    <string name="snapshots_detail_count">Snapshots</string>
+    <string name="snapshots_detail_newest">Newest</string>
+    <string name="snapshots_detail_oldest">Oldest</string>
+    <string name="snapshots_detail_total">Total size</string>
+    <string name="snapshots_states_included">Included</string>
+    <string name="snapshots_states_left_out">Not included</string>
+    <string name="snapshots_reason_manual">Back up</string>
+    <string name="snapshots_reason_close">%1$s closed</string>
+    <string name="snapshots_reason_interval">%1$s was open</string>
+    <string name="snapshots_reason_prerestore">Safety copy before a restore</string>
+
+    <!-- The confirmation -->
+    <string name="snapshots_confirm_title">Restore this snapshot of %1$s?</string>
+    <string name="snapshots_confirm_when">Snapshot from %1$s</string>
+    <string name="snapshots_confirm_games">Games: %1$s</string>
+    <string name="snapshots_confirm_closes">%1$s will be closed first. If you\'re playing, save and quit the game before you go on.</string>
+    <string name="snapshots_confirm_safety">Your current saves are kept in a safety snapshot (Pre-restore) first, so you can put them back.</string>
+    <plurals name="snapshots_confirm_replaces">
+        <item quantity="one">The %1$d file in this snapshot replaces the one %2$s has now. Other files stay as they are.</item>
+        <item quantity="other">The %1$d files in this snapshot replace the ones %2$s has now. Other files stay as they are.</item>
+    </plurals>
+    <string name="snapshots_confirm_states">It includes save states, which may not load in another version of %1$s (this one was made with %2$s).</string>
+    <string name="snapshots_confirm_states_unknown_version">It includes save states, which may not load in another version of %1$s.</string>
+    <string name="snapshots_restore">Restore</string>
+</resources>

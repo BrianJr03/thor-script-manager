@@ -32,7 +32,7 @@ class SaveScriptProfileTest {
         assertEquals(
             ProfileCapabilities(
                 watchedApps = false, watchedEmulators = true, games = true, liveMemory = false, modes = false,
-                performanceLog = false, report = true, uninstall = true,
+                performanceLog = false, report = true, snapshots = true, uninstall = true,
             ),
             profile.capabilities,
         )
@@ -49,7 +49,7 @@ class SaveScriptProfileTest {
     @Test
     fun `commands keep their ids and the shared ones match AynRamScript`() {
         assertEquals(
-            listOf("START", "STOP", "BACKUP_NOW", "REPORT", "LIST", "GAMES", "AUTOSTART_ON", "AUTOSTART_OFF", "UNINSTALL"),
+            listOf("START", "STOP", "BACKUP_NOW", "REPORT", "LIST", "GAMES", "RESTORE", "AUTOSTART_ON", "AUTOSTART_OFF", "UNINSTALL"),
             profile.commands.map { it.id },
         )
         listOf("START", "STOP", "REPORT", "AUTOSTART_ON", "AUTOSTART_OFF", "UNINSTALL").forEach { id ->

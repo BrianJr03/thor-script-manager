@@ -1,5 +1,7 @@
 package jr.brian.thorsm.data.profile
 
+import jr.brian.thorsm.core.ShellSafe
+
 /**
  * One command a profile's control script takes, e.g. `start plus`. Plain data: screens pick commands by [kind] (and
  * [mode] or [turnsOn]) and map [id] to a label and icon on their side.
@@ -26,6 +28,21 @@ data class ScriptCommandSpec(
      * ships that file. Nothing in the arguments skips it.
      */
     fun opensWindow(folderHasWindowFile: Boolean): Boolean = isStart && folderHasWindowFile
+
+    /**
+     * This command with [values] after its [args], for a command that takes some (SaveScript's `restore <emu> <id>`).
+     * Each value must be one safe word ([ShellSafe.isSafeName]: letters, digits, `.`, `_` and `-`, not `.`, `..` or
+     * starting with `-`) and goes to the root shell single-quoted; null when there are none or one isn't safe. The id
+     * stays, so labels and the run history treat it as this command.
+     */
+    fun withValues(values: List<String>): ScriptCommandSpec? {
+        if (values.isEmpty() || values.any { !ShellSafe.isSafeName(it) }) return null
+        return copy(args = (listOf(args) + values.map(ShellSafe::quote)).joinToString(ARG_SEPARATOR))
+    }
+
+    private companion object {
+        const val ARG_SEPARATOR = " "
+    }
 }
 
 /** What a command does, so screens can place it without knowing its id. */

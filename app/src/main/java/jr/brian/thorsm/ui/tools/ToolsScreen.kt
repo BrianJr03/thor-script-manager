@@ -50,6 +50,10 @@ import jr.brian.thorsm.ui.components.InfoCard
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.components.sectionHints
+import jr.brian.thorsm.ui.snapshots.SnapshotsCard
+import jr.brian.thorsm.ui.snapshots.SnapshotsIntent
+import jr.brian.thorsm.ui.snapshots.SnapshotsPane
+import jr.brian.thorsm.ui.snapshots.SnapshotsUiState
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -57,7 +61,7 @@ import jr.brian.thorsm.ui.top.SectionPane
 import java.io.File
 import kotlinx.coroutines.launch
 
-/** Report and Apps tools for the active (or last run) version. */
+/** Report, Apps, Emulators and Snapshots tools for the active (or last run) version. */
 @Composable
 fun ToolsScreen(
     state: ToolsUiState,
@@ -67,6 +71,8 @@ fun ToolsScreen(
     reportFile: (String) -> File?,
     onLeaveLeft: () -> Unit,
     modifier: Modifier = Modifier,
+    snapshots: SnapshotsUiState = SnapshotsUiState(),
+    onSnapshotsIntent: (SnapshotsIntent) -> Unit = {},
 ) {
     val context = LocalContext.current
     val report = state.report
@@ -78,6 +84,7 @@ fun ToolsScreen(
     val reportButton = remember { FocusRequester() }
     val appsButton = remember { FocusRequester() }
     val emulatorsButton = remember { FocusRequester() }
+    val snapshotsButton = remember { FocusRequester() }
     var returnFocus by remember { mutableStateOf<FocusRequester?>(null) }
     when {
         state.local.showReport && report != null -> {
@@ -95,6 +102,10 @@ fun ToolsScreen(
         }
         // Over Choose emulators when opened from there; its emulator gets focus back when it closes.
         gamesPicker != null -> GamesPickerPane(gamesPicker, onIntent, onLeaveLeft, modifier)
+        snapshots.open -> {
+            returnFocus = snapshotsButton
+            SnapshotsPane(snapshots, state.snapshot.profile.name, onSnapshotsIntent, onLeaveLeft, modifier)
+        }
         apps != null -> {
             returnFocus = appsButton
             AppsPickerPane(apps, onIntent, onLeaveLeft, modifier)
@@ -104,7 +115,10 @@ fun ToolsScreen(
             EmulatorsPickerPane(emulators, onIntent, onLeaveLeft, modifier, games = state.gamesOverview)
         }
         else -> {
-            ToolsHome(state, control, onIntent, onControl, onLeaveLeft, ToolsButtons(reportButton, appsButton, emulatorsButton), modifier)
+            ToolsHome(
+                state, control, onIntent, onControl, onLeaveLeft,
+                ToolsButtons(reportButton, appsButton, emulatorsButton, snapshotsButton), modifier, snapshots, onSnapshotsIntent,
+            )
             returnFocus?.let { target ->
                 LaunchedEffect(target) {
                     runCatching { target.requestFocus() }
@@ -125,6 +139,8 @@ private fun ToolsHome(
     onLeaveLeft: () -> Unit,
     buttons: ToolsButtons,
     modifier: Modifier = Modifier,
+    snapshots: SnapshotsUiState = SnapshotsUiState(),
+    onSnapshotsIntent: (SnapshotsIntent) -> Unit = {},
 ) {
     val colors = ThorSmTheme.colors
     val folder = state.folder
@@ -157,6 +173,12 @@ private fun ToolsHome(
                 onGamesIntent = onIntent,
             )
         }
+        if (snapshots.available) {
+            SnapshotsCard(
+                snapshots, state.snapshot.profile.name, enabled = folder != null && !busy,
+                onOpen = { onSnapshotsIntent(SnapshotsIntent.Open) }, openButton = buttons.snapshots,
+            )
+        }
         val reportFile = state.snapshot.profile.reportFile
         if (capabilities.report && reportFile != null) {
             ReportCard(
@@ -172,7 +194,12 @@ private fun ToolsHome(
 }
 
 /** The buttons that open a viewer or picker over Tools, which get focus back when it closes. */
-private class ToolsButtons(val report: FocusRequester, val apps: FocusRequester, val emulators: FocusRequester)
+private class ToolsButtons(
+    val report: FocusRequester,
+    val apps: FocusRequester,
+    val emulators: FocusRequester,
+    val snapshots: FocusRequester,
+)
 
 @Composable
 fun AppsPickerPane(picker: AppsPicker, onIntent: (ToolsIntent) -> Unit, onLeaveLeft: () -> Unit, modifier: Modifier = Modifier) {
