@@ -8,6 +8,7 @@ import org.junit.Test
 
 class ProfileRegistryTest {
     private val aynramscript = AynRamScriptProfile
+    private val pcSpec = requireNotNull(SaveScriptProfile.pcBackup)
 
     private fun problems(profile: ScriptProfile) = ProfileValidator.problems(profile)
 
@@ -52,6 +53,12 @@ class ProfileRegistryTest {
             aynramscript.copy(notification = ConfSwitch("NOTIFY", "off; reboot", KeyedValue("dropcache_body.sh", "NOTIFY"))),
             aynramscript.copy(notification = ConfSwitch("NOTIFY", "off", KeyedValue("../body.sh", "NOTIFY"))),
             aynramscript.copy(config = null),
+            aynramscript.copy(pcBackup = pcSpec.copy(sizeKey = "PC MAX")),
+            aynramscript.copy(pcBackup = pcSpec.copy(steamCloudSkip = "skip; reboot")),
+            aynramscript.copy(pcBackup = pcSpec.copy(since = KeyedValue("../conf", "PC_MAX_MB"))),
+            aynramscript.copy(pcBackup = pcSpec.copy(sizeChoicesMb = listOf(0, 50))),
+            aynramscript.copy(pcBackup = pcSpec.copy(defaultSizeMb = 75)),
+            SaveScriptProfile.copy(config = null),
         ).forEach { profile -> assertTrue(profile.toString(), problems(profile).isNotEmpty()) }
     }
 

@@ -448,6 +448,13 @@
     <string name="settings_start_without_menu">Start without the menu</string>
     <string name="settings_notification">Notification</string>
     <string name="settings_notification_body">The notification %1$s shows while it runs: tap it to open the menu, swipe it away to close the script. Saved in the settings file of %2$s; applies the next time %1$s starts.</string>
+    <string name="settings_pc_backup">PC save backups</string>
+    <string name="settings_pc_backup_body">How %1$s backs up the saves of PC games. Saved in the settings file of %2$s; applies to the next backup.</string>
+    <string name="settings_pc_size_cap">Size limit per game</string>
+    <string name="settings_pc_size_cap_body">Games whose saves are bigger than this are listed but not backed up.</string>
+    <string name="settings_pc_size_value">%1$d MB</string>
+    <string name="settings_pc_steam_cloud">Back up games with Steam Cloud</string>
+    <string name="settings_pc_steam_cloud_body">Steam Cloud already keeps a copy of these saves. Off leaves them out of backups.</string>
     <string name="settings_start_without_menu_body">Start runs %1$s right away with the apps and autostart already saved, instead of opening its menu first. Only versions that support it (8.8 or later) skip the menu, and only when ThorSM starts them with root.</string>
     <string name="settings_live_poll">Live memory refresh</string>
     <string name="settings_live_poll_value">Every %1$d s</string>

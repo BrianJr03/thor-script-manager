@@ -72,7 +72,7 @@ content pane. The rail only shows the sections the active script can use.
 | Browse | Every script ThorSM supports (AynRamScript, SaveScript): what it does, its repo, the latest release, what's installed, whether an update is out and whether it runs. A opens its page: installed version folders and the GitHub releases with date and notes. A on a release shows its full notes (they scroll with touch or the right stick) and installs it with the package you pick. Install a release and package, start a version, delete a folder, or Make active. Opening a page doesn't switch scripts. |
 | Code | Any installed version's scripts, a line at a time: the launcher, the control script, the files the running copy is made from, and the settings example. The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
 | Performance | AynRamScript only. Its log split into sessions. Charts over time for free memory, file cache, memory pressure and free memory outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
-| Settings | Package to install by default (for scripts with packages), Start mode (Plus or Basic, for scripts with modes), Start without the menu and Notification (AynRamScript 8.8 or later), live memory refresh rate, second display on/off, new release notifications for the active script, root and storage status, install folder, app updates, Replay tour. |
+| Settings | Package to install by default (for scripts with packages), Start mode (Plus or Basic, for scripts with modes), Start without the menu and Notification (AynRamScript 8.8 or later), PC save backups (size limit per game and Steam Cloud games, SaveScript versions that have them), live memory refresh rate, second display on/off, new release notifications for the active script, root and storage status, install folder, app updates, Replay tour. |
 | Tools | The watched-apps picker (AynRamScript), the watched-emulators and games pickers and Snapshots (SaveScript) and Report: runs the script's report, shows it, Share. |
 | Uninstall | What uninstalling the active script does, and the button for it (after a confirmation). Version folders stay. |
 
@@ -278,6 +278,10 @@ how long they're kept, and restore. Commands:
   data ticked. Filters (All, Ticked, Unticked, New), a search from 10 games, Tick shown and Untick shown help with
   long lists. New games that aren't backed up are counted on the card. Cancel drops your ticks; B keeps them for the
   next time you open that emulator's games. On the Thor the bottom screen shows the focused game's details.
+- **PC save backups** (in Settings) shows when the target version's `savescript.conf.example` has a `PC_MAX_MB=`
+  line. Size limit per game (10 to 200 MB, default 50) writes `PC_MAX_MB=`; games with bigger saves are listed but
+  not backed up. Back up games with Steam Cloud (On by default) writes `PC_STEAM_CLOUD=backup` or `skip`. Each choice
+  changes only its own line, and the watcher picks it up with no restart.
 - **Report** (in Tools) writes `savescript_report.txt`: settings, tools, save folders and the log.
 - **Uninstall** stops the watcher, turns autostart off and removes the running copy. Your snapshots and version
   folders stay.

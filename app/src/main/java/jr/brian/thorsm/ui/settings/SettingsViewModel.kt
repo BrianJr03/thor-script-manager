@@ -44,16 +44,32 @@ data class ScriptOptions(
     val skipMenu: Boolean = false,
     /** The script's notification in the target version's settings file; null when that version has no such setting. */
     val notification: NotificationOption? = null,
+    /** PC save backups' size cap and Steam Cloud choice in the target version; null when that version has neither. */
+    val pcBackup: PcBackupOption? = null,
 )
 
 /** The Notification card: [on] as [folder]'s settings file has it, and why the last change wasn't saved, if it wasn't. */
 data class NotificationOption(val folder: String, val on: Boolean, val error: UiText? = null)
+
+/**
+ * The PC save backups card: [sizeMb] (one of [sizeChoicesMb], or what [folder]'s settings file has) and whether games
+ * with Steam Cloud are backed up ([steamCloud]), plus why the last change wasn't saved, if it wasn't.
+ */
+data class PcBackupOption(
+    val folder: String,
+    val sizeChoicesMb: List<Int>,
+    val sizeMb: Int,
+    val steamCloud: Boolean,
+    val error: UiText? = null,
+)
 
 sealed interface SettingsIntent {
     data class SetDefaultPackage(val value: DefaultPackage) : SettingsIntent
     data class SetStartMode(val value: StartMode) : SettingsIntent
     data class SetStartWithoutMenu(val enabled: Boolean) : SettingsIntent
     data class SetNotification(val enabled: Boolean) : SettingsIntent
+    data class SetPcSizeMb(val mb: Int) : SettingsIntent
+    data class SetPcSteamCloud(val backup: Boolean) : SettingsIntent
     data class SetLivePoll(val seconds: Int) : SettingsIntent
     data class SetSecondDisplay(val enabled: Boolean) : SettingsIntent
     data class SetReleaseAlerts(val enabled: Boolean) : SettingsIntent
@@ -74,9 +90,10 @@ class SettingsViewModel @AssistedInject constructor(
     private val folders = services.folders
     private val profile = services.profile
 
-    /** Bumped after the Notification card writes the settings file, so it is read again. */
+    /** Bumped after a card writes the settings file, so it is read again. */
     private val confWrites = MutableStateFlow(0)
     private val notificationError = MutableStateFlow<UiText?>(null)
+    private val pcBackupError = MutableStateFlow<UiText?>(null)
 
     /** Read again only when the installed versions, the target version or its settings file change, not on every poll. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -86,10 +103,15 @@ class SettingsViewModel @AssistedInject constructor(
             confWrites,
         ) { versions, _ -> versions }
             .mapLatest { (names, target) ->
-                ScriptOptions(skipMenu = names.any { folders.takesWindowSkip(it) }, notification = notificationOf(target))
+                ScriptOptions(
+                    skipMenu = names.any { folders.takesWindowSkip(it) },
+                    notification = notificationOf(target),
+                    pcBackup = pcBackupOf(target),
+                )
             }
             .onStart { emit(ScriptOptions()) }
             .combine(notificationError) { options, error -> options.copy(notification = options.notification?.copy(error = error)) }
+            .combine(pcBackupError) { options, error -> options.copy(pcBackup = options.pcBackup?.copy(error = error)) }
 
     val state: StateFlow<SettingsUiState> = combine(store.settingsFor(profileId), repository.state, options) { s, snapshot, options ->
         SettingsUiState(s, snapshot, folders.root.absolutePath, root.lastError, options)
@@ -109,6 +131,9 @@ class SettingsViewModel @AssistedInject constructor(
                 is SettingsIntent.SetStartMode -> store.setStartMode(intent.value, profileId)
                 is SettingsIntent.SetStartWithoutMenu -> store.setStartWithoutMenu(intent.enabled, profileId)
                 is SettingsIntent.SetNotification -> setNotification(intent.enabled)
+                is SettingsIntent.SetPcSizeMb -> setPcBackup("size cap ${intent.mb} MB") { folders.writePcSizeMb(it, intent.mb) }
+                is SettingsIntent.SetPcSteamCloud ->
+                    setPcBackup("Steam Cloud ${if (intent.backup) "backup" else "skip"}") { folders.writePcSteamCloud(it, intent.backup) }
                 is SettingsIntent.SetLivePoll -> store.setLivePollSeconds(intent.seconds)
                 is SettingsIntent.SetSecondDisplay -> store.setUseSecondDisplay(intent.enabled)
                 is SettingsIntent.SetReleaseAlerts -> store.setReleaseAlerts(intent.enabled, profileId)
@@ -136,6 +161,30 @@ class SettingsViewModel @AssistedInject constructor(
                 AppLog.w(TAG, e) { "could not turn the notification ${if (enabled) "on" else "off"} in $folder" }
                 val file = profile.config?.file.orEmpty()
                 notificationError.value = UiText.Res(R.string.settings_save_failed, listOf(file, e.message.orEmpty()))
+            }
+        confWrites.update { it + 1 }
+        // A new settings file changes what the version folder holds.
+        repository.refresh()
+    }
+
+    /** The PC save backups card for [folder]: shown when its version knows the settings. */
+    private suspend fun pcBackupOf(folder: String?): PcBackupOption? {
+        val spec = profile.pcBackup ?: return null
+        val values = folder?.let { folders.pcBackup(it) } ?: return null
+        // A size set by hand that isn't one of the choices still shows, as its own chip.
+        val choices = (spec.sizeChoicesMb + values.sizeMb).distinct().sorted()
+        return PcBackupOption(folder, choices, values.sizeMb, values.steamCloud)
+    }
+
+    /** Writes one PC backup setting ([what], for the log) into the target version's settings file with [write]. */
+    private suspend fun setPcBackup(what: String, write: suspend (String) -> Result<Unit>) {
+        val folder = state.value.options.pcBackup?.folder ?: return
+        write(folder)
+            .onSuccess { pcBackupError.value = null }
+            .onFailure { e ->
+                AppLog.w(TAG, e) { "could not save the PC $what in $folder" }
+                val file = profile.config?.file.orEmpty()
+                pcBackupError.value = UiText.Res(R.string.settings_save_failed, listOf(file, e.message.orEmpty()))
             }
         confWrites.update { it + 1 }
         // A new settings file changes what the version folder holds.

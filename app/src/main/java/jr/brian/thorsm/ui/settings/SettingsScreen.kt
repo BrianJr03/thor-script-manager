@@ -74,6 +74,15 @@ fun SettingsScreen(
         state.options.notification?.let { option ->
             NotificationCard(snapshot.profile.name, option, { onIntent(SettingsIntent.SetNotification(it)) }, card)
         }
+        state.options.pcBackup?.let { option ->
+            PcBackupCard(
+                snapshot.profile.name,
+                option,
+                { onIntent(SettingsIntent.SetPcSizeMb(it)) },
+                { onIntent(SettingsIntent.SetPcSteamCloud(it)) },
+                card,
+            )
+        }
         ControlsCard(card) {
             Text(stringResource(R.string.settings_live_poll), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
