@@ -72,7 +72,7 @@ content pane. The rail only shows the sections the active script can use.
 | Browse | Every script ThorSM supports (AynRamScript, SaveScript): what it does, its repo, the latest release, what's installed, whether an update is out and whether it runs. A opens its page: installed version folders and the GitHub releases with date and notes. A on a release shows its full notes (they scroll with touch or the right stick) and installs it with the package you pick. Install a release and package, start a version, delete a folder, or Make active. Opening a page doesn't switch scripts. |
 | Code | Any installed version's scripts, a line at a time: the launcher, the control script, the files the running copy is made from, and the settings example. The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
 | Performance | AynRamScript only. Its log split into sessions. Charts over time for free memory, file cache, memory pressure and free memory outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
-| Settings | Package to install by default (for scripts with packages), Start mode (Plus or Basic, for scripts with modes), live memory refresh rate, second display on/off, new release notifications for the active script, root and storage status, install folder, app updates, Replay tour. |
+| Settings | Package to install by default (for scripts with packages), Start mode (Plus or Basic, for scripts with modes), Start without the menu (AynRamScript 8.8 or later), live memory refresh rate, second display on/off, new release notifications for the active script, root and storage status, install folder, app updates, Replay tour. |
 | Tools | The watched-apps picker (AynRamScript), the watched-emulators and games pickers and Snapshots (SaveScript) and Report: runs the script's report, shows it, Share. |
 | Uninstall | What uninstalling the active script does, and the button for it (after a confirmation). Version folders stay. |
 
@@ -186,6 +186,10 @@ open. Commands: `dropcache_ctl.sh start plus|start|stop|report|apps|autostart on
   GPU can use, and giving it back when the app closes. **Basic** is cache control only. If a version folder has no
   launcher for the chosen mode, Start runs the other one. Active shows the mode that runs, read from
   `/data/local/tmp/dropcache.mode`, else the status line, else the last start in the run history.
+- **Start without the menu.** From 8.8, `start [plus] nowindow` (or `WINDOW=off` in dropcache.conf) skips the menu
+  and starts with the apps and autostart already saved. **Settings > Start without the menu** shows once an installed
+  version's `dropcache_ctl.sh` takes `nowindow`; turned on, every start ThorSM runs with root on such a version passes
+  it and returns at once instead of waiting for the menu. Older versions start as before.
 - **Packages.** Each release comes as Auto, 16 GB, 12 GB and 8 GB (`AynRamScript-<package>.zip`; 8.0 names it
   `AynRamScript-8.0-<package>.zip`, and both are recognized). Auto picks its limits when the script starts. The install
   dialog marks the package that matches the device's RAM, using the same limits as Auto: 16 GB from 14,000,000 kB of
@@ -196,10 +200,12 @@ open. Commands: `dropcache_ctl.sh start plus|start|stop|report|apps|autostart on
   `dropcache.conf` (starting it from `dropcache.conf.example` when missing) and offers a restart. Watched apps that are
   no longer installed are left out and dropped from `APPS=` at the next save.
 - **The script's window (8.5 and later).** `start` opens AynRamScript's own window (`dropcache_picker.dex`: watched
-  apps and autostart) and waits up to 200 seconds for an answer; no argument or `dropcache.conf` setting skips it.
-  When the version folder has that file, ThorSM runs Start in the background (`... start plus > /dev/null 2>&1 &`),
-  asks you to answer the window, and watches `dropcache_status.txt` for the result. With no answer, the script starts
-  by itself with the apps it already watches.
+  apps and autostart), which 8.8 calls the menu, and waits up to 200 seconds for an answer. Up to 8.7 nothing skips
+  it; from 8.8 `start [plus] nowindow` or `WINDOW=off` in `dropcache.conf` does (see Start without the menu), and
+  `NOTIFY=off` turns off the notification 8.8 shows while it runs (tap it for the menu, swipe it to close the script).
+  When the version folder has the window file and the start doesn't skip it, ThorSM runs Start in the background
+  (`... start plus > /dev/null 2>&1 &`), asks you to answer the window (the menu, from 8.8), and watches
+  `dropcache_status.txt` for the result. With no answer, the script starts by itself with the apps it already watches.
 - **Performance** charts `dropcache_log.txt`. Without root it reads the last 25 log lines from the status file instead
   of the full log.
 

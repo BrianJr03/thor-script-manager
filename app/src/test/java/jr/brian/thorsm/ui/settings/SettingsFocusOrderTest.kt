@@ -35,11 +35,11 @@ class SettingsFocusOrderTest {
 
     private val kit = FocusOrderTestKit(rule)
 
-    private fun showSettings(profile: ScriptProfile = AynRamScriptProfile) {
+    private fun showSettings(profile: ScriptProfile = AynRamScriptProfile, options: ScriptOptions = ScriptOptions()) {
         val snapshot = ScriptSnapshot(loaded = true, storageGranted = true, rootAvailable = true, profile = profile)
         kit.setContent {
             SettingsScreen(
-                state = SettingsUiState(settings = AppSettings(), snapshot = snapshot, installRoot = INSTALL_ROOT),
+                state = SettingsUiState(settings = AppSettings(), snapshot = snapshot, installRoot = INSTALL_ROOT, options = options),
                 onIntent = {},
                 onOpenAllFilesSettings = {},
                 hasSecondDisplay = true,
@@ -98,6 +98,35 @@ class SettingsFocusOrderTest {
         kit.focusTag(chips.first())
 
         assertEquals(chips, kit.walk(Key.DirectionRight))
+    }
+
+    @Test
+    fun startWithoutMenuCardComesAfterStartModeWhenAVersionCanSkipIt() {
+        showSettings(options = ScriptOptions(skipMenu = true))
+        val expected = listOf(
+            SettingsTags.startMode(StartMode.PLUS),
+            SettingsTags.startWithoutMenu(true),
+            SettingsTags.livePoll(AppSettings.LIVE_POLL_CHOICES.first()),
+        )
+        kit.focusTag(expected.first())
+
+        assertEquals(expected, kit.walk(Key.DirectionDown).take(expected.size))
+    }
+
+    @Test
+    fun rightGoesFromStartWithoutMenuOnToOff() {
+        showSettings(options = ScriptOptions(skipMenu = true))
+        val chips = listOf(true, false).map(SettingsTags::startWithoutMenu)
+        kit.focusTag(chips.first())
+
+        assertEquals(chips, kit.walk(Key.DirectionRight))
+    }
+
+    @Test
+    fun noVersionThatCanSkipTheMenuMeansNoCard() {
+        showSettings()
+
+        listOf(true, false).forEach { rule.onNodeWithTag(SettingsTags.startWithoutMenu(it)).assertDoesNotExist() }
     }
 
     @Test

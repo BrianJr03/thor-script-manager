@@ -63,6 +63,14 @@ fun SettingsScreen(
         if (startModes.isNotEmpty()) {
             StartModeCard(snapshot.profile.name, startModes, state.settings.startMode, { onIntent(SettingsIntent.SetStartMode(it)) }, card)
         }
+        if (state.options.skipMenu) {
+            StartWithoutMenuCard(
+                snapshot.profile.name,
+                state.settings.startWithoutMenu,
+                { onIntent(SettingsIntent.SetStartWithoutMenu(it)) },
+                card,
+            )
+        }
         ControlsCard(card) {
             Text(stringResource(R.string.settings_live_poll), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
@@ -243,7 +251,11 @@ private fun TourCardPreview() {
 private fun SettingsScreenPreview() {
     PreviewSurface {
         SettingsScreen(
-            SettingsUiState(snapshot = PreviewData.snapshot, installRoot = "/storage/emulated/0/Download/AynRamScript"),
+            SettingsUiState(
+                snapshot = PreviewData.snapshot,
+                installRoot = "/storage/emulated/0/Download/AynRamScript",
+                options = ScriptOptions(skipMenu = true),
+            ),
             onIntent = {},
             onOpenAllFilesSettings = {},
             hasSecondDisplay = true,

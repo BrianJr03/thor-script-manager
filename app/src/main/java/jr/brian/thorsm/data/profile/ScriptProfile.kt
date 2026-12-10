@@ -61,6 +61,8 @@ data class ScriptProfile(
     val runtime: RuntimeSpec,
     /** The commands [entry] takes, in the order screens show them. */
     val commands: List<ScriptCommandSpec>,
+    /** How a start can skip [windowFile]'s window; null when the script has no way to. */
+    val windowSkip: WindowSkip? = null,
 ) {
     /**
      * The variant an asset name stands for, matched the way ThorSM always has: the name must end with the text after
@@ -144,6 +146,13 @@ enum class LogFormat {
 
 /** The user's `KEY=value` settings file, and the example it starts from. */
 data class ConfigSpec(val file: String, val example: String?)
+
+/**
+ * A start skips the script's window when it gets [arg] after its own args (AynRamScript 8.8's `start [plus] nowindow`),
+ * or when the settings file has `<confKey>=<confOff>` (`WINDOW=off`). Older versions don't know either, so [arg] is
+ * only passed to a version whose control script mentions it.
+ */
+data class WindowSkip(val arg: String, val confKey: String, val confOff: String)
 
 /**
  * A watch list in the settings file: one `<itemPrefix><id>="<package>|..."` line per app the script knows, and an

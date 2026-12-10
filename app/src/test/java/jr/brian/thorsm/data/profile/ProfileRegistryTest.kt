@@ -44,6 +44,10 @@ class ProfileRegistryTest {
             aynramscript.copy(autoVariant = "none"),
             aynramscript.copy(commands = aynramscript.commands + aynramscript.commands.first()),
             aynramscript.copy(commands = listOf(aynramscript.commands.first().copy(args = "start; reboot"))),
+            aynramscript.copy(windowSkip = WindowSkip(arg = "nowindow; reboot", confKey = "WINDOW", confOff = "off")),
+            aynramscript.copy(windowSkip = WindowSkip(arg = "-x", confKey = "WINDOW", confOff = "off")),
+            aynramscript.copy(windowSkip = WindowSkip(arg = "nowindow", confKey = "WIN DOW", confOff = "off")),
+            aynramscript.copy(windowFile = null),
         ).forEach { profile -> assertTrue(profile.toString(), problems(profile).isNotEmpty()) }
     }
 

@@ -26,6 +26,9 @@ class ProfileKeys(val profileId: String) {
     /** The mode Start runs in, for a script with more than one ([StartMode]'s name). */
     val startMode: Preferences.Key<String> = stringPreferencesKey(name(START_MODE))
 
+    /** Start skips the script's own window (menu), in versions that can. */
+    val startWithoutMenu: Preferences.Key<Boolean> = booleanPreferencesKey(name(START_WITHOUT_MENU))
+
     /** The keys of [emulator]'s games that ThorSM has shown, so the ones it hasn't can be marked new. */
     fun gamesSeen(emulator: String): Preferences.Key<Set<String>> = stringSetPreferencesKey(name("$GAMES_SEEN$SEPARATOR$emulator"))
 
@@ -43,6 +46,7 @@ class ProfileKeys(val profileId: String) {
         const val RUN_HISTORY = "run_history"
         const val RESTART_IF_STOPPED = "restart_if_stopped"
         const val START_MODE = "start_mode"
+        const val START_WITHOUT_MENU = "start_without_menu"
         const val GAMES_SEEN = "games_seen"
         private const val MIGRATED = "migrated_plain_keys"
     }

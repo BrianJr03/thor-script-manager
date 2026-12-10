@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Start AynRamScript 8.8 or later without its menu: turn it on in Settings.
+
 ## [1.6.0] - 2026-12-10
 
 ### Added

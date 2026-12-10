@@ -25,9 +25,10 @@ data class ScriptCommandSpec(
 
     /**
      * A start opens the script's own window (the profile's `windowFile`) and waits for it whenever the version folder
-     * ships that file. Nothing in the arguments skips it.
+     * ships that file, unless the start [skipsWindow] (the profile's `windowSkip`: an argument or a settings line).
      */
-    fun opensWindow(folderHasWindowFile: Boolean): Boolean = isStart && folderHasWindowFile
+    fun opensWindow(folderHasWindowFile: Boolean, skipsWindow: Boolean = false): Boolean =
+        isStart && folderHasWindowFile && !skipsWindow
 
     /**
      * This command with [values] after its [args], for a command that takes some (SaveScript's `restore <emu> <id>`).
