@@ -425,6 +425,13 @@
     <string name="games_kind_save">Save data</string>
     <string name="games_kind_state">Save states</string>
     <string name="games_kind_card">Memory card</string>
+    <string name="games_kind_pc">PC save folder</string>
+    <string name="games_container_shared">Shared %1$d</string>
+    <string name="games_container_id">Container %1$s</string>
+    <string name="games_container_local_steam">Local Steam game</string>
+    <string name="games_container_local">Local game</string>
+    <string name="games_container_steam">Steam game %1$s</string>
+    <string name="games_container_custom">Custom game %1$s</string>
 
     <!-- Code -->
     <string name="code_title">Code</string>

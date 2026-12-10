@@ -232,11 +232,38 @@ class GamesListParserTest {
         listOf("", "a|b", "a\tb", "a\nb", "a\rb").forEach { assertTrue(it, !GamesListParser.isValidKey(it)) }
     }
 
+    @Test
+    fun `pc lines keep their container in the key`() {
+        val parsed = requireNotNull(
+            GamesListParser.parse(
+                list(
+                    game("gamehub_lite", "virtual_containers/7281:AppData/Roaming/Balatro", "pc", 31_744, 1_765_150_000, "$GH/Balatro", "Balatro"),
+                    game("gamehub_lite", "containers/0:AppData/Roaming/Balatro", "pc", 27_648, 1_765_100_000, "$GH/0/Balatro", "Balatro"),
+                    game("ppsspp", "ULUS10041", "save", 4096, 1_765_000_000, "$PSP/ULUS10041DATA00"),
+                ),
+            ),
+        )
+        val units = parsed.unitsOf("gamehub_lite")
+        assertEquals(listOf(GameKind.PC, GameKind.PC), units.map { it.kind })
+        assertEquals(listOf("virtual_containers/7281", "containers/0"), units.map { it.pcLocation?.container })
+        assertEquals(setOf("AppData/Roaming/Balatro"), units.map { it.pcLocation?.path }.toSet())
+        assertNull(parsed.unitsOf("ppsspp").single().pcLocation)
+        assertTrue(parsed.skipped.isEmpty())
+    }
+
+    @Test
+    fun `a pc line without a container is skipped`() {
+        val parsed = requireNotNull(GamesListParser.parse(list(game("gamenative", "Balatro", "pc", 1, 1, "/p"))))
+        assertTrue(parsed.units.isEmpty())
+        assertEquals(listOf(SkippedLine(2, "pc key 'Balatro' without a container")), parsed.skipped)
+    }
+
     private companion object {
         const val HEADER = "GAMES\t1765200000\t0.2.0"
         const val PSP = "/storage/emulated/0/PSP/SAVEDATA"
         const val SWITCH = "/storage/emulated/0/Android/data/dev.eden.eden_emulator/files/nand/user/save/0000000000000000/1"
         const val RA = "/storage/emulated/0/RetroArch"
+        const val GH = "/data/data/gamehub.lite/files/usr/home/virtual_containers/7281/drive_c/users/steamuser/AppData/Roaming"
         const val GC = "/storage/emulated/0/Android/data/org.dolphinemu.dolphinemu/files/GC"
     }
 }

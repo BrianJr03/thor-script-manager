@@ -1,0 +1,20 @@
+version=0.1.5 time=1765400000
+scan ppsspp scanned
+scan gamehub_lite scanned
+scan gamenative scanned
+scan eden disabled
+ppsspp | ULUS10041 | save | 4096 | Daxter | -
+ppsspp | _shared | shared | 2048 | null | -
+gamehub_lite | containers/0:Saved Games/Hollow Knight | pc | 18432 | Hollow Knight | container=containers/0 path=Saved Games/Hollow Knight label=games_container_shared[1]
+gamehub_lite | containers/0:users/Public/Documents/Shared Game | pc | 1024 | Shared Game | container=containers/0 path=users/Public/Documents/Shared Game label=games_container_shared[1]
+gamehub_lite | containers/4:AppData/Roaming/Balatro | pc | 27648 | Balatro | container=containers/4 path=AppData/Roaming/Balatro label=games_container_shared[5]
+gamehub_lite | virtual_containers/10521:Documents/My Games/NieR_Automata | pc | 253952 | NieR_Automata | container=virtual_containers/10521 path=Documents/My Games/NieR_Automata label=games_container_id[10521]
+gamehub_lite | virtual_containers/2551:AppData/Local/Rockstar Games | pc | 116391936 | Rockstar Games | container=virtual_containers/2551 path=AppData/Local/Rockstar Games label=games_container_id[2551]
+gamehub_lite | virtual_containers/7281:AppData/Roaming/Balatro | pc | 31744 | Balatro | container=virtual_containers/7281 path=AppData/Roaming/Balatro label=games_container_id[7281]
+gamehub_lite | virtual_containers/local_4cb3268a-e48b-4754-94fd-fe75c1f38d11:Documents/Rockstar Games | pc | 14680064 | Rockstar Games | container=virtual_containers/local_4cb3268a-e48b-4754-94fd-fe75c1f38d11 path=Documents/Rockstar Games label=games_container_local
+gamehub_lite | virtual_containers/steam_localea8c6a3f-bbb2-48d3-8649-0d8c0f73d866:AppData/Roaming/RenPy | pc | 2621440 | RenPy | container=virtual_containers/steam_localea8c6a3f-bbb2-48d3-8649-0d8c0f73d866 path=AppData/Roaming/RenPy label=games_container_local_steam
+gamenative | xuser-CUSTOM_GAME_532440121:Documents/My Games/Watch_Dogs 2 | pc | 68608 | Watch_Dogs 2 | container=xuser-CUSTOM_GAME_532440121 path=Documents/My Games/Watch_Dogs 2 label=games_container_custom[532440121]
+gamenative | xuser-STEAM_2379780:AppData/Roaming/Balatro | pc | 27648 | Balatro | container=xuser-STEAM_2379780 path=AppData/Roaming/Balatro label=games_container_steam[2379780]
+gamenative | xuser-STEAM_2379780:AppData/Roaming/GSE Saves/2379780 | pc | 11264 | 2379780 | container=xuser-STEAM_2379780 path=AppData/Roaming/GSE Saves/2379780 label=games_container_steam[2379780]
+gamenative | xuser-STEAM_2379780:Program Files (x86)/Steam/userdata/352814189/2379780 | pc | 4096 | 2379780 | container=xuser-STEAM_2379780 path=Program Files (x86)/Steam/userdata/352814189/2379780 label=games_container_steam[2379780]
+skipped line 19: pc key 'nocontainer' without a container
