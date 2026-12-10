@@ -10,6 +10,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
+import jr.brian.thorsm.data.settings.OnboardingPrefs
+import jr.brian.thorsm.data.settings.OnboardingStore
 import jr.brian.thorsm.data.settings.ProfileNamespaceMigration
 import jr.brian.thorsm.data.status.ScriptStatusMonitor
 import jr.brian.thorsm.data.status.ScriptStatusSource
@@ -35,6 +37,8 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
     name = DATASTORE_NAME,
     produceMigrations = { listOf(ProfileNamespaceMigration(AynRamScriptProfile.id)) },
 )
+// The tour's seen flag, in a file of its own that backups leave out (res/xml/data_extraction_rules.xml).
+private val Context.onboardingDataStore: DataStore<Preferences> by preferencesDataStore(name = OnboardingStore.FILE_NAME)
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -51,6 +55,11 @@ object AppModule {
     @Provides
     @Singleton
     fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> = context.dataStore
+
+    @Provides
+    @Singleton
+    @OnboardingPrefs
+    fun provideOnboardingDataStore(@ApplicationContext context: Context): DataStore<Preferences> = context.onboardingDataStore
 
     @Provides
     fun provideScriptStatusSource(monitor: ScriptStatusMonitor): ScriptStatusSource = monitor

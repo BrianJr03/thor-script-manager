@@ -20,10 +20,21 @@ import jr.brian.thorsm.ui.components.DialogText
 import jr.brian.thorsm.ui.components.ThorDialog
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 
+/**
+ * Whether [AppUpdateDialog] shows anything for this state: an update to offer, its download, the installer step, or a
+ * failed install. The onboarding tour hides while it does.
+ */
+val AppUpdateState.showsDialog: Boolean
+    get() = !dismissed && when (val s = status) {
+        is UpdateStatus.Available, is UpdateStatus.Downloading, is UpdateStatus.WaitingForInstaller -> true
+        is UpdateStatus.Failed -> s.duringInstall
+        else -> false
+    }
+
 /** Offers a newer ThorSM: version, notes, then the download and install. Nothing while there's no update to show. */
 @Composable
 fun AppUpdateDialog(state: AppUpdateState, onIntent: (AppUpdateIntent) -> Unit) {
-    if (state.dismissed) return
+    if (!state.showsDialog) return
     val context = LocalContext.current
     val later = DialogAction(stringResource(R.string.update_later), { onIntent(AppUpdateIntent.Later) })
     when (val status = state.status) {

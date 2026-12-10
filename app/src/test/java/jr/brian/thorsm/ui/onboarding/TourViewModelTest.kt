@@ -1,0 +1,160 @@
+package jr.brian.thorsm.ui.onboarding
+
+import jr.brian.thorsm.data.settings.InMemoryPreferences
+import jr.brian.thorsm.data.settings.OnboardingStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * The tour's intents, its auto start and the seen flag it saves. The store sits on an in-memory DataStore and Main is
+ * a test dispatcher, so every read and write runs on the test scheduler with no wall-clock waits
+ * (OnboardingStoreTest covers the real file).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class TourViewModelTest {
+
+    private val dispatcher = StandardTestDispatcher()
+    private val open = TourGate(storageReady = true)
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun withVm(
+        autoStart: Boolean = false,
+        seen: Boolean = false,
+        block: suspend TestScope.(TourViewModel, OnboardingStore) -> Unit,
+    ) = runTest(dispatcher) {
+        val store = OnboardingStore(InMemoryPreferences())
+        if (seen) store.setTourSeen()
+        val vm = TourViewModel(store, autoStart)
+        advanceUntilIdle()
+        assertNotNull(vm.state.value.seen)
+        block(vm, store)
+    }
+
+    @Test
+    fun `start, next and back move through the steps`() = withVm { vm, _ ->
+        vm.onIntent(TourIntent.Start)
+        assertEquals(0, vm.state.value.stepIndex)
+        vm.onIntent(TourIntent.Next)
+        assertEquals(1, vm.state.value.stepIndex)
+        vm.onIntent(TourIntent.Back)
+        assertEquals(0, vm.state.value.stepIndex)
+    }
+
+    @Test
+    fun `next on the last step finishes and marks it seen`() = withVm { vm, store ->
+        vm.onIntent(TourIntent.Start)
+        repeat(TOUR_STEPS.size) { vm.onIntent(TourIntent.Next) }
+        assertNull(vm.state.value.stepIndex)
+        advanceUntilIdle()
+        assertTrue(store.tourSeen.first())
+    }
+
+    @Test
+    fun `skip ends it and marks it seen`() = withVm { vm, store ->
+        vm.onIntent(TourIntent.Start)
+        vm.onIntent(TourIntent.Skip)
+        assertFalse(vm.state.value.running)
+        advanceUntilIdle()
+        assertTrue(store.tourSeen.first())
+    }
+
+    @Test
+    fun `back on the first step leaves the tour`() = withVm { vm, store ->
+        vm.onIntent(TourIntent.Start)
+        vm.onIntent(TourIntent.Back)
+        assertFalse(vm.state.value.running)
+        advanceUntilIdle()
+        assertTrue(store.tourSeen.first())
+    }
+
+    @Test
+    fun `start while running keeps the step`() = withVm { vm, _ ->
+        vm.onIntent(TourIntent.Start)
+        vm.onIntent(TourIntent.Next)
+        vm.onIntent(TourIntent.Start)
+        assertEquals(1, vm.state.value.stepIndex)
+    }
+
+    @Test
+    fun `replay works after the tour was seen`() = withVm(seen = true) { vm, _ ->
+        vm.onIntent(TourIntent.GateChanged(open))
+        assertFalse(vm.state.value.running)
+        vm.onIntent(TourIntent.Start)
+        assertEquals(0, vm.state.value.stepIndex)
+    }
+
+    @Test
+    fun `with auto start off a first launch doesn't start it`() = withVm(autoStart = false) { vm, _ ->
+        vm.onIntent(TourIntent.GateChanged(open))
+        assertFalse(vm.state.value.running)
+    }
+
+    @Test
+    fun `with auto start on it starts once the storage gate is passed`() = withVm(autoStart = true) { vm, _ ->
+        assertFalse(vm.state.value.running)
+        vm.onIntent(TourIntent.GateChanged(open))
+        assertEquals(0, vm.state.value.stepIndex)
+        assertTrue(vm.state.value.visible)
+    }
+
+    @Test
+    fun `auto start doesn't start a seen tour`() = withVm(autoStart = true, seen = true) { vm, _ ->
+        vm.onIntent(TourIntent.GateChanged(open))
+        assertFalse(vm.state.value.running)
+    }
+
+    @Test
+    fun `a skipped auto tour doesn't start again in the same run`() = withVm(autoStart = true) { vm, _ ->
+        vm.onIntent(TourIntent.GateChanged(open))
+        vm.onIntent(TourIntent.Skip)
+        vm.onIntent(TourIntent.GateChanged(open.copy(updateDialogUp = true)))
+        vm.onIntent(TourIntent.GateChanged(open))
+        assertFalse(vm.state.value.running)
+    }
+
+    @Test
+    fun `a dialog pauses the tour on its step and it comes back`() = withVm { vm, _ ->
+        vm.onIntent(TourIntent.GateChanged(open))
+        vm.onIntent(TourIntent.Start)
+        vm.onIntent(TourIntent.Next)
+        vm.onIntent(TourIntent.GateChanged(open.copy(trustPromptUp = true)))
+        assertTrue(vm.state.value.running)
+        assertFalse(vm.state.value.visible)
+        vm.onIntent(TourIntent.GateChanged(open))
+        assertTrue(vm.state.value.visible)
+        assertEquals(1, vm.state.value.stepIndex)
+    }
+
+    @Test
+    fun `next and skip do nothing when the tour isn't running`() = withVm { vm, store ->
+        vm.onIntent(TourIntent.Next)
+        vm.onIntent(TourIntent.Skip)
+        assertNull(vm.state.value.stepIndex)
+        advanceUntilIdle()
+        assertFalse(store.tourSeen.first())
+    }
+}

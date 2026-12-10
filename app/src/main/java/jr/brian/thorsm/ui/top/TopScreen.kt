@@ -56,6 +56,9 @@ import jr.brian.thorsm.ui.focus.LocalFocusKeys
 import jr.brian.thorsm.ui.focus.LocalFocusedBounds
 import jr.brian.thorsm.ui.focus.LocalInContentPane
 import jr.brian.thorsm.ui.focus.verticalFocusTrap
+import jr.brian.thorsm.ui.onboarding.TourSpot
+import jr.brian.thorsm.ui.onboarding.tourPane
+import jr.brian.thorsm.ui.onboarding.tourTarget
 import jr.brian.thorsm.ui.panel.ControlPanelRoute
 import jr.brian.thorsm.ui.performance.PerformanceIntent
 import jr.brian.thorsm.ui.performance.PerformanceScreen
@@ -81,6 +84,13 @@ import jr.brian.thorsm.ui.update.AppUpdateViewModel
  * section; Left at the content's edge brings it back. On a single-screen device the control panel
  * sits on the right ([singleScreen]). [request] opens a section from outside (a notification opens a script's page in
  * Browse, without switching scripts), and [onRequestHandled] clears it.
+ *
+ * While the onboarding tour runs ([tourActive]) the screen shows [tourSection] when the step names one; when the tour
+ * ends it goes back to the section it was on and puts focus back where it was (the rail item, or the section's last
+ * used control).
+ *
+ * [focusTracker] is the activity's, so dialogs hosted beside this screen (the update dialog, the trust prompt) can give
+ * focus back to the control that opened them.
  */
 @Composable
 fun TopScreen(
@@ -91,6 +101,9 @@ fun TopScreen(
     modifier: Modifier = Modifier,
     request: SectionRequest? = null,
     onRequestHandled: () -> Unit = {},
+    tourActive: Boolean = false,
+    tourSection: TopSection? = null,
+    focusTracker: FocusedBounds = remember { FocusedBounds() },
 ) {
     val switcherVm: ScriptSwitcherViewModel = hiltViewModel()
     // Browse keeps its own script (the one whose page is open), separate from the active one.
@@ -102,7 +115,7 @@ fun TopScreen(
     // A section the selected script doesn't support (after a switch) shows Active instead.
     val current = if (chosen in sections) chosen else TopSection.ACTIVE
     val railFocus = remember { TopSection.entries.associateWith { FocusRequester() } }
-    val tracker = remember { FocusedBounds() }
+    val tracker = focusTracker
     // Back to the control last used in a section, by a key that outlives its controls (only the shown one is composed).
     val sectionFocus = remember { SectionFocus(tracker) }
     val pane = sectionFocus.pane
@@ -113,6 +126,8 @@ fun TopScreen(
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     var focusRailWhenShown by remember { mutableStateOf(false) }
     var focusPaneSoon by remember { mutableIntStateOf(0) }
+    var screenHasFocus by remember { mutableStateOf(false) }
+    var tourReturn by remember { mutableStateOf<TourReturnPoint?>(null) }
     val motion = ThorSmTheme.motion
 
     // The rail keeps the first `::go` it gets, so [go] reads the shown section through [select], never [current].
@@ -190,6 +205,24 @@ fun TopScreen(
             focusPane()
         }
     }
+    // Before the step's section below: where to come back to once the tour ends.
+    LaunchedEffect(tourActive) {
+        if (tourActive) {
+            if (tourReturn == null) tourReturn = TourReturnPoint(current, paneHasFocus)
+            return@LaunchedEffect
+        }
+        val back = tourReturn ?: return@LaunchedEffect
+        tourReturn = null
+        withFrameNanos { }
+        // The tour never took focus and stayed on this section: focus is still where it was.
+        if (!back.needsRestore(shownSection.value, screenHasFocus)) return@LaunchedEffect
+        go(back.section)
+        withFrameNanos { }
+        if (!back.inPane || !focusPane()) runCatching { railFocus.getValue(back.section).requestFocus() }
+    }
+    LaunchedEffect(tourActive, tourSection) {
+        if (tourActive) tourSection?.let(::go)
+    }
 
     CompositionLocalProvider(LocalFocusedBounds provides tracker, LocalFocusKeys provides sectionFocus.keys) {
         Row(
@@ -197,6 +230,7 @@ fun TopScreen(
                 .fillMaxSize()
                 .background(ThorSmTheme.colors.bg)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
+                .onFocusChanged { screenHasFocus = it.hasFocus }
                 .onPreviewKeyEvent { e ->
                     val target = when (e.key) {
                         Key.ButtonL1, Key.PageUp -> current.previousIn(sections)
@@ -220,6 +254,7 @@ fun TopScreen(
                 exit = shrinkHorizontally(motion.standard()) + fadeOut(motion.standard()),
             ) {
                 Rail(
+                    modifier = Modifier.tourTarget(TourSpot.RAIL),
                     current = current,
                     sections = sections,
                     focusRequesters = railFocus,
@@ -245,6 +280,7 @@ fun TopScreen(
                     .weight(1f)
                     .fillMaxHeight()
                     .onFocusChanged { paneHasFocus = it.hasFocus }
+                    .tourPane()
                     .focusRequester(pane)
                     .verticalFocusTrap(trapLeft = true),
             ) {

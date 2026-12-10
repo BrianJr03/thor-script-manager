@@ -18,6 +18,7 @@ object ToolsTags {
 
     const val APPS_SAVE = "$BUTTON.apps_save"
     const val APPS_CLOSE = "$BUTTON.apps_close"
+    const val APPS_TRY_AGAIN = "$BUTTON.apps_try_again"
 
     const val EMULATORS_SAVE = "$BUTTON.emulators_save"
     const val EMULATORS_CANCEL = "$BUTTON.emulators_cancel"
