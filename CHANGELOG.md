@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-09
+
 ### Added
 - Restore a SaveScript backup from ThorSM: pick an emulator and a snapshot, confirm, and SaveScript puts it back after saving your current files.
 
