@@ -1,7 +1,5 @@
 package jr.brian.thorsm.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -20,12 +18,10 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -50,6 +46,7 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
+import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -75,9 +72,7 @@ fun ThorButton(
 ) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
-    val motion = ThorSmTheme.motion
     val focused = focusState()
-    val isFocused = focused.value && enabled
     val base = when (kind) {
         ButtonKind.Primary -> colors.accent
         ButtonKind.Danger -> colors.danger
@@ -85,30 +80,20 @@ fun ThorButton(
         ButtonKind.Secondary -> colors.surfaceHigh
     }
     val content = if (kind == ButtonKind.Secondary) colors.textPrimary else colors.onAccent
-    val fill by animateColorAsState(
-        targetValue = when {
-            !enabled -> colors.surfaceHigh.copy(alpha = DISABLED_ALPHA)
-            isFocused && kind == ButtonKind.Secondary -> colors.accentSoft
-            isFocused && kind == ButtonKind.Primary -> colors.accentFocused
-            else -> base
-        },
-        animationSpec = motion.quick(),
-        label = "buttonFill",
-    )
-    val scale by animateFloatAsState(if (isFocused) motion.focusScale else 1f, motion.quick(), label = "buttonScale")
+    val restingFill = if (enabled) base else colors.surfaceHigh.copy(alpha = DISABLED_ALPHA)
+    val focusedFill = when {
+        !enabled -> restingFill
+        kind == ButtonKind.Secondary -> colors.accentSoft
+        kind == ButtonKind.Primary -> colors.accentFocused
+        else -> base
+    }
     val shape = ThorSmTheme.shapes.control
     val tint = if (enabled) content else colors.textTertiary
     val surface = modifier
-        .scale(scale)
         .defaultMinSize(minHeight = if (big) spacing.bigButton else spacing.touchTarget)
-        .clip(shape)
-        .background(fill)
-        .border(
-            // The ring stays on a focused button that turned disabled, so the D-pad user still sees where they are.
-            width = if (focused.value) spacing.focusRing else spacing.border,
-            color = if (focused.value) colors.focusRing else colors.border,
-            shape = shape,
-        )
+        // The ring stays on a focused button that turned disabled, so the D-pad user still sees where they are; only
+        // an enabled one lifts.
+        .thorFocus(focused.value, shape, lift = enabled, fill = restingFill, focusedFill = focusedFill)
         .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
         // A disabled button is skipped by the D-pad, but one that disables itself while focused (Check for updates,
         // panel commands while busy) keeps the focus: dropping it would leave nothing focused and B dead.
@@ -167,23 +152,14 @@ fun FocusCard(
 ) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
-    val motion = ThorSmTheme.motion
     val focused = focusState()
-    val scale by animateFloatAsState(if (focused.value) motion.focusScale else 1f, motion.quick(), label = "cardScale")
-    val shape = ThorSmTheme.shapes.card
     Column(
         modifier = modifier
-            .scale(scale)
-            .clip(shape)
-            .background(if (focused.value) colors.surfaceHigh else colors.surface)
-            .border(
-                width = if (focused.value) spacing.focusRing else spacing.border,
-                color = when {
-                    focused.value -> colors.focusRing
-                    highlighted -> colors.ram
-                    else -> colors.border
-                },
-                shape = shape,
+            .thorFocus(
+                focused.value,
+                ThorSmTheme.shapes.card,
+                lift = true,
+                restingBorder = if (highlighted) colors.ram else colors.border,
             )
             .focusControl(focused, onActivate)
             .onTap(onTap = onActivate)
@@ -202,22 +178,11 @@ fun FocusCard(
  */
 @Composable
 fun InfoCard(modifier: Modifier = Modifier, focusable: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
-    val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
-    val motion = ThorSmTheme.motion
     val focused = focusState()
-    val scale by animateFloatAsState(if (focused.value) motion.focusScale else 1f, motion.quick(), label = "infoCardScale")
-    val shape = ThorSmTheme.shapes.card
     Column(
         modifier = modifier
-            .scale(scale)
-            .clip(shape)
-            .background(if (focused.value) colors.surfaceHigh else colors.surface)
-            .border(
-                width = if (focused.value) spacing.focusRing else spacing.border,
-                color = if (focused.value) colors.focusRing else colors.border,
-                shape = shape,
-            )
+            .thorFocus(focused.value, ThorSmTheme.shapes.card, lift = true)
             .then(if (focusable) Modifier.focusControl(focused) {} else Modifier)
             .padding(spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
@@ -265,13 +230,8 @@ fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
     Box(
         modifier = modifier
             .heightIn(min = spacing.touchTarget)
-            .clip(shape)
-            .background(if (selected) colors.accent else colors.surfaceHigh)
-            .border(
-                width = if (focused.value) spacing.focusRing else spacing.border,
-                color = if (focused.value) colors.focusRing else colors.border,
-                shape = shape,
-            )
+            // Selected is the accent fill, focused the ring: the gap under the ring keeps the two apart.
+            .thorFocus(focused.value, shape, selected = selected, fill = colors.surfaceHigh)
             .focusControl(focused, onClick)
             .onTap(onTap = onClick)
             .padding(horizontal = spacing.lg, vertical = spacing.sm),

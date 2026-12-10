@@ -4,8 +4,6 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +47,7 @@ import jr.brian.thorsm.ui.components.GamepadHints
 import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
+import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -120,12 +119,7 @@ fun ReportViewer(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(colors.surface, ThorSmTheme.shapes.card)
-                .border(
-                    if (focused.value) spacing.focusRing else spacing.border,
-                    if (focused.value) colors.focusRing else colors.border,
-                    ThorSmTheme.shapes.card,
-                )
+                .thorFocus(focused.value, ThorSmTheme.shapes.card)
                 .focusRequester(textFocus)
                 .testTag(ToolsTags.REPORT_TEXT)
                 .onKeyEvent { e ->

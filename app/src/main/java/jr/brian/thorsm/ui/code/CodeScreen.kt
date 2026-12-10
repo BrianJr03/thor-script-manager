@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -53,6 +54,7 @@ import jr.brian.thorsm.ui.components.sectionHints
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
+import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -205,8 +207,8 @@ fun CodeLineRow(
         modifier
             .fillMaxWidth()
             .heightIn(min = spacing.codeRow)
-            .background(if (focused.value) colors.accentSoft else colors.surface)
-            .border(if (focused.value) spacing.focusRing else spacing.none, if (focused.value) colors.focusRing else colors.surface)
+            // Lines sit flush at rest so the code reads as one block.
+            .thorFocus(focused.value, ThorSmTheme.shapes.control, restingBorder = Color.Transparent)
             .onFocusChanged { if (it.isFocused) onFocused() }
             .onKeyEvent { e ->
                 if (e.key == Key.DirectionLeft && e.type == KeyEventType.KeyDown) {

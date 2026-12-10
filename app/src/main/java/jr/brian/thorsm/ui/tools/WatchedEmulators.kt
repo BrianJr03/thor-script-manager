@@ -1,9 +1,6 @@
 package jr.brian.thorsm.ui.tools
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,14 +18,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
@@ -58,6 +52,7 @@ import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.gamepadActions
 import jr.brian.thorsm.ui.focus.onTap
+import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -172,26 +167,12 @@ private fun EmulatorChip(emulator: WatchedEmulator, modifier: Modifier = Modifie
 private fun EmulatorGamesChip(emulator: WatchedEmulator, games: GamesOverview, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
-    val motion = ThorSmTheme.motion
     val focused = focusState()
     val prompt = games.needsChoice(emulator)
-    val scale by animateFloatAsState(if (focused.value) motion.focusScale else 1f, motion.quick(), label = "gamesChipScale")
-    val shape = ThorSmTheme.shapes.control
     Row(
         modifier
-            .scale(scale)
             .heightIn(min = spacing.touchTarget)
-            .clip(shape)
-            .background(if (focused.value) colors.surfaceHigh else colors.surface)
-            .border(
-                width = if (focused.value || prompt) spacing.focusRing else spacing.border,
-                color = when {
-                    focused.value -> colors.focusRing
-                    prompt -> colors.warning
-                    else -> colors.border
-                },
-                shape = shape,
-            )
+            .thorFocus(focused.value, ThorSmTheme.shapes.control, restingBorder = if (prompt) colors.warning else colors.border)
             .focusControl(focused, onOpen)
             .onTap(onTap = onOpen)
             .padding(horizontal = spacing.md, vertical = spacing.sm),
