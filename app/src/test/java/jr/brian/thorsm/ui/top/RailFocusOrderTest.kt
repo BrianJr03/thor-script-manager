@@ -13,10 +13,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** D-pad Up/Down on the rail visits every section in rail order (A to Z, Uninstall last) and opens each one. */
+/**
+ * D-pad Up/Down on the rail visits every section in rail order (A to Z, Uninstall last) without opening any of them;
+ * A opens the focused one.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = TOP_SCREEN)
 class RailFocusOrderTest {
@@ -25,33 +27,44 @@ class RailFocusOrderTest {
     val rule = createComposeRule()
 
     private val kit = FocusOrderTestKit(rule)
-    private val labels = TopSection.entries.map { RuntimeEnvironment.getApplication().getString(it.labelRes) }
-    private var opened = TopSection.entries.first()
+    private val tags = TopSection.entries.map(RailTags::item)
+    private val opened = mutableListOf<TopSection>()
 
     private fun showRail() {
         kit.setContent {
             var current by remember { mutableStateOf(TopSection.entries.first()) }
             val requesters = remember { TopSection.entries.associateWith { FocusRequester() } }
-            Rail(current, TopSection.entries, requesters, onSelect = { current = it; opened = it }, onRight = {})
+            Rail(current, TopSection.entries, requesters, onSelect = { current = it; opened += it }, onRight = {})
         }
     }
 
     @Test
-    fun downVisitsEverySectionInOrder() {
+    fun downVisitsEverySectionInOrderAndOpensNone() {
         showRail()
-        kit.focusText(labels.first())
+        kit.focusTag(tags.first())
 
-        assertEquals(labels, kit.walk(Key.DirectionDown))
-        assertEquals(TopSection.entries.last(), opened)
+        assertEquals(tags, kit.walk(Key.DirectionDown))
+        assertEquals(emptyList<TopSection>(), opened)
     }
 
     @Test
-    fun upVisitsEverySectionInReverse() {
+    fun upVisitsEverySectionInReverseAndOpensNone() {
         showRail()
-        kit.focusText(labels.last())
+        kit.focusTag(tags.last())
 
-        assertEquals(labels.reversed(), kit.walk(Key.DirectionUp))
-        assertEquals(TopSection.entries.first(), opened)
+        assertEquals(tags.reversed(), kit.walk(Key.DirectionUp))
+        assertEquals(emptyList<TopSection>(), opened)
+    }
+
+    @Test
+    fun aOpensTheFocusedSection() {
+        showRail()
+        kit.focusTag(RailTags.item(TopSection.ACTIVE))
+        kit.press(Key.DirectionDown)
+        kit.press(Key.DirectionDown)
+
+        kit.press(Key.ButtonA)
+        assertEquals(listOf(TopSection.CODE), opened)
     }
 }
 
