@@ -47,6 +47,7 @@ import jr.brian.thorsm.ui.components.GamepadHints
 import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
+import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
@@ -101,7 +102,7 @@ fun ReportViewer(
     val focused = focusState()
     val stepPx = with(LocalDensity.current) { spacing.chartHeight.toPx() }
     BackHandler(onBack = onClose)
-    LaunchedEffect(report) { textFocus.focusOrLog(TAG) }
+    LaunchedEffect(report) { textFocus.requestFocusOrLog(TAG) { "the report text" } }
     // Left moves to the control beside it; with none (the text, Share), back to the rail.
     val leftToRail = Modifier.onKeyEvent { e ->
         if (e.key != Key.DirectionLeft) return@onKeyEvent false

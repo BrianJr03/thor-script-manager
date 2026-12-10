@@ -54,6 +54,7 @@ import jr.brian.thorsm.ui.components.InfoCard
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.components.sectionHints
+import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.onboarding.TourSpot
 import jr.brian.thorsm.ui.onboarding.tourTarget
 import jr.brian.thorsm.ui.snapshots.SnapshotsCard
@@ -128,7 +129,7 @@ fun ToolsScreen(
             )
             returnFocus?.let { target ->
                 LaunchedEffect(target) {
-                    target.focusOrLog(TAG)
+                    target.requestFocusOrLog(TAG) { "the Tools button that opened the closed pane" }
                     returnFocus = null
                 }
             }
@@ -232,7 +233,7 @@ fun AppsPickerPane(picker: AppsPicker, onIntent: (ToolsIntent) -> Unit, onLeaveL
         if (e.type == KeyEventType.KeyDown) {
             scope.launch {
                 scroll.animateScrollTo(0, motion.standard())
-                saveButton.focusOrLog(TAG)
+                saveButton.requestFocusOrLog(TAG) { "the apps picker's Save button" }
             }
         }
         true
@@ -274,7 +275,7 @@ fun AppsPickerPane(picker: AppsPicker, onIntent: (ToolsIntent) -> Unit, onLeaveL
         } else if (picker.error != null) {
             // Try again leaves the screen as the list loads again: focus goes back to Close first, so it isn't lost.
             AppsListError(picker.error, onTryAgain = {
-                entry.waiting.focusOrLog(TAG)
+                entry.waiting.requestFocusOrLog(TAG) { "the apps picker's Close button" }
                 onIntent(ToolsIntent.RetryApps)
             })
         } else if (picker.installed.isEmpty()) {

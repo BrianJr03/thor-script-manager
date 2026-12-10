@@ -57,11 +57,11 @@ import jr.brian.thorsm.ui.components.runningLabel
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
+import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
-import jr.brian.thorsm.ui.tools.focusOrLog
 import jr.brian.thorsm.ui.top.ScriptOption
 import jr.brian.thorsm.ui.top.ScriptSwitcherIntent
 import jr.brian.thorsm.ui.top.ScriptSwitcherUiState
@@ -92,7 +92,7 @@ fun ScriptAccordion(
     fun close(intent: ScriptSwitcherIntent) {
         val refocus = rowsFocused
         onIntent(intent)
-        if (refocus) headerFocus.focusOrLog(TAG)
+        if (refocus) headerFocus.requestFocusOrLog(TAG) { "the script switcher's header" }
     }
     BackHandler(enabled = expanded) { close(ScriptSwitcherIntent.Close) }
 

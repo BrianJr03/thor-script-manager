@@ -40,6 +40,7 @@ import jr.brian.thorsm.data.games.EmulatorScan
 import jr.brian.thorsm.ui.components.GamepadHint
 import jr.brian.thorsm.ui.components.GamepadHints
 import jr.brian.thorsm.ui.components.LocalFullscreen
+import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import kotlinx.coroutines.launch
@@ -75,7 +76,9 @@ fun GamesPickerPane(view: GamesPickerView, onIntent: (ToolsIntent) -> Unit, onLe
                 listState.scrollToItem(0)
                 withFrameNanos { }
                 // Save can't take focus while nothing is ticked.
-                (if (view.canSave) saveButton else entry.waiting).focusOrLog(TAG)
+                (if (view.canSave) saveButton else entry.waiting).requestFocusOrLog(TAG) {
+                    if (view.canSave) "the games picker's Save button" else "the games picker's Close button"
+                }
             }
         }
         true
@@ -147,7 +150,7 @@ private fun GamesList(
         scope.launch {
             listState.scrollToItem((firstRowItem + target - JUMP_CONTEXT).coerceAtLeast(0))
             withFrameNanos { }
-            requesters[target].focusOrLog(TAG)
+            requesters[target].requestFocusOrLog(TAG) { "the games picker row $target" }
         }
     }
     LazyColumn(

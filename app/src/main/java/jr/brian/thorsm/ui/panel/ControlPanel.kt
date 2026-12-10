@@ -75,6 +75,7 @@ import jr.brian.thorsm.ui.components.Sparkline
 import jr.brian.thorsm.ui.components.StoppedUnexpectedlyCard
 import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.focus.PaddedBringIntoView
+import jr.brian.thorsm.ui.focus.focusWhenShown
 import jr.brian.thorsm.ui.formatKb
 import jr.brian.thorsm.ui.profileViewModel
 import jr.brian.thorsm.ui.snapshots.SnapshotsPanel
@@ -88,7 +89,6 @@ import jr.brian.thorsm.ui.tools.GamesNoteRoute
 import jr.brian.thorsm.ui.tools.GamesPanel
 import jr.brian.thorsm.ui.tools.GamesPanelViewModel
 import jr.brian.thorsm.ui.tools.GamesSummary
-import jr.brian.thorsm.ui.tools.focusWhenShown
 import jr.brian.thorsm.ui.top.ScriptSwitcherIntent
 import jr.brian.thorsm.ui.top.ScriptSwitcherUiState
 import jr.brian.thorsm.ui.top.ScriptSwitcherViewModel
@@ -162,7 +162,7 @@ fun ControlPanel(
     if (requestInitialFocus && !initialFocusGiven && snapshot.loaded) {
         LaunchedEffect(Unit) {
             val target = if (showsButtons && snapshot.busy == null) startFocus else panelFocus
-            target.focusWhenShown(TAG)
+            target.focusWhenShown(TAG) { if (target == startFocus) "the Start button" else "the panel's first control" }
             initialFocusGiven = true
         }
     }
@@ -378,7 +378,7 @@ private fun PanelButtons(
     }
     if (returnToMore) {
         LaunchedEffect(Unit) {
-            moreFocus.focusWhenShown(TAG)
+            moreFocus.focusWhenShown(TAG) { "the More button" }
             returnToMore = false
         }
     }

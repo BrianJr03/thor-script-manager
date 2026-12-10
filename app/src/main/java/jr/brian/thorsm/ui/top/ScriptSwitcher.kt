@@ -42,6 +42,7 @@ import jr.brian.thorsm.ui.components.runningLabel
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
+import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
@@ -133,7 +134,7 @@ private fun ScriptSwitcherList(
     val spacing = ThorSmTheme.spacing
     val shape = ThorSmTheme.shapes.dialog
     val currentFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { currentFocus.requestFocus() } }
+    LaunchedEffect(Unit) { currentFocus.requestFocusOrLog(TAG) { "the current script's row" } }
     Column(
         modifier
             .widthIn(max = spacing.dialogWidth)
@@ -234,3 +235,5 @@ private fun ScriptSwitcherDialogThreePreview() {
         ScriptSwitcherList(PREVIEW_OPTIONS, activeId = "otherscript", onSelect = {})
     }
 }
+
+private const val TAG = "ScriptSwitcher"

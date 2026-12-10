@@ -37,12 +37,12 @@ import jr.brian.thorsm.ui.commandButtonLabel
 import jr.brian.thorsm.ui.commandIcon
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
+import jr.brian.thorsm.ui.focus.focusWhenShown
 import jr.brian.thorsm.ui.focus.onTap
 import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
-import jr.brian.thorsm.ui.tools.focusWhenShown
 
 /**
  * The panel's commands that don't fit its big buttons. Focus starts on the first; A runs one, B / Back closes.
@@ -73,7 +73,7 @@ private fun MoreCommandsList(
     val shape = ThorSmTheme.shapes.dialog
     val firstFocus = remember { FocusRequester() }
     // The dialog's window can still be attaching on the first frame: try again for a few.
-    LaunchedEffect(Unit) { firstFocus.focusWhenShown(TAG) }
+    LaunchedEffect(Unit) { firstFocus.focusWhenShown(TAG) { "the More commands dialog's first command" } }
     Column(
         modifier
             .widthIn(max = spacing.dialogWidth)

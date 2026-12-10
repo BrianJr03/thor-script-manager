@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.toSize
 import jr.brian.thorsm.core.AppLog
+import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -178,7 +179,7 @@ private fun TourLayer(
 
     val focus = remember { FocusRequester() }
     LaunchedEffect(takeFocus) {
-        if (takeFocus) runCatching { focus.requestFocus() }.onFailure { AppLog.w(TAG, it) { "the tour can't take focus" } }
+        if (takeFocus) focus.requestFocusOrLog(TAG) { "the tour" }
     }
     Box(
         Modifier

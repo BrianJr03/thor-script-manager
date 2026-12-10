@@ -51,14 +51,14 @@ import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.components.runningLabel
 import jr.brian.thorsm.ui.components.sectionHints
 import jr.brian.thorsm.ui.focus.LocalFocusedBounds
+import jr.brian.thorsm.ui.focus.focusWhenShown
 import jr.brian.thorsm.ui.focus.gamepadActions
+import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.formatDate
 import jr.brian.thorsm.ui.profileViewModel
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
-import jr.brian.thorsm.ui.tools.focusOrLog
-import jr.brian.thorsm.ui.tools.focusWhenShown
 import jr.brian.thorsm.ui.top.SectionPane
 import jr.brian.thorsm.ui.versions.VersionsScreen
 import jr.brian.thorsm.ui.versions.VersionsViewModel
@@ -132,7 +132,7 @@ private fun BrowseList(
     LaunchedEffect(nav.returnTo) {
         val closed = nav.returnTo?.let(cardFocus::get)
         when {
-            closed != null && nav.focusCard -> closed.focusWhenShown(TAG)
+            closed != null && nav.focusCard -> closed.focusWhenShown(TAG) { "the card of the closed page" }
             // B on the rail closed the page: Right goes back to its card.
             closed != null -> tracker?.lastInPane = closed
             // Right from the rail starts on the active script's card.
@@ -262,14 +262,14 @@ private fun ScriptPage(
             onBack = { onIntent(BrowseIntent.Close(focusCard = true)) },
             onMakeActive = {
                 // Make active goes away once it's done: hand focus to the way back first.
-                back.focusOrLog(TAG)
+                back.requestFocusOrLog(TAG) { "the page's Back button" }
                 onIntent(BrowseIntent.MakeActive(card.profileId))
             },
         )
     }
     LaunchedEffect(nav.focusPage) {
         if (nav.focusPage) {
-            back.focusWhenShown(TAG)
+            back.focusWhenShown(TAG) { "the page's Back button" }
             onIntent(BrowseIntent.FocusHandled)
         }
     }
