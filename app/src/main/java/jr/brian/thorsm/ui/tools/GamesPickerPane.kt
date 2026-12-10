@@ -15,10 +15,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -34,6 +32,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import jr.brian.thorsm.R
@@ -56,24 +55,18 @@ fun GamesPickerPane(view: GamesPickerView, onIntent: (ToolsIntent) -> Unit, onLe
     val spacing = ThorSmTheme.spacing
     val detailsBelow = LocalDetailsOnBottomScreen.current
     val saveButton = remember { FocusRequester() }
-    val cancelButton = remember { FocusRequester() }
-    val firstRow = remember { FocusRequester() }
+    val entry = rememberListEntryFocus()
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
-    var onRows by remember { mutableStateOf(false) }
-    val hasRows = view.rows.isNotEmpty()
     BackHandler { onIntent(ToolsIntent.BackGames) }
     DisposableEffect(Unit) {
         onIntent(ToolsIntent.GamesPickerShown(true))
         onDispose { onIntent(ToolsIntent.GamesPickerShown(false)) }
     }
-    // Focus starts on Cancel, and moves to the first game once there is one. The last list shows while it refreshes.
-    LaunchedEffect(hasRows) {
-        if (onRows) return@LaunchedEffect
-        runCatching { (if (hasRows) firstRow else cancelButton).requestFocus() }
-        onRows = hasRows
-    }
+    // Focus starts on Cancel, and moves to the first game once there is one, unless the user moved on. The last list
+    // shows while it refreshes.
+    ListEntryFocusEffect(entry, hasRows = view.rows.isNotEmpty(), logTag = TAG)
     val startToSave = Modifier.onPreviewKeyEvent { e ->
         if (e.key != Key.ButtonStart) return@onPreviewKeyEvent false
         if (e.type == KeyEventType.KeyDown) {
@@ -82,7 +75,7 @@ fun GamesPickerPane(view: GamesPickerView, onIntent: (ToolsIntent) -> Unit, onLe
                 listState.scrollToItem(0)
                 withFrameNanos { }
                 // Save can't take focus while nothing is ticked.
-                runCatching { (if (view.canSave) saveButton else cancelButton).requestFocus() }
+                (if (view.canSave) saveButton else entry.waiting).focusOrLog(TAG)
             }
         }
         true
@@ -106,7 +99,7 @@ fun GamesPickerPane(view: GamesPickerView, onIntent: (ToolsIntent) -> Unit, onLe
             twoLines = !detailsBelow,
             onIntent = onIntent,
             onLeaveLeft = onLeaveLeft,
-            focus = PickerFocus(saveButton, cancelButton, firstRow),
+            focus = PickerFocus(saveButton, entry),
             listState = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
         )
@@ -114,8 +107,8 @@ fun GamesPickerPane(view: GamesPickerView, onIntent: (ToolsIntent) -> Unit, onLe
     }
 }
 
-/** The controls the pane moves focus to: Save and Cancel in the header, and the first game. */
-private class PickerFocus(val save: FocusRequester, val cancel: FocusRequester, val firstRow: FocusRequester)
+/** The controls the pane moves focus to: Save, and Cancel and the first game ([entry]). */
+private class PickerFocus(val save: FocusRequester, val entry: ListEntryFocus)
 
 /** Short hints, so they fit on one line: A ticks, B goes back, Start saves, L2/R2 jump, Y is full screen. */
 @Composable
@@ -154,7 +147,7 @@ private fun GamesList(
         scope.launch {
             listState.scrollToItem((firstRowItem + target - JUMP_CONTEXT).coerceAtLeast(0))
             withFrameNanos { }
-            runCatching { requesters[target].requestFocus() }
+            requesters[target].focusOrLog(TAG)
         }
     }
     LazyColumn(
@@ -170,7 +163,7 @@ private fun GamesList(
         },
         verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xs),
     ) {
-        item(key = HEADER) { GamesPickerHeader(view, onIntent, focus.save, focus.cancel) }
+        item(key = HEADER) { GamesPickerHeader(view, onIntent, focus.save, focus.entry) }
         if (notes) item(key = NOTES) { GamesNotes(view, showUnchosen = twoLines, onIntent = onIntent) }
         itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
             GameRowItem(
@@ -185,8 +178,9 @@ private fun GamesList(
                 },
                 onLeaveLeft = onLeaveLeft,
                 modifier = Modifier
+                    .testTag(ToolsTags.game(row.key))
                     .focusRequester(requesters[index])
-                    .then(if (index == 0) Modifier.focusRequester(focus.firstRow) else Modifier),
+                    .then(if (index == 0) Modifier.focusRequester(focus.entry.firstRow) else Modifier),
             )
         }
         // Room under the last row, so its focus ring isn't against the hints.
@@ -195,6 +189,8 @@ private fun GamesList(
 }
 
 private const val JUMP_ROWS = 20
+
+private const val TAG = "GamesPicker"
 
 /** Rows kept above the target after a jump, so it doesn't land on the very top edge. */
 private const val JUMP_CONTEXT = 3

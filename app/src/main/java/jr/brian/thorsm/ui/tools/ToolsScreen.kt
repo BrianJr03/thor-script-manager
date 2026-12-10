@@ -28,6 +28,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -97,6 +98,7 @@ fun ToolsScreen(
                     if (!shared) onIntent(ToolsIntent.ShareFailed(report.folder))
                 },
                 onClose = { onIntent(ToolsIntent.CloseReport) },
+                onLeaveLeft = onLeaveLeft,
                 modifier = modifier,
             )
         }
@@ -121,7 +123,7 @@ fun ToolsScreen(
             )
             returnFocus?.let { target ->
                 LaunchedEffect(target) {
-                    runCatching { target.requestFocus() }
+                    target.focusOrLog(TAG)
                     returnFocus = null
                 }
             }
@@ -205,22 +207,20 @@ private class ToolsButtons(
 fun AppsPickerPane(picker: AppsPicker, onIntent: (ToolsIntent) -> Unit, onLeaveLeft: () -> Unit, modifier: Modifier = Modifier) {
     val colors = ThorSmTheme.colors
     val motion = ThorSmTheme.motion
-    val closeButton = remember { FocusRequester() }
+    val entry = rememberListEntryFocus()
     val saveButton = remember { FocusRequester() }
-    val firstApp = remember { FocusRequester() }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     BackHandler { onIntent(ToolsIntent.CloseApps) }
     // Focus starts on Close (Save waits for the list), then moves to the first app once the list is in.
-    LaunchedEffect(Unit) { runCatching { closeButton.requestFocus() } }
-    LaunchedEffect(picker.loading) { if (!picker.loading) runCatching { firstApp.requestFocus() } }
+    ListEntryFocusEffect(entry, hasRows = !picker.loading && picker.installed.isNotEmpty(), logTag = TAG)
     // Start: back up to Save from anywhere in a long list.
     val startToSave = Modifier.onPreviewKeyEvent { e ->
         if (e.key != Key.ButtonStart || picker.loading) return@onPreviewKeyEvent false
         if (e.type == KeyEventType.KeyDown) {
             scope.launch {
                 scroll.animateScrollTo(0, motion.standard())
-                runCatching { saveButton.requestFocus() }
+                saveButton.focusOrLog(TAG)
             }
         }
         true
@@ -234,10 +234,13 @@ fun AppsPickerPane(picker: AppsPicker, onIntent: (ToolsIntent) -> Unit, onLeaveL
         SectionHeader(stringResource(R.string.apps_title), subtitle = stringResource(R.string.apps_subtitle, picker.folder))
         Row(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
             ThorButton(
-                stringResource(R.string.apps_save), { onIntent(ToolsIntent.SaveApps) },
+                stringResource(R.string.apps_save), { onIntent(ToolsIntent.SaveApps) }, Modifier.testTag(ToolsTags.APPS_SAVE),
                 kind = ButtonKind.Primary, enabled = !picker.loading, focusRequester = saveButton,
             )
-            ThorButton(stringResource(R.string.action_close), { onIntent(ToolsIntent.CloseApps) }, focusRequester = closeButton)
+            ThorButton(
+                stringResource(R.string.action_close), { onIntent(ToolsIntent.CloseApps) },
+                entry.waitingModifier.testTag(ToolsTags.APPS_CLOSE), focusRequester = entry.waiting,
+            )
         }
         if (picker.saved) {
             ControlsCard {
@@ -264,7 +267,9 @@ fun AppsPickerPane(picker: AppsPicker, onIntent: (ToolsIntent) -> Unit, onLeaveL
                 app = app,
                 checked = app.packageName in picker.selected,
                 onToggle = { onIntent(ToolsIntent.ToggleApp(app.packageName)) },
-                modifier = if (index == 0) Modifier.focusRequester(firstApp) else Modifier,
+                modifier = Modifier
+                    .testTag(ToolsTags.app(app.packageName))
+                    .then(if (index == 0) Modifier.focusRequester(entry.firstRow) else Modifier),
             )
         }
     }
@@ -288,7 +293,7 @@ fun WatchedAppsCard(
         Text(stringResource(R.string.tools_apps_body), style = ThorSmTheme.type.body, color = colors.textSecondary)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
             ThorButton(
-                stringResource(R.string.tools_apps_open), onOpen,
+                stringResource(R.string.tools_apps_open), onOpen, Modifier.testTag(ToolsTags.OPEN_APPS),
                 kind = ButtonKind.Primary, enabled = enabled, focusRequester = openButton,
             )
             WatchedIcons(watched)
@@ -315,6 +320,8 @@ fun WatchedIcons(watched: List<AppEntry>, modifier: Modifier = Modifier) {
 }
 
 private const val WATCHED_PREVIEW = 8
+
+private const val TAG = "ToolsScreen"
 
 @Composable
 fun AppRow(app: AppEntry, checked: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {

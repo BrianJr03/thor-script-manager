@@ -5,6 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
@@ -34,7 +35,7 @@ fun SnapshotsCard(
         Text(stringResource(R.string.snapshots_card_body, scriptName), style = ThorSmTheme.type.body, color = colors.textSecondary)
         Text(snapshotsSummary(state), style = ThorSmTheme.type.body, color = colors.textSecondary)
         ThorButton(
-            stringResource(R.string.snapshots_open), onOpen,
+            stringResource(R.string.snapshots_open), onOpen, Modifier.testTag(SnapshotsTags.OPEN),
             kind = ButtonKind.Primary, enabled = enabled, focusRequester = openButton,
         )
     }
