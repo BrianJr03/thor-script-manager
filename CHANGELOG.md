@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Back up no longer says it failed when it worked.
+
 ## [1.4.0] - 2026-12-09
 
 ### Added

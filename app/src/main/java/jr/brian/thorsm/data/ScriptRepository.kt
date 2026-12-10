@@ -102,7 +102,14 @@ data class WindowRun(
 
 /** How a command's line in dropcache_status.txt becomes its result. */
 object StatusOutcome {
-    private const val FAILED_MARKER = "failed"
+    /**
+     * A failure message: "start failed: why", "now failed: why", "savescript_ctl.sh refused: why", or SaveScript's
+     * "autostart on failed, see the log". Never a count ("0 failed," if a summary ever lists it before other counts).
+     */
+    private val FAILURE_MESSAGE = Regex("""(?<![0-9] )\b(failed|refused)[:,]""")
+
+    /** A failed count above zero, like the end of SaveScript's "now: 1 backed up, ..., 2 failed". */
+    private val NONZERO_FAILED_COUNT = Regex("""\b0*[1-9][0-9]* failed\b""")
 
     /** The result once [now] is newer than [baseline], or null while the script hasn't written yet. */
     fun after(folder: String, command: ScriptCommandSpec, baseline: StatusFile?, now: StatusFile?): CommandOutcome? {
@@ -112,11 +119,15 @@ object StatusOutcome {
 
     /** [status] as the result of [command]: failed when the script says so. */
     fun of(folder: String, command: ScriptCommandSpec, status: StatusFile?): CommandOutcome =
-        if (status != null && status.state.contains(FAILED_MARKER)) {
+        if (status != null && isFailure(status.state)) {
             CommandOutcome.Failed(folder, command, UiText.Raw(status.state))
         } else {
             CommandOutcome.Done(folder, command, status)
         }
+
+    /** True when the status line [state] reports a failure. A summary's "0 failed" is a success. */
+    fun isFailure(state: String): Boolean =
+        FAILURE_MESSAGE.containsMatchIn(state) || NONZERO_FAILED_COUNT.containsMatchIn(state)
 }
 
 data class LogText(val text: String, val fromRoot: Boolean)
