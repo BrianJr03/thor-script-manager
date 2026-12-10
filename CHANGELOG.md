@@ -7,6 +7,7 @@
 - A button that turns itself off while you're on it, like Check for updates, keeps the controller focus.
 - Dialogs open with the right button selected (Cancel first when the choice can't be undone), and closing one takes you back where you were.
 - Tools and Snapshots: the D-pad lands on the right item while lists load, and Left from the report goes back to the side menu.
+- Closing the update or trust prompt takes you back to where you were.
 
 ### Changed
 - Sections remember where you were when you come back.
