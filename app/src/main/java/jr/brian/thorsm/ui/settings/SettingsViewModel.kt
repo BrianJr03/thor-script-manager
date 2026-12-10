@@ -61,7 +61,13 @@ data class PcBackupOption(
     val sizeMb: Int,
     val steamCloud: Boolean,
     val error: UiText? = null,
-)
+) {
+    /** Choosing [mb] changes the file: not the size already set (a hand-set `0` stays as it is, ThorSM never writes it). */
+    fun changesSize(mb: Int): Boolean = mb != sizeMb
+
+    /** Choosing [backup] changes the file: not the choice already set. */
+    fun changesSteamCloud(backup: Boolean): Boolean = backup != steamCloud
+}
 
 sealed interface SettingsIntent {
     data class SetDefaultPackage(val value: DefaultPackage) : SettingsIntent
@@ -131,9 +137,12 @@ class SettingsViewModel @AssistedInject constructor(
                 is SettingsIntent.SetStartMode -> store.setStartMode(intent.value, profileId)
                 is SettingsIntent.SetStartWithoutMenu -> store.setStartWithoutMenu(intent.enabled, profileId)
                 is SettingsIntent.SetNotification -> setNotification(intent.enabled)
-                is SettingsIntent.SetPcSizeMb -> setPcBackup("size cap ${intent.mb} MB") { folders.writePcSizeMb(it, intent.mb) }
-                is SettingsIntent.SetPcSteamCloud ->
+                is SettingsIntent.SetPcSizeMb -> if (state.value.options.pcBackup?.changesSize(intent.mb) == true) {
+                    setPcBackup("size cap ${intent.mb} MB") { folders.writePcSizeMb(it, intent.mb) }
+                }
+                is SettingsIntent.SetPcSteamCloud -> if (state.value.options.pcBackup?.changesSteamCloud(intent.backup) == true) {
                     setPcBackup("Steam Cloud ${if (intent.backup) "backup" else "skip"}") { folders.writePcSteamCloud(it, intent.backup) }
+                }
                 is SettingsIntent.SetLivePoll -> store.setLivePollSeconds(intent.seconds)
                 is SettingsIntent.SetSecondDisplay -> store.setUseSecondDisplay(intent.enabled)
                 is SettingsIntent.SetReleaseAlerts -> store.setReleaseAlerts(intent.enabled, profileId)

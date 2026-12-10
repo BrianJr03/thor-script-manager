@@ -280,8 +280,9 @@ how long they're kept, and restore. Commands:
   next time you open that emulator's games. On the Thor the bottom screen shows the focused game's details.
 - **PC save backups** (in Settings) shows when the target version's `savescript.conf.example` has a `PC_MAX_MB=`
   line. Size limit per game (10 to 200 MB, default 50) writes `PC_MAX_MB=`; games with bigger saves are listed but
-  not backed up. Back up games with Steam Cloud (On by default) writes `PC_STEAM_CLOUD=backup` or `skip`. Each choice
-  changes only its own line, and the watcher picks it up with no restart.
+  not backed up. A limit set by hand in the settings file shows as its own choice, and `0` shows as No limit. Back
+  up games with Steam Cloud (On by default) writes `PC_STEAM_CLOUD=backup` or `skip`. Each choice changes only its
+  own line, choosing what is already set writes nothing, and the watcher picks it up with no restart.
 - **Report** (in Tools) writes `savescript_report.txt`: settings, tools, save folders and the log.
 - **Uninstall** stops the watcher, turns autostart off and removes the running copy. Your snapshots and version
   folders stay.
