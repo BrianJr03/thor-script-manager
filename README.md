@@ -279,10 +279,11 @@ how long they're kept, and restore. Commands:
   long lists. New games that aren't backed up are counted on the card. Cancel drops your ticks; B keeps them for the
   next time you open that emulator's games. On the Thor the bottom screen shows the focused game's details.
 - **PC games** (GameHub Lite and GameNative, marked PC) are in the same picker. A Wine container with two or more
-  games (GameHub Lite's shared ones) gets a header (Shared 1 to 5), and one-game containers share an Own containers
-  header; GameNative, one game per container, is a flat list. A on a header ticks or unticks its whole container, and
-  L2/R2 jump between headers. Games are named by their save folder; an engine's or publisher's folder (RenPy, Godot,
-  Rockstar Games) gets a Guessed pill. A ticked game whose container is gone stays listed with a Gone pill, so it can
+  games gets a header (Shared 1 to 5, or Container <id>) showing how many are ticked, and one-game containers share an
+  Own containers header. GameNative (one game per container) and a list with a single container stay flat. A on a
+  header ticks or unticks its whole container, and L2/R2 jump between headers (20 rows when there are none). Games are
+  named by their save folder; an engine's or publisher's folder (RenPy, Godot, Rockstar Games) gets a Guessed pill. A
+  ticked game that's no longer found (its container or save folder is gone) stays listed with a Gone pill, so it can
   be unticked. The details show the container's id.
 - **PC save backups** (in Settings) shows when the target version's `savescript.conf.example` has a `PC_MAX_MB=`
   line. Size limit per game (10 to 200 MB, default 50) writes `PC_MAX_MB=`; games with bigger saves are listed but
