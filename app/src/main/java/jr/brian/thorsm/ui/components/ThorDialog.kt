@@ -29,6 +29,7 @@ import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.ui.focus.LocalFocusedBounds
 import jr.brian.thorsm.ui.focus.LocalInContentPane
 import jr.brian.thorsm.ui.focus.RightStickWindowInput
+import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -92,7 +93,7 @@ private fun ThorDialogContent(
     LaunchedEffect(Unit) {
         val focused = requestUntilFocused(
             isFocused = { hasFocus },
-            request = { initialFocus.requestFocusOrLog("the dialog's first button") },
+            request = { initialFocus.requestFocusOrLog(TAG, logRefused = false) { "the dialog's first button" } },
             awaitFrame = { withFrameNanos { } },
         )
         if (!focused) AppLog.w(TAG) { "the dialog \"$title\" opened without focus" }

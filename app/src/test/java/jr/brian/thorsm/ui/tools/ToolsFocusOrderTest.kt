@@ -5,6 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import jr.brian.thorsm.R
+import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.ReportText
 import jr.brian.thorsm.data.apps.AppEntry
 import jr.brian.thorsm.data.profile.SaveScriptProfile
@@ -58,6 +61,38 @@ class ToolsFocusOrderTest {
         picker = picker.copy(loading = false)
         rule.waitForIdle()
 
+        assertEquals(ToolsTags.APPS_CLOSE, kit.focused())
+    }
+
+    @Test
+    fun appsPickerThatFailedStaysOnCloseAndDownReachesTryAgain() {
+        var picker by mutableStateOf(AppsPicker(FOLDER))
+        kit.setContent { AppsPickerPane(picker, onIntent = {}, onLeaveLeft = {}) }
+
+        picker = picker.copy(loading = false, error = UiText.Res(R.string.apps_list_canceled))
+        rule.waitForIdle()
+
+        rule.onNodeWithTag(ToolsTags.APPS_TRY_AGAIN).assertExists()
+        assertEquals(ToolsTags.APPS_CLOSE, kit.focused())
+        assertEquals(listOf(ToolsTags.APPS_CLOSE, ToolsTags.APPS_TRY_AGAIN), kit.walk(Key.DirectionDown))
+    }
+
+    @Test
+    fun appsPickerTryAgainRunsTheListAgainAndKeepsFocusOnClose() {
+        var picker by mutableStateOf(AppsPicker(FOLDER, loading = false, error = UiText.Res(R.string.apps_list_canceled)))
+        val intents = mutableListOf<ToolsIntent>()
+        kit.setContent {
+            AppsPickerPane(picker, onIntent = { intent ->
+                intents += intent
+                if (intent == ToolsIntent.RetryApps) picker = AppsPicker(FOLDER)
+            }, onLeaveLeft = {})
+        }
+        kit.focusTag(ToolsTags.APPS_TRY_AGAIN)
+
+        kit.press(Key.ButtonA)
+
+        assertEquals(listOf<ToolsIntent>(ToolsIntent.RetryApps), intents)
+        rule.onNodeWithTag(ToolsTags.APPS_TRY_AGAIN).assertDoesNotExist()
         assertEquals(ToolsTags.APPS_CLOSE, kit.focused())
     }
 
