@@ -94,7 +94,10 @@ class StatusOutcomeTest {
             "autostart switched on (plus). It follows the way you last started the script.",
             "autostart switched off",
             "uninstalled. Nothing of it is left on the system; this folder can be deleted.",
-        ).forEach { assertFalse(it, StatusOutcome.isFailure(it)) }
+        ).forEach {
+            assertFalse(it, StatusOutcome.isFailure(it))
+            assertNull(it, StatusOutcome.warningOf(it))
+        }
     }
 
     @Test
@@ -127,7 +130,10 @@ class StatusOutcomeTest {
             "restore: dolphin 2026-12-09_081622 put back (14 files), pre-restore snapshot 2026-12-09_084000",
             "prune: removed 3 snapshots",
             "uninstalled: removed /data/local/tmp/savescript and the boot line. Backups in /sdcard/SaveBackups are kept",
-        ).forEach { assertFalse(it, StatusOutcome.isFailure(it)) }
+        ).forEach {
+            assertFalse(it, StatusOutcome.isFailure(it))
+            assertNull(it, StatusOutcome.warningOf(it))
+        }
     }
 
     @Test
@@ -152,6 +158,61 @@ class StatusOutcomeTest {
     fun `a zero failed count before other counts is still not a failure`() {
         assertFalse(StatusOutcome.isFailure("now: 0 failed, 2 backed up"))
         assertTrue(StatusOutcome.isFailure("now: 3 failed, 2 backed up"))
+    }
+
+    @Test
+    fun `SaveScript busy lines are a warning to try again`() {
+        listOf(
+            "now: another snapshot is in progress",
+            "start: a snapshot or restore is in progress, try again",
+            "uninstall: a snapshot or restore is in progress, try again",
+            "prune: a snapshot or restore is in progress",
+            "restore: a snapshot or restore is in progress",
+            "watcher ended unexpectedly; now: another snapshot is in progress",
+        ).forEach {
+            assertFalse(it, StatusOutcome.isFailure(it))
+            assertEquals(it, StatusWarning.BUSY, StatusOutcome.warningOf(it))
+        }
+    }
+
+    @Test
+    fun `a backup with a nonzero unstable count is a warning that files were still changing`() {
+        listOf(
+            "now: 1 backed up, 0 unchanged, 0 missing, 1 unstable, 0 failed",
+            "now: 0 backed up, 2 unchanged, 0 missing, 12 unstable, 0 failed",
+        ).forEach {
+            assertFalse(it, StatusOutcome.isFailure(it))
+            assertEquals(it, StatusWarning.STILL_CHANGING, StatusOutcome.warningOf(it))
+        }
+        assertNull(StatusOutcome.warningOf("now: 2 backed up, 1 unchanged, 0 missing, 0 unstable, 0 failed"))
+    }
+
+    @Test
+    fun `no emulators configured is a warning that points to Watched emulators`() {
+        val state = "now: no emulators configured"
+        assertFalse(StatusOutcome.isFailure(state))
+        assertEquals(StatusWarning.NO_EMULATORS, StatusOutcome.warningOf(state))
+        assertEquals(
+            UiText.Res(R.string.outcome_warning_no_emulators, listOf(UiText.Res(R.string.section_tools), UiText.Res(R.string.tools_emulators_title))),
+            StatusWarning.NO_EMULATORS.advice,
+        )
+    }
+
+    @Test
+    fun `a warning line is a warning outcome with the script's words`() {
+        val now = status(later, "now: 1 backed up, 0 unchanged, 0 missing, 1 unstable, 0 failed")
+        val outcome = StatusOutcome.after("0.1.4", SaveScriptCommands.BACKUP_NOW, before, now)
+        assertEquals(CommandOutcome.Warning("0.1.4", SaveScriptCommands.BACKUP_NOW, now, StatusWarning.STILL_CHANGING), outcome)
+        assertEquals(now.state, outcome?.scriptText)
+    }
+
+    @Test
+    fun `a failure wins over a warning`() {
+        val state = "now: 0 backed up, 0 unchanged, 0 missing, 1 unstable, 1 failed"
+        assertEquals(
+            CommandOutcome.Failed("0.1.4", SaveScriptCommands.BACKUP_NOW, UiText.Raw(state)),
+            StatusOutcome.after("0.1.4", SaveScriptCommands.BACKUP_NOW, before, status(later, state)),
+        )
     }
 
     @Test

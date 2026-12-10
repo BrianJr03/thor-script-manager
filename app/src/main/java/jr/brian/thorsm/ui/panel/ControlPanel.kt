@@ -45,13 +45,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ScriptSnapshot
+import jr.brian.thorsm.data.StatusWarning
 import jr.brian.thorsm.data.meminfo.MemInfo
 import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.profile.CommandKind
+import jr.brian.thorsm.data.profile.SaveScriptCommands
 import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.profile.capabilities
+import jr.brian.thorsm.data.script.StatusFile
 import jr.brian.thorsm.ui.CommandButton
 import jr.brian.thorsm.ui.CommandDialogs
 import jr.brian.thorsm.ui.CommandPlacement
@@ -252,7 +255,10 @@ private fun PanelMetric(label: String, value: String?, color: Color, modifier: M
     }
 }
 
-/** The running command, or the last one's result: in the script's own words (apps by [appNames]) when it wrote some. */
+/**
+ * The running command, or the last one's result: in the script's own words (apps by [appNames]) when it wrote some, or
+ * what to do for a warning.
+ */
 @Composable
 private fun PanelOutcome(outcome: CommandOutcome?, busy: ScriptCommandSpec?, appNames: Map<String, String>) {
     val colors = ThorSmTheme.colors
@@ -261,13 +267,19 @@ private fun PanelOutcome(outcome: CommandOutcome?, busy: ScriptCommandSpec?, app
         busy != null -> stringResource(R.string.panel_busy, commandLabel(busy).resolve())
         outcome is CommandOutcome.Done && outcome.command.kind == CommandKind.REPORT -> stringResource(R.string.panel_report_ready)
         outcome is CommandOutcome.Done -> scriptText ?: stringResource(R.string.outcome_done, commandLabel(outcome.command).resolve(), outcome.folder)
+        outcome is CommandOutcome.Warning -> outcome.warning.advice.resolve()
         outcome is CommandOutcome.Failed -> scriptText ?: outcome.message.resolve()
         else -> null
     } ?: return
+    val color = when (outcome) {
+        is CommandOutcome.Warning -> colors.warning
+        is CommandOutcome.Failed -> colors.danger
+        else -> colors.textSecondary
+    }
     Text(
         text,
         style = ThorSmTheme.type.body,
-        color = if (outcome is CommandOutcome.Failed) colors.danger else colors.textSecondary,
+        color = color,
         textAlign = TextAlign.Center,
         modifier = Modifier
             .widthIn(max = ThorSmTheme.spacing.panelGraphMaxWidth)
@@ -400,6 +412,25 @@ private fun ControlPanelExpandedPreview() {
 private fun ControlPanelSaveScriptPreview() {
     PreviewSurface {
         ControlPanel(ControlUiState(PREVIEW_SAVE_SNAPSHOT), {}, ScriptSwitcherUiState("savescript", PREVIEW_SCRIPTS), {})
+    }
+}
+
+@BottomScreenPreviews
+@Composable
+private fun ControlPanelWarningPreview() {
+    PreviewSurface {
+        val outcome = CommandOutcome.Warning(
+            "v0.1.0",
+            SaveScriptCommands.BACKUP_NOW,
+            StatusFile(null, "now: 1 backed up, 0 unchanged, 0 missing, 1 unstable, 0 failed", false, ""),
+            StatusWarning.STILL_CHANGING,
+        )
+        ControlPanel(
+            ControlUiState(PREVIEW_SAVE_SNAPSHOT.copy(lastOutcome = outcome)),
+            {},
+            ScriptSwitcherUiState("savescript", PREVIEW_SCRIPTS),
+            {},
+        )
     }
 }
 

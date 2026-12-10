@@ -89,6 +89,12 @@
     <string name="command_backup">Back up</string>
     <string name="outcome_done">%1$s done for %2$s</string>
     <string name="outcome_failed">%1$s failed for %2$s</string>
+    <!-- The command ran but didn't do it all: busy, files still changing, or nothing to back up. The advice below says what to do. -->
+    <string name="outcome_warning">%1$s didn\'t finish for %2$s</string>
+    <string name="outcome_warning_busy">Another backup or restore is running. Try again in a moment.</string>
+    <string name="outcome_warning_still_changing">Some files were still changing, so they weren\'t backed up. The next backup tries again, or press Back up in a moment.</string>
+    <!-- %1$s is the Tools section, %2$s its Watched emulators card. -->
+    <string name="outcome_warning_no_emulators">No emulators are set up to back up. Choose them in %1$s under %2$s.</string>
     <!-- Between app names the script listed (its watched apps), once they show as names instead of package names. -->
     <string name="app_names_separator">", "</string>
     <string name="busy_running">Running the command for %1$s…</string>
