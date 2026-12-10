@@ -453,6 +453,7 @@
     <string name="settings_pc_size_cap">Size limit per game</string>
     <string name="settings_pc_size_cap_body">Games whose saves are bigger than this are listed but not backed up.</string>
     <string name="settings_pc_size_value">%1$d MB</string>
+    <string name="settings_pc_size_no_limit">No limit</string>
     <string name="settings_pc_steam_cloud">Back up games with Steam Cloud</string>
     <string name="settings_pc_steam_cloud_body">Steam Cloud already keeps a copy of these saves. Off leaves them out of backups.</string>
     <string name="settings_start_without_menu_body">Start runs %1$s right away with the apps and autostart already saved, instead of opening its menu first. Only versions that support it (8.8 or later) skip the menu, and only when ThorSM starts them with root.</string>

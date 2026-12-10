@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
+import jr.brian.thorsm.data.conf.PcBackupValues
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.ui.components.ChoiceChip
@@ -104,7 +105,11 @@ fun PcBackupCard(
         ) {
             option.sizeChoicesMb.forEach { mb ->
                 ChoiceChip(
-                    stringResource(R.string.settings_pc_size_value, mb),
+                    if (mb == PcBackupValues.NO_LIMIT) {
+                        stringResource(R.string.settings_pc_size_no_limit)
+                    } else {
+                        stringResource(R.string.settings_pc_size_value, mb)
+                    },
                     option.sizeMb == mb,
                     { onSetSizeMb(mb) },
                     Modifier.testTag(SettingsTags.pcSizeMb(mb)),

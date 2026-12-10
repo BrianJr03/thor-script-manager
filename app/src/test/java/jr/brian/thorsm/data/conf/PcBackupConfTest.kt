@@ -37,7 +37,6 @@ class PcBackupConfTest {
         assertEquals(defaults, PcBackupConf.read(null, spec))
         assertEquals(defaults, PcBackupConf.read("ENABLED=retroarch\n", spec))
         assertEquals(defaults, PcBackupConf.read("PC_MAX_MB=lots\nPC_STEAM_CLOUD=maybe\n", spec))
-        assertEquals(defaults, PcBackupConf.read("PC_MAX_MB=0\n", spec))
         assertEquals(defaults, PcBackupConf.read("PC_MAX_MB=-5\n", spec))
     }
 
@@ -46,6 +45,8 @@ class PcBackupConfTest {
         assertEquals(PcBackupValues(100, false), PcBackupConf.read("PC_MAX_MB=100\nPC_STEAM_CLOUD=skip\n", spec))
         assertEquals(PcBackupValues(20, true), PcBackupConf.read("PC_MAX_MB=10\nPC_MAX_MB = \"20\" # later wins\n", spec))
         assertEquals(PcBackupValues(50, true), PcBackupConf.read("#PC_STEAM_CLOUD=skip\n", spec))
+        // 0 is SaveScript's "no limit", set by hand; it shows as its own choice.
+        assertEquals(PcBackupValues(PcBackupValues.NO_LIMIT, true), PcBackupConf.read("PC_MAX_MB=0\n", spec))
     }
 
     @Test
