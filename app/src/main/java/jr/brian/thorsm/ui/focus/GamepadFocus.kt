@@ -210,4 +210,12 @@ fun Modifier.verticalFocusTrap(trapLeft: Boolean = false): Modifier = focusPrope
     }
 }.focusGroup()
 
+/**
+ * Keeps D-pad Right inside this row of controls, so Right from its last control stops there instead of jumping to a
+ * wider row above or below it in the same card. Left is left alone (the pane sends it to the rail).
+ */
+fun Modifier.rightFocusTrap(): Modifier = focusProperties {
+    onExit = { if (requestedFocusDirection == FocusDirection.Right) cancelFocusChange() }
+}.focusGroup()
+
 private const val TAG = "GamepadFocus"

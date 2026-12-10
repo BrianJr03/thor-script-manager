@@ -153,6 +153,39 @@ class SettingsFocusOrderTest {
     }
 
     @Test
+    fun pcBackupCardGoesSizesThenSteamCloudThenLivePoll() {
+        showSettings(SaveScriptProfile, ScriptOptions(pcBackup = pcBackup))
+        val expected = listOf(
+            SettingsTags.pcSizeMb(pcBackup.sizeChoicesMb.first()),
+            SettingsTags.pcSteamCloud(true),
+            SettingsTags.livePoll(AppSettings.LIVE_POLL_CHOICES.first()),
+        )
+        kit.focusTag(expected.first())
+
+        assertEquals(expected, kit.walk(Key.DirectionDown).take(expected.size))
+    }
+
+    @Test
+    fun rightGoesAlongThePcSizeChoicesAndSteamCloudOnToOff() {
+        showSettings(SaveScriptProfile, ScriptOptions(pcBackup = pcBackup))
+        val sizes = pcBackup.sizeChoicesMb.map(SettingsTags::pcSizeMb)
+        kit.focusTag(sizes.first())
+        assertEquals(sizes, kit.walk(Key.DirectionRight))
+
+        val cloud = listOf(true, false).map(SettingsTags::pcSteamCloud)
+        kit.focusTag(cloud.first())
+        assertEquals(cloud, kit.walk(Key.DirectionRight))
+    }
+
+    @Test
+    fun noPcBackupSettingsMeansNoCard() {
+        showSettings(SaveScriptProfile)
+
+        listOf(true, false).forEach { rule.onNodeWithTag(SettingsTags.pcSteamCloud(it)).assertDoesNotExist() }
+        rule.onNodeWithTag(SettingsTags.pcSizeMb(pcBackup.sizeMb)).assertDoesNotExist()
+    }
+
+    @Test
     fun noVersionThatCanSkipTheMenuMeansNoCard() {
         showSettings()
 
@@ -165,6 +198,8 @@ class SettingsFocusOrderTest {
 
         StartMode.entries.forEach { rule.onNodeWithTag(SettingsTags.startMode(it)).assertDoesNotExist() }
     }
+
+    private val pcBackup = PcBackupOption("1.4.0", listOf(10, 20, 50, 100, 200), sizeMb = 50, steamCloud = true)
 
     private companion object {
         const val INSTALL_ROOT = "/storage/emulated/0/Download/AynRamScript"

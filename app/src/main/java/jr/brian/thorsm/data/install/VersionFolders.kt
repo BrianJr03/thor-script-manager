@@ -5,6 +5,8 @@ import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.ShellSafe
 import jr.brian.thorsm.data.conf.AppsListParser
 import jr.brian.thorsm.data.conf.ConfEditor
+import jr.brian.thorsm.data.conf.PcBackupConf
+import jr.brian.thorsm.data.conf.PcBackupValues
 import jr.brian.thorsm.data.conf.WatchList
 import jr.brian.thorsm.data.conf.WatchListParser
 import jr.brian.thorsm.data.games.GamesConf
@@ -218,6 +220,33 @@ class VersionFolders(
                 editSettings(folder) { GamesConf.withChosen(it, spec, emulator, ticked, listed) }
             }
         }
+
+    /**
+     * The PC backup settings [folder]'s version reads (its settings file, else the example); null when the profile
+     * has none or that version doesn't know them (no `since` line).
+     */
+    suspend fun pcBackup(folder: String): PcBackupValues? = withContext(io) {
+        val spec = profile.pcBackup ?: return@withContext null
+        val dir = folder(folder)
+        if (valueOf(dir, spec.since) == null) return@withContext null
+        PcBackupConf.read(settingsFile(dir)?.let(::readText), spec)
+    }
+
+    /** Sets the PC size cap in [folder]'s settings file to [mb]; see [editSettings]. */
+    suspend fun writePcSizeMb(folder: String, mb: Int): Result<Unit> = withContext(io) {
+        runCatching {
+            val spec = requireNotNull(profile.pcBackup) { "${profile.id} has no PC backup settings" }
+            editSettings(folder) { PcBackupConf.withSizeMb(it, spec, mb) }
+        }
+    }
+
+    /** Sets whether games with Steam Cloud are backed up in [folder]'s settings file; see [editSettings]. */
+    suspend fun writePcSteamCloud(folder: String, backup: Boolean): Result<Unit> = withContext(io) {
+        runCatching {
+            val spec = requireNotNull(profile.pcBackup) { "${profile.id} has no PC backup settings" }
+            editSettings(folder) { PcBackupConf.withSteamCloud(it, spec, backup) }
+        }
+    }
 
     /**
      * Rewrites [folder]'s settings file as [edit] makes it. Without the file, it starts as a copy of the example, so

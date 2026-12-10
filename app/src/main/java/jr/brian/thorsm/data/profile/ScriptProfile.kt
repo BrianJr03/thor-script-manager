@@ -65,6 +65,8 @@ data class ScriptProfile(
     val windowSkip: WindowSkip? = null,
     /** The script's own notification while it runs, turned off in [config]; null when it has no such setting. */
     val notification: ConfSwitch? = null,
+    /** The size cap and Steam Cloud choice for PC emulator save backups in [config]; null when the script has neither. */
+    val pcBackup: PcBackupSpec? = null,
 ) {
     /**
      * The variant an asset name stands for, matched the way ThorSM always has: the name must end with the text after
@@ -195,6 +197,22 @@ data class KeyedValue(val file: String, val key: String)
  * line it is on (AynRamScript 8.8's `NOTIFY=off`). Only versions whose [since] line exists know it.
  */
 data class ConfSwitch(val key: String, val off: String, val since: KeyedValue)
+
+/**
+ * PC emulator save backups (SaveScript's `PC_MAX_MB=` and `PC_STEAM_CLOUD=`): [sizeKey] caps each game's saves at a
+ * number of MB ([sizeChoicesMb] are the ones offered, [defaultSizeMb] applies without a valid line; bigger games are
+ * listed but not backed up), and [steamCloudKey] is [steamCloudBackup] or [steamCloudSkip] for games that have Steam
+ * Cloud ([steamCloudBackup] without a valid line). Only versions whose [since] line exists know them.
+ */
+data class PcBackupSpec(
+    val sizeKey: String,
+    val sizeChoicesMb: List<Int>,
+    val defaultSizeMb: Int,
+    val steamCloudKey: String,
+    val steamCloudBackup: String,
+    val steamCloudSkip: String,
+    val since: KeyedValue,
+)
 
 /**
  * What is installed and running on the system. Relative names are inside [dir]; [bootHook] is absolute.

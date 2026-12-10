@@ -63,6 +63,17 @@ object ProfileValidator {
             word("notification value key", it.since.key, CONFIG_KEY)
             if (profile.config == null) add("${profile.id}: notification without a settings file")
         }
+        profile.pcBackup?.let {
+            word("PC size key", it.sizeKey, CONFIG_KEY)
+            word("PC Steam Cloud key", it.steamCloudKey, CONFIG_KEY)
+            word("PC Steam Cloud backup value", it.steamCloudBackup)
+            word("PC Steam Cloud skip value", it.steamCloudSkip)
+            name("PC value file", it.since.file)
+            word("PC value key", it.since.key, CONFIG_KEY)
+            if (it.sizeChoicesMb.isEmpty() || it.sizeChoicesMb.any { mb -> mb <= 0 }) add("${profile.id}: PC size choices must be positive")
+            if (it.defaultSizeMb !in it.sizeChoicesMb) add("${profile.id}: PC default size is not one of its choices")
+            if (profile.config == null) add("${profile.id}: PC backup without a settings file")
+        }
         profile.watchList?.let {
             word("watch list key", it.enabledKey, CONFIG_KEY)
             word("watch list prefix", it.itemPrefix, CONFIG_KEY)

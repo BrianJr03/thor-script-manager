@@ -81,6 +81,17 @@ val SaveScriptProfile = ScriptProfile(
         destKey = "DEST",
         defaultDest = "/sdcard/SaveBackups",
     ),
+    // `PC_MAX_MB=50` caps each PC game's saves (bigger ones are listed, not backed up); `PC_STEAM_CLOUD=backup|skip`
+    // says whether games with Steam Cloud are backed up. Versions that know them have the lines in the example.
+    pcBackup = PcBackupSpec(
+        sizeKey = "PC_MAX_MB",
+        sizeChoicesMb = listOf(10, 20, 50, 100, 200),
+        defaultSizeMb = 50,
+        steamCloudKey = "PC_STEAM_CLOUD",
+        steamCloudBackup = "backup",
+        steamCloudSkip = "skip",
+        since = KeyedValue("savescript.conf.example", "PC_MAX_MB"),
+    ),
     reportFile = "savescript_report.txt",
     appsListFile = null,
     windowFile = null,

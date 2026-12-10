@@ -20,6 +20,10 @@ object SettingsTags {
 
     fun notification(on: Boolean): String = "$CHIP.notification_${onOff(on)}"
 
+    fun pcSizeMb(mb: Int): String = "$CHIP.pc_size_${mb}_mb"
+
+    fun pcSteamCloud(on: Boolean): String = "$CHIP.pc_steam_cloud_${onOff(on)}"
+
     fun livePoll(seconds: Int): String = "$CHIP.live_poll_$seconds"
 
     fun secondDisplay(on: Boolean): String = "$CHIP.second_display_${onOff(on)}"
