@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Older backup paths (full backup content): the same rule as data_extraction_rules.xml. Everything backs up except
+    the onboarding store, so a restored install shows the tour again.
+-->
+<full-backup-content>
+    <exclude domain="file" path="datastore/onboarding.preferences_pb" />
+</full-backup-content>

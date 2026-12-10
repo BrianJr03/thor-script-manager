@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Onboarding tour: the callout's buttons and step count. -->
+    <string name="tour_next">Next</string>
+    <string name="tour_back">Back</string>
+    <string name="tour_skip">Skip tour</string>
+    <string name="tour_done">Done</string>
+    <string name="tour_close">Close</string>
+    <string name="tour_step_count">Step %1$d of %2$d</string>
+
+    <!-- Placeholder steps that exercise the tour; the real steps replace them. -->
+    <string name="tour_welcome_title">Welcome to ThorSM</string>
+    <string name="tour_welcome_body">A quick look around. Press A for the next step, B to go back, or Y to skip.</string>
+    <string name="tour_rail_title">Sections</string>
+    <string name="tour_rail_body">Every part of ThorSM has a section here. Pick one with the D-pad and press A to open it.</string>
+    <string name="tour_rail_control_sections">Step through the sections</string>
+</resources>

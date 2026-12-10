@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -30,6 +31,10 @@ import jr.brian.thorsm.system.DisplayTopology
 import jr.brian.thorsm.ui.StorageGate
 import jr.brian.thorsm.ui.focus.LocalRightStickScroll
 import jr.brian.thorsm.ui.focus.RightStickScroll
+import jr.brian.thorsm.ui.onboarding.TourGate
+import jr.brian.thorsm.ui.onboarding.TourHost
+import jr.brian.thorsm.ui.onboarding.TourIntent
+import jr.brian.thorsm.ui.onboarding.TourViewModel
 import jr.brian.thorsm.ui.profileViewModel
 import jr.brian.thorsm.ui.settings.SettingsIntent
 import jr.brian.thorsm.ui.settings.SettingsViewModel
@@ -39,8 +44,10 @@ import jr.brian.thorsm.ui.top.SectionRequest
 import jr.brian.thorsm.ui.top.TopScreen
 import jr.brian.thorsm.ui.top.TopSection
 import jr.brian.thorsm.ui.trust.TrustPromptRoute
+import jr.brian.thorsm.ui.trust.TrustPromptViewModel
 import jr.brian.thorsm.ui.update.AppUpdateDialog
 import jr.brian.thorsm.ui.update.AppUpdateViewModel
+import jr.brian.thorsm.ui.update.showsDialog
 import javax.inject.Inject
 
 /**
@@ -53,6 +60,9 @@ class MainActivity : ComponentActivity() {
 
     /** A place to open from outside (a release alert opens its script's page in Browse); cleared once shown. */
     private var request by mutableStateOf<SectionRequest?>(null)
+
+    /** Debug builds: bumped by [EXTRA_DEBUG_TOUR] to start the onboarding tour (Replay lands with the real steps). */
+    private var debugTourRequests by mutableIntStateOf(0)
 
     /** Right-stick scrolling for long text (release notes); fed by [dispatchGenericMotionEvent]. */
     private val rightStick = RightStickScroll()
@@ -100,26 +110,43 @@ class MainActivity : ComponentActivity() {
                             onPauseOrDispose {}
                         }
                         val snapshot = state.snapshot
-                        if (snapshot.loaded && !snapshot.storageGranted) {
+                        // Checks for a newer ThorSM on launch (release builds, at most every few hours) and offers it.
+                        val updates: AppUpdateViewModel = hiltViewModel()
+                        val updateState by updates.state.collectAsStateWithLifecycle()
+                        val trust: TrustPromptViewModel = hiltViewModel()
+                        val trustState by trust.state.collectAsStateWithLifecycle()
+                        val tour: TourViewModel = hiltViewModel()
+                        val tourState by tour.state.collectAsStateWithLifecycle()
+                        val storageGate = snapshot.loaded && !snapshot.storageGranted
+                        // The tour waits for the storage gate and hides while the update dialog or a trust prompt is up.
+                        val gate = TourGate(
+                            storageReady = snapshot.loaded && snapshot.storageGranted,
+                            updateDialogUp = updateState.showsDialog,
+                            trustPromptUp = trustState.request != null,
+                        )
+                        LaunchedEffect(gate) { tour.onIntent(TourIntent.GateChanged(gate)) }
+                        LaunchedEffect(debugTourRequests) { if (debugTourRequests > 0) tour.onIntent(TourIntent.Start) }
+                        if (storageGate) {
                             StorageGate(
                                 rootAvailable = snapshot.rootAvailable == true,
                                 onGrantWithRoot = { vm.onIntent(SettingsIntent.GrantStorage(packageName)) },
                                 onOpenSettings = ::openAllFilesSettings,
                             )
                         } else {
-                            TopScreen(
-                                singleScreen = bottom == null,
-                                hasSecondDisplay = bottom != null,
-                                // Code explains the focused line on the bottom screen; without it, under the code.
-                                inlineExplanation = bottom == null || useSecondDisplay == false,
-                                onOpenAllFilesSettings = ::openAllFilesSettings,
-                                request = request,
-                                onRequestHandled = { request = null },
-                            )
+                            TourHost(tourState, tour::onIntent) {
+                                TopScreen(
+                                    singleScreen = bottom == null,
+                                    hasSecondDisplay = bottom != null,
+                                    // Code explains the focused line on the bottom screen; without it, under the code.
+                                    inlineExplanation = bottom == null || useSecondDisplay == false,
+                                    onOpenAllFilesSettings = ::openAllFilesSettings,
+                                    request = request,
+                                    onRequestHandled = { request = null },
+                                    tourActive = tourState.running,
+                                    tourSection = tourState.currentStep?.section,
+                                )
+                            }
                         }
-                        // Checks for a newer ThorSM on launch (release builds, at most every few hours) and offers it.
-                        val updates: AppUpdateViewModel = hiltViewModel()
-                        val updateState by updates.state.collectAsStateWithLifecycle()
                         AppUpdateDialog(updateState, updates::onIntent)
                         // Whichever section is open: a command from any screen can ask about a version ThorSM didn't install.
                         TrustPromptRoute()
@@ -153,6 +180,7 @@ class MainActivity : ComponentActivity() {
             intent?.getStringExtra(EXTRA_BROWSE_PROFILE),
             gamesPicker = intent?.getBooleanExtra(EXTRA_GAMES_PICKER, false) == true,
         )?.let { request = it }
+        if (BuildConfig.DEBUG && intent?.getBooleanExtra(EXTRA_DEBUG_TOUR, false) == true) debugTourRequests++
     }
 
     private fun openAllFilesSettings() {
@@ -169,6 +197,8 @@ class MainActivity : ComponentActivity() {
         // The same key alerts from 1.3.0 used, so one still on screen opens that script's page.
         private const val EXTRA_BROWSE_PROFILE = "jr.brian.thorsm.extra.PROFILE"
         private const val EXTRA_GAMES_PICKER = "jr.brian.thorsm.extra.GAMES_PICKER"
+        // Debug builds only: `adb shell am start -n <package>/jr.brian.thorsm.MainActivity --ez <this> true`.
+        private const val EXTRA_DEBUG_TOUR = "jr.brian.thorsm.extra.DEBUG_TOUR"
 
         /**
          * Starts [intent] (one of ThorSM's screens) on the top screen, the default display, also from the bottom screen:
