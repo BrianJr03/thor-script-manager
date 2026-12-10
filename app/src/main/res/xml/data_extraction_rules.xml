@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12 and newer: cloud backup and device-to-device transfer. Everything backs up as before except the
+    onboarding store (OnboardingStore), so a restored or moved install shows the tour again. With no include rules,
+    all other files stay in.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="datastore/onboarding.preferences_pb" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="datastore/onboarding.preferences_pb" />
+    </device-transfer>
+</data-extraction-rules>

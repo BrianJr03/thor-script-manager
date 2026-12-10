@@ -1,0 +1,52 @@
+package jr.brian.thorsm.ui.onboarding
+
+import androidx.annotation.StringRes
+import jr.brian.thorsm.R
+import jr.brian.thorsm.ui.top.TopSection
+
+/**
+ * A region of the top screen the tour can spotlight. A composable marks itself as one with [tourTarget]. [inPane]
+ * regions live in the scrolling content pane and are clipped to it (see [tourPane]); the rest (the rail) are not.
+ */
+enum class TourSpot(val inPane: Boolean) {
+    /** The section rail, switcher included. */
+    RAIL(inPane = false),
+}
+
+/** One line of a step's controls legend: a gamepad glyph ("A", "L1/R1") and what it does. */
+data class TourControl(@param:StringRes val glyphRes: Int, @param:StringRes val labelRes: Int)
+
+/**
+ * One stop on the tour: the [section] to show (null keeps the current one) and the [spot] to light (null: none, a
+ * centered callout). A spot that isn't on screen (its section is hidden for this script, the rail is in full screen,
+ * a card that needs a script) falls back to the centered callout too. [controls] lists buttons to teach, shown under
+ * the body.
+ */
+data class TourStep(
+    val section: TopSection?,
+    val spot: TourSpot?,
+    @param:StringRes val titleRes: Int,
+    @param:StringRes val bodyRes: Int,
+    val controls: List<TourControl> = emptyList(),
+)
+
+/**
+ * The tour's steps. A placeholder pair for now, enough to exercise the machinery (a centered step, then the rail):
+ * the real steps and their strings replace it, and only then does [TOUR_AUTO_START] turn on.
+ */
+val TOUR_STEPS: List<TourStep> = listOf(
+    TourStep(null, null, R.string.tour_welcome_title, R.string.tour_welcome_body),
+    TourStep(
+        null, TourSpot.RAIL, R.string.tour_rail_title, R.string.tour_rail_body,
+        controls = listOf(
+            TourControl(R.string.glyph_shoulders, R.string.tour_rail_control_sections),
+            TourControl(R.string.glyph_y, R.string.hint_fullscreen),
+        ),
+    ),
+)
+
+/** The step after [step] in a tour of [count] steps, or null when the tour ends there. */
+fun tourNextStep(step: Int, count: Int): Int? = (step + 1).takeIf { it < count }
+
+/** The step before [step], or null when Back leaves the tour (on its first step). */
+fun tourBackStep(step: Int): Int? = (step - 1).takeIf { it >= 0 }

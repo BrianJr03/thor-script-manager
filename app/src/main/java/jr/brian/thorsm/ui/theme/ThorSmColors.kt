@@ -42,6 +42,8 @@ data class ThorSmColors(
      * dark ink under the light ring in dark mode, white under the dark ring in light mode.
      */
     val focusGap: Color,
+    /** The onboarding tour's dimming layer around the spotlight. */
+    val scrim: Color,
     val isDark: Boolean,
 ) {
     /** File cache series (AynRamScript). */
@@ -71,6 +73,8 @@ data class ThorSmColors(
         private const val SERIES_NORMAL_FREE = 3
         private const val MARKER_DROP = 0
         private const val MARKER_PLUS = 1
+        /** How much the tour's scrim dims the screen around the spotlight. */
+        private const val SCRIM_ALPHA = 0.66f
 
         private val RamGreen = Color(0xFF76CA40)
         private val DarkInk = Color(0xFF0D0E12)
@@ -111,6 +115,7 @@ data class ThorSmColors(
             ),
             focusRing = Color(0xFFF1F2F6),
             focusGap = DarkInk,
+            scrim = Color.Black.copy(alpha = SCRIM_ALPHA),
             isDark = true,
         )
 
@@ -150,6 +155,7 @@ data class ThorSmColors(
             ),
             focusRing = Color(0xFF1A1B20),
             focusGap = Color.White,
+            scrim = Color.Black.copy(alpha = SCRIM_ALPHA),
             isDark = false,
         )
     }
