@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Performance ends a session when AynRamScript is closed from its notification.
+
 ## [1.6.0] - 2026-12-10
 
 ### Added
