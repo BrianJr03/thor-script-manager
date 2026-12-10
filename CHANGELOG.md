@@ -5,6 +5,7 @@
 ### Fixed
 - Pressing down no longer skips options and jumps to the bottom of a page.
 - A button that turns itself off while you're on it, like Check for updates, keeps the controller focus.
+- Dialogs open with the right button selected (Cancel first when the choice can't be undone), and closing one takes you back where you were.
 
 ### Changed
 - Sections remember where you were when you come back.
