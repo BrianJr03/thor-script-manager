@@ -1,7 +1,6 @@
 package jr.brian.thorsm.ui.top
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -39,6 +37,7 @@ import jr.brian.thorsm.ui.focus.PaddedBringIntoView
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
+import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.focus.verticalFocusTrap
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
@@ -146,12 +145,13 @@ private fun RailItem(
         modifier
             .fillMaxWidth()
             .heightIn(min = spacing.touchTarget)
-            .clip(shape)
-            .background(if (selected) colors.accentSoft else colors.rail)
-            .border(
-                width = if (focused.value) spacing.focusRing else spacing.border,
-                color = if (focused.value) colors.focusRing else if (selected) colors.accent else colors.rail,
-                shape = shape,
+            .thorFocus(
+                focused.value,
+                shape,
+                selected = selected,
+                fill = colors.rail,
+                selectedFill = colors.accentSoft,
+                restingBorder = if (selected) colors.accent else colors.rail,
             )
             .focusControl(focused, onOpen)
             .onTap(onTap = onSelect)
