@@ -123,6 +123,36 @@ class SettingsFocusOrderTest {
     }
 
     @Test
+    fun notificationCardComesAfterStartWithoutMenu() {
+        showSettings(options = ScriptOptions(skipMenu = true, notification = NotificationOption("8.8-auto", on = true)))
+        val expected = listOf(
+            SettingsTags.startMode(StartMode.PLUS),
+            SettingsTags.startWithoutMenu(true),
+            SettingsTags.notification(true),
+            SettingsTags.livePoll(AppSettings.LIVE_POLL_CHOICES.first()),
+        )
+        kit.focusTag(expected.first())
+
+        assertEquals(expected, kit.walk(Key.DirectionDown).take(expected.size))
+    }
+
+    @Test
+    fun rightGoesFromNotificationOnToOff() {
+        showSettings(options = ScriptOptions(notification = NotificationOption("8.8-auto", on = false)))
+        val chips = listOf(true, false).map(SettingsTags::notification)
+        kit.focusTag(chips.first())
+
+        assertEquals(chips, kit.walk(Key.DirectionRight))
+    }
+
+    @Test
+    fun noNotificationSettingMeansNoCard() {
+        showSettings()
+
+        listOf(true, false).forEach { rule.onNodeWithTag(SettingsTags.notification(it)).assertDoesNotExist() }
+    }
+
+    @Test
     fun noVersionThatCanSkipTheMenuMeansNoCard() {
         showSettings()
 

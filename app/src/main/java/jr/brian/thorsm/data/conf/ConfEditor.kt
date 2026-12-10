@@ -1,6 +1,8 @@
 package jr.brian.thorsm.data.conf
 
-/** Reads and edits the `APPS=` line of dropcache.conf. Every other line is kept as it is. */
+import jr.brian.thorsm.data.profile.ConfSwitch
+
+/** Reads and edits `KEY=value` lines of a settings file (dropcache.conf's `APPS=`, ...). Every other line is kept as it is. */
 object ConfEditor {
     /** The app the script watches when dropcache.conf has no APPS line (dropcache_body.sh's default). */
     const val DEFAULT_APP = "com.droiddeck.launcher"
@@ -104,6 +106,30 @@ object ConfEditor {
             lines += ""
         }
         return lines.joinToString("\n")
+    }
+
+    /** [switch] in the settings text [conf] (null: no settings file): on unless its `KEY=<off>` line is the one read. */
+    fun isOn(conf: String?, switch: ConfSwitch): Boolean = conf?.let { value(it, switch.key) } != switch.off
+
+    /**
+     * [conf] with [switch] turned [on] or off. Off sets one `KEY=<off>` line ([withValue]: the example's `#KEY=` line
+     * when there is no active one). On removes every active line so the default applies, leaving `#KEY=<off>` where the
+     * first one was when no `#KEY=` line is left, so an off and on again gives the example back as it was.
+     */
+    fun withSwitch(conf: String, switch: ConfSwitch, on: Boolean): String {
+        if (!on) return withValue(conf, switch.key, switch.off)
+        val lines = conf.split('\n')
+        val active = activeLine(switch.key)
+        val commented = commentedLine(switch.key)
+        val first = lines.indexOfFirst { active.matches(it.removeSuffix(CR)) }
+        val keepHint = first >= 0 && lines.none { commented.matches(it.removeSuffix(CR)) }
+        return lines.mapIndexedNotNull { i, line ->
+            when {
+                i == first && keepHint -> "#${switch.key}=${switch.off}${if (line.endsWith(CR)) CR else ""}"
+                active.matches(line.removeSuffix(CR)) -> null
+                else -> line
+            }
+        }.joinToString("\n")
     }
 
     /** The ` # comment` after a raw value, kept when the value changes; empty when it has none. */

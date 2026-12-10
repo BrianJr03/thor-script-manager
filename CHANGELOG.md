@@ -4,6 +4,7 @@
 
 ### Added
 - AynRamScript 8.8 or later starts without its menu; turn the menu back on in Settings (Start without the menu).
+- Turn AynRamScript's notification on or off in Settings (8.8 or later).
 ### Fixed
 - Performance ends a session when AynRamScript is closed from its notification.
 - The bottom panel no longer says the script is running after you stop it from AynRamScript's menu or notification.

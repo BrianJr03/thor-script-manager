@@ -63,6 +63,8 @@ data class ScriptProfile(
     val commands: List<ScriptCommandSpec>,
     /** How a start can skip [windowFile]'s window; null when the script has no way to. */
     val windowSkip: WindowSkip? = null,
+    /** The script's own notification while it runs, turned off in [config]; null when it has no such setting. */
+    val notification: ConfSwitch? = null,
 ) {
     /**
      * The variant an asset name stands for, matched the way ThorSM always has: the name must end with the text after
@@ -187,6 +189,12 @@ data class SnapshotsSpec(
 
 /** A `KEY=value` line in one of the script's files, e.g. `VERSION=` in dropcache_body.sh. */
 data class KeyedValue(val file: String, val key: String)
+
+/**
+ * An on/off setting in the settings file that is on by default: a `<key>=<off>` line turns it off, and without that
+ * line it is on (AynRamScript 8.8's `NOTIFY=off`). Only versions whose [since] line exists know it.
+ */
+data class ConfSwitch(val key: String, val off: String, val since: KeyedValue)
 
 /**
  * What is installed and running on the system. Relative names are inside [dir]; [bootHook] is absolute.

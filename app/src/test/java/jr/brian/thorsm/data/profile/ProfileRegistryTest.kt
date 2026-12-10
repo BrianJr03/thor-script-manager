@@ -48,6 +48,10 @@ class ProfileRegistryTest {
             aynramscript.copy(windowSkip = WindowSkip(arg = "-x", confKey = "WINDOW", confOff = "off")),
             aynramscript.copy(windowSkip = WindowSkip(arg = "nowindow", confKey = "WIN DOW", confOff = "off")),
             aynramscript.copy(windowFile = null),
+            aynramscript.copy(notification = ConfSwitch("NOTIFY=x", "off", KeyedValue("dropcache_body.sh", "NOTIFY"))),
+            aynramscript.copy(notification = ConfSwitch("NOTIFY", "off; reboot", KeyedValue("dropcache_body.sh", "NOTIFY"))),
+            aynramscript.copy(notification = ConfSwitch("NOTIFY", "off", KeyedValue("../body.sh", "NOTIFY"))),
+            aynramscript.copy(config = null),
         ).forEach { profile -> assertTrue(profile.toString(), problems(profile).isNotEmpty()) }
     }
 

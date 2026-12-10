@@ -446,6 +446,8 @@
     <string name="settings_start_mode">Start mode</string>
     <string name="settings_start_mode_body">The mode Start runs %1$s in. Plus is the one %1$s recommends. If a version doesn\'t have the chosen mode, Start uses the other one.</string>
     <string name="settings_start_without_menu">Start without the menu</string>
+    <string name="settings_notification">Notification</string>
+    <string name="settings_notification_body">The notification %1$s shows while it runs: tap it to open the menu, swipe it away to close the script. Saved in the settings file of %2$s; applies the next time %1$s starts.</string>
     <string name="settings_start_without_menu_body">Start runs %1$s right away with the apps and autostart already saved, instead of opening its menu first. Only versions that support it (8.8 or later) skip the menu, and only when ThorSM starts them with root.</string>
     <string name="settings_live_poll">Live memory refresh</string>
     <string name="settings_live_poll_value">Every %1$d s</string>

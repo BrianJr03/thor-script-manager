@@ -26,6 +26,7 @@ object TestProfiles {
         appsListFile = null,
         windowFile = null,
         windowSkip = null,
+        notification = null,
         runtime = RuntimeSpec(
             dir = "/data/local/tmp/otherscript",
             pidFile = "lock/pid",
