@@ -34,6 +34,7 @@ launcher files, so each version folder runs its own copy.
    and install it on the handheld.
 2. Open it. On first run it asks for **all files access**, which it needs to install scripts into your Download
    folder. On the Thor, **Grant with root** turns it on directly; otherwise **Open settings** takes you to the switch.
+   Then a short tour shows you around (A next, B back, Y skip). Replay it any time from **Settings**.
 3. Go to **Browse** and open a script. Pick a release (for AynRamScript also a package: Auto, 16 GB, 12 GB or 8 GB;
    the dialog shows which one matches your RAM) and install it.
 4. If it isn't the active script yet, press **Make active**. Then start it from **Active** or with the big buttons on
@@ -71,7 +72,7 @@ content pane. The rail only shows the sections the active script can use.
 | Browse | Every script ThorSM supports (AynRamScript, SaveScript): what it does, its repo, the latest release, what's installed, whether an update is out and whether it runs. A opens its page: installed version folders and the GitHub releases with date and notes. A on a release shows its full notes (they scroll with touch or the right stick) and installs it with the package you pick. Install a release and package, start a version, delete a folder, or Make active. Opening a page doesn't switch scripts. |
 | Code | Any installed version's scripts, a line at a time: the launcher, the control script, the files the running copy is made from, and the settings example. The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
 | Performance | AynRamScript only. Its log split into sessions. Charts over time for free memory, file cache, memory pressure and free memory outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
-| Settings | Package to install by default (for scripts with packages), live memory refresh rate, second display on/off, new release notifications for the active script, root and storage status, install folder, app updates. |
+| Settings | Package to install by default (for scripts with packages), live memory refresh rate, second display on/off, new release notifications for the active script, root and storage status, install folder, app updates, Replay tour. |
 | Tools | The watched-apps picker (AynRamScript), the watched-emulators and games pickers and Snapshots (SaveScript) and Report: runs the script's report, shows it, Share. |
 | Uninstall | What uninstalling the active script does, and the button for it (after a confirmation). Version folders stay. |
 

@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -59,6 +61,8 @@ fun TourCallout(
     ) {
         AnimatedContent(
             targetState = index,
+            // Takes what's left once the buttons and hints are placed, and scrolls when that's too little.
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             transitionSpec = {
                 val dir = if (targetState > initialState) 1 else -1
                 val fraction = motion.stepSlideFraction

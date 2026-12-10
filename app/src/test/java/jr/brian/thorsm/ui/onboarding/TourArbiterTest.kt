@@ -49,7 +49,7 @@ class TourArbiterTest {
     }
 
     @Test
-    fun `auto start stays off until the real steps land`() {
-        assertFalse(TOUR_AUTO_START)
+    fun `auto start is on, so everyone sees the tour once`() {
+        assertTrue(TOUR_AUTO_START)
     }
 }

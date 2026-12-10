@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +37,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.round
@@ -67,6 +70,8 @@ fun TourHost(
     val next = { onIntent(TourIntent.Next) }
     val back = { onIntent(TourIntent.Back) }
     val skip = { onIntent(TourIntent.Skip) }
+    val lit = state.currentStep?.spot?.takeIf { state.visible }
+    SideEffect { targets.lit = lit }
     Box(modifier.onboardingControls(enabled = state.visible, onNext = next, onBack = back, onSkip = skip)) {
         CompositionLocalProvider(LocalTourTargets provides targets.takeIf { state.running }) {
             Box(Modifier.onFocusChanged { contentHasFocus = it.hasFocus }) { content() }
@@ -136,6 +141,10 @@ private fun TourLayer(
         TourMetrics(spacing.tourCalloutGap.toPx(), spacing.tourCalloutMargin.toPx(), spacing.spotlightMinHeight.toPx())
     }
     val holePadding = with(density) { spacing.spotlightPadding.toPx() }
+    // Unbounded until the area is measured.
+    val calloutMaxHeight = if (areaSize.height <= 0) Dp.Infinity else with(density) {
+        (areaSize.height - 2 * metrics.margin).coerceAtLeast(0f).toDp()
+    }
     val calloutWidth = min(with(density) { spacing.tourCalloutWidth.toPx() }, areaSize.width - 2 * metrics.margin).coerceAtLeast(0f)
 
     // The spot in the callout area's coordinates; a spot that isn't on screen falls back to a centered callout.
@@ -200,6 +209,8 @@ private fun TourLayer(
                     .testTag(TourTags.CALLOUT)
                     .offset { calloutAnim.value }
                     .width(with(density) { calloutWidth.toDp() })
+                    // At a large font size the callout never runs off screen; its text scrolls instead.
+                    .heightIn(max = calloutMaxHeight)
                     .onSizeChanged { calloutSize = it }
                     .graphicsLayer { alpha = if (placed) 1f else 0f },
             )

@@ -22,6 +22,8 @@ import jr.brian.thorsm.ui.components.InfoRow
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.components.sectionHints
+import jr.brian.thorsm.ui.onboarding.TourSpot
+import jr.brian.thorsm.ui.onboarding.tourTarget
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -40,6 +42,7 @@ fun SettingsScreen(
     canInstallUpdates: Boolean,
     onUpdateIntent: (AppUpdateIntent) -> Unit,
     onLeaveLeft: () -> Unit,
+    onReplayTour: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = ThorSmTheme.colors
@@ -94,6 +97,7 @@ fun SettingsScreen(
             ThorButton(stringResource(R.string.action_refresh), { onIntent(SettingsIntent.Refresh) }, Modifier.testTag(SettingsTags.REFRESH))
         }
         AppUpdateCard(updateState, canInstallUpdates, onUpdateIntent)
+        TourCard(onReplayTour)
         InfoCard(focusable = false) {
             Text(stringResource(R.string.settings_about), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
             Text(
@@ -175,6 +179,23 @@ private fun RestartIfStoppedCardPreview() {
     PreviewSurface { RestartIfStoppedCard(SaveScriptProfile.name, enabled = false, onSet = {}) }
 }
 
+/** Replay tour: the onboarding tour again, from its first step. The tour lights this card on its last step. */
+@Composable
+fun TourCard(onReplay: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = ThorSmTheme.colors
+    ControlsCard(modifier.tourTarget(TourSpot.REPLAY_TOUR, scrollTo = true)) {
+        Text(stringResource(R.string.settings_tour), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
+        Text(stringResource(R.string.settings_tour_body), style = ThorSmTheme.type.body, color = colors.textSecondary)
+        ThorButton(stringResource(R.string.settings_replay_tour), onReplay, Modifier.testTag(SettingsTags.REPLAY_TOUR))
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun TourCardPreview() {
+    PreviewSurface { TourCard(onReplay = {}) }
+}
+
 @ThemePreviews
 @Composable
 private fun SettingsScreenPreview() {
@@ -188,6 +209,7 @@ private fun SettingsScreenPreview() {
             canInstallUpdates = true,
             onUpdateIntent = {},
             onLeaveLeft = {},
+            onReplayTour = {},
         )
     }
 }

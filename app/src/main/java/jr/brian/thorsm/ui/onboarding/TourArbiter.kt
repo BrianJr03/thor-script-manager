@@ -2,9 +2,9 @@ package jr.brian.thorsm.ui.onboarding
 
 /**
  * Whether the tour starts on its own on a first launch (and on the first launch of the version that brings it, for
- * existing users). Off until the real steps land, so a half tour never reaches users; Replay still starts it.
+ * existing users). Replay tour in Settings starts it any time.
  */
-const val TOUR_AUTO_START = false
+const val TOUR_AUTO_START = true
 
 /**
  * What else is on the top screen that the tour must not cover. The tour starts only once [storageReady] (the storage

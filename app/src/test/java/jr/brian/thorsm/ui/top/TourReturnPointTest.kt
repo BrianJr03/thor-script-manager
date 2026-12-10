@@ -20,6 +20,11 @@ class TourReturnPointTest {
     }
 
     @Test
+    fun `a tour that left the section and came back still puts focus back`() {
+        assertTrue(point.copy(left = true).needsRestore(TopSection.CODE, screenHasFocus = true))
+    }
+
+    @Test
     fun `focus the tour layer took is given back`() {
         assertTrue(point.needsRestore(TopSection.CODE, screenHasFocus = false))
     }

@@ -4,6 +4,7 @@ import jr.brian.thorsm.data.settings.OnboardingStore
 import jr.brian.thorsm.data.settings.TestDataStores
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -63,7 +64,7 @@ class TourViewModelTest {
         vm.onIntent(TourIntent.Start)
         repeat(TOUR_STEPS.size) { vm.onIntent(TourIntent.Next) }
         assertNull(vm.state.value.stepIndex)
-        assertTrue(withTimeout(TIMEOUT_MS) { store.tourSeen.first { it } })
+        assertTrue(awaitSeen(store))
     }
 
     @Test
@@ -71,7 +72,7 @@ class TourViewModelTest {
         vm.onIntent(TourIntent.Start)
         vm.onIntent(TourIntent.Skip)
         assertFalse(vm.state.value.running)
-        assertTrue(withTimeout(TIMEOUT_MS) { store.tourSeen.first { it } })
+        assertTrue(awaitSeen(store))
     }
 
     @Test
@@ -79,7 +80,7 @@ class TourViewModelTest {
         vm.onIntent(TourIntent.Start)
         vm.onIntent(TourIntent.Back)
         assertFalse(vm.state.value.running)
-        assertTrue(withTimeout(TIMEOUT_MS) { store.tourSeen.first { it } })
+        assertTrue(awaitSeen(store))
     }
 
     @Test
@@ -141,6 +142,37 @@ class TourViewModelTest {
     }
 
     @Test
+    fun `an auto tour finished with Done never starts on its own again`() = autoTourOnceThen(TourIntent.Finish)
+
+    @Test
+    fun `an auto tour skipped with Y never starts on its own again`() = autoTourOnceThen(TourIntent.Skip)
+
+    @Test
+    fun `an auto tour closed with B on its first step never starts on its own again`() = autoTourOnceThen(TourIntent.Back)
+
+    /** First launch: the tour starts on its own and [end] closes it. The next launch, on the same store, it stays put. */
+    private fun autoTourOnceThen(end: TourIntent) {
+        val file = tmp.newFolder().resolve("onboarding.preferences_pb")
+        TestDataStores.use(file) { data, _ ->
+            val store = OnboardingStore(data)
+            val vm = TourViewModel(store, autoStart = true)
+            withTimeout(TIMEOUT_MS) { vm.state.first { it.seen != null } }
+            vm.onIntent(TourIntent.GateChanged(open))
+            assertEquals(0, vm.state.value.stepIndex)
+            vm.onIntent(end)
+            assertFalse(vm.state.value.running)
+            assertTrue(awaitSeen(store))
+        }
+        TestDataStores.use(file) { data, _ ->
+            val vm = TourViewModel(OnboardingStore(data), autoStart = true)
+            withTimeout(TIMEOUT_MS) { vm.state.first { it.seen != null } }
+            vm.onIntent(TourIntent.GateChanged(open))
+            assertFalse(vm.state.value.running)
+            assertEquals(true, vm.state.value.seen)
+        }
+    }
+
+    @Test
     fun `next and skip do nothing when the tour isn't running`() = withVm { vm, store ->
         vm.onIntent(TourIntent.Next)
         vm.onIntent(TourIntent.Skip)
@@ -148,7 +180,20 @@ class TourViewModelTest {
         assertFalse(store.tourSeen.first())
     }
 
+    /**
+     * Whether the store says seen within [TIMEOUT_MS]. Reads afresh until it does: waiting on one `first { it }`
+     * sometimes missed the write the view model had just made and timed out.
+     */
+    private suspend fun awaitSeen(store: OnboardingStore): Boolean {
+        repeat((TIMEOUT_MS / POLL_MS).toInt()) {
+            if (store.tourSeen.first()) return true
+            delay(POLL_MS)
+        }
+        return store.tourSeen.first()
+    }
+
     private companion object {
         const val TIMEOUT_MS = 5_000L
+        const val POLL_MS = 50L
     }
 }

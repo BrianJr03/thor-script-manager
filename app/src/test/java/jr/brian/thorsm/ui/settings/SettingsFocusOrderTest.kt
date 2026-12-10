@@ -44,6 +44,7 @@ class SettingsFocusOrderTest {
                 canInstallUpdates = true,
                 onUpdateIntent = {},
                 onLeaveLeft = {},
+                onReplayTour = {},
             )
         }
     }
@@ -54,7 +55,7 @@ class SettingsFocusOrderTest {
         val tags = DefaultPackage.entries.map(SettingsTags::defaultPackage) +
             AppSettings.LIVE_POLL_CHOICES.map(SettingsTags::livePoll) +
             listOf(true, false).flatMap { listOf(SettingsTags.secondDisplay(it), SettingsTags.releaseAlerts(it), SettingsTags.restartIfStopped(it)) } +
-            listOf(SettingsTags.REFRESH, SettingsTags.CHECK_FOR_UPDATES)
+            listOf(SettingsTags.REFRESH, SettingsTags.CHECK_FOR_UPDATES, SettingsTags.REPLAY_TOUR)
         tags.forEach { rule.onNodeWithTag(it).performScrollTo().assertIsDisplayed() }
     }
 
@@ -68,7 +69,7 @@ class SettingsFocusOrderTest {
     }
 
     @Test
-    fun downVisitsEveryCardThenCheckForUpdatesLast() {
+    fun downVisitsEveryCardThenReplayTourLast() {
         showSettings()
         val expected = listOf(
             SettingsTags.defaultPackage(DefaultPackage.entries.first()),
@@ -78,6 +79,7 @@ class SettingsFocusOrderTest {
             SettingsTags.restartIfStopped(true),
             SettingsTags.REFRESH,
             SettingsTags.CHECK_FOR_UPDATES,
+            SettingsTags.REPLAY_TOUR,
         )
         kit.focusTag(expected.first())
 
