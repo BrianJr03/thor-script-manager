@@ -1,9 +1,6 @@
 package jr.brian.thorsm.ui.tools
 
 import android.content.Context
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,8 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -39,6 +34,7 @@ import jr.brian.thorsm.data.apps.AppLabels
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
+import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.profileViewModel
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
@@ -157,17 +153,11 @@ private const val NOTE_TAG = "GamesNote"
 fun GamesNoteCard(summary: GamesSummary, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
-    val motion = ThorSmTheme.motion
     val focused = focusState()
-    val scale by animateFloatAsState(if (focused.value) motion.focusScale else 1f, motion.quick(), label = "gamesNoteScale")
-    val shape = ThorSmTheme.shapes.card
     Row(
         modifier
-            .scale(scale)
             .heightIn(min = spacing.touchTarget)
-            .clip(shape)
-            .background(if (focused.value) colors.surfaceHigh else colors.surface)
-            .border(spacing.focusRing, if (focused.value) colors.focusRing else colors.warning, shape)
+            .thorFocus(focused.value, ThorSmTheme.shapes.card, lift = true, restingBorder = colors.warning)
             .focusControl(focused, onOpen)
             .onTap(onTap = onOpen)
             .padding(horizontal = spacing.lg, vertical = spacing.md),

@@ -1,7 +1,5 @@
 package jr.brian.thorsm.ui.tools
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -37,6 +34,7 @@ import jr.brian.thorsm.ui.PreviewData
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
+import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.formatDate
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
@@ -69,17 +67,7 @@ fun GameRowItem(
             .fillMaxWidth()
             // One line (details on the bottom screen): a touch target tall, so more games fit.
             .heightIn(min = if (twoLines) spacing.listRowHeight else spacing.touchTarget)
-            .clip(shape)
-            .background(if (focused.value) colors.surfaceHigh else colors.surface)
-            .border(
-                width = if (focused.value) spacing.focusRing else spacing.border,
-                color = when {
-                    focused.value -> colors.focusRing
-                    ticked -> colors.ram
-                    else -> colors.border
-                },
-                shape = shape,
-            )
+            .thorFocus(focused.value, shape, restingBorder = if (ticked) colors.ram else colors.border)
             .onFocusChanged { if (it.isFocused) onFocused() }
             .onKeyEvent { e ->
                 if (e.key == Key.DirectionLeft && e.type == KeyEventType.KeyDown) {
