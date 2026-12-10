@@ -7,6 +7,9 @@
 - A button that turns itself off while you're on it, like Check for updates, keeps the controller focus.
 - Dialogs open with the right button selected (Cancel first when the choice can't be undone), and closing one takes you back where you were.
 - Tools and Snapshots: the D-pad lands on the right item while lists load, and Left from the report goes back to the side menu.
+- The bottom screen starts on its first button, or on the script list when nothing is installed yet.
+- Refresh on a script's releases and Reload in Performance are no longer skipped when moving up and down.
+- Code: Left from the explanation under the lines goes back to the side menu.
 
 ### Changed
 - Sections remember where you were when you come back.

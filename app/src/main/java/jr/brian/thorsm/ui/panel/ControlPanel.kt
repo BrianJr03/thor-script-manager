@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -35,7 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -84,6 +87,7 @@ import jr.brian.thorsm.ui.tools.GamesNoteRoute
 import jr.brian.thorsm.ui.tools.GamesPanel
 import jr.brian.thorsm.ui.tools.GamesPanelViewModel
 import jr.brian.thorsm.ui.tools.GamesSummary
+import jr.brian.thorsm.ui.tools.focusWhenShown
 import jr.brian.thorsm.ui.top.ScriptSwitcherIntent
 import jr.brian.thorsm.ui.top.ScriptSwitcherUiState
 import jr.brian.thorsm.ui.top.ScriptSwitcherViewModel
@@ -149,14 +153,30 @@ fun ControlPanel(
     val snapshot = state.snapshot
     val folder = snapshot.targetFolder
     val startFocus = remember { FocusRequester() }
-    if (requestInitialFocus && folder != null) {
-        LaunchedEffect(Unit) { runCatching { startFocus.requestFocus() } }
+    val panelFocus = remember { FocusRequester() }
+    val showsButtons = folder != null && snapshot.storageGranted
+    // Once the script is read: its first command, else (nothing installed, no access, busy) the panel's first control.
+    // Only once, so a script switch or a finished command doesn't pull focus back here.
+    var initialFocusGiven by rememberSaveable { mutableStateOf(false) }
+    if (requestInitialFocus && !initialFocusGiven && snapshot.loaded) {
+        LaunchedEffect(Unit) {
+            val target = if (showsButtons && snapshot.busy == null) startFocus else panelFocus
+            target.focusWhenShown(TAG)
+            initialFocusGiven = true
+        }
     }
     PaddedBringIntoView {
         BoxWithConstraints(modifier.fillMaxSize().background(ThorSmTheme.colors.bg)) {
             // The Thor's bottom screen is wider than tall.
             val wide = maxWidth > maxHeight
-            Column(Modifier.fillMaxSize().padding(spacing.lg), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .focusRequester(panelFocus)
+                    .focusGroup()
+                    .padding(spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
+            ) {
                 ScriptAccordion(scripts, scriptDetail(snapshot), onScriptsIntent, compact = !wide)
                 PanelBody(Modifier.weight(1f)) {
                     when {
@@ -176,7 +196,7 @@ fun ControlPanel(
                             }
                             gamesNote(Modifier.widthIn(max = spacing.panelGraphMaxWidth).fillMaxWidth().padding(bottom = spacing.lg))
                             PanelMemory(snapshot.profile.capabilities.liveMemory, state.memory)
-                            if (folder != null && snapshot.storageGranted) {
+                            if (folder != null && showsButtons) {
                                 val columns = if (wide) WIDE_COLUMNS else NARROW_COLUMNS
                                 PanelButtons(folder, snapshot.profile, snapshot.busy != null, onIntent, startFocus, columns)
                             }
@@ -221,7 +241,7 @@ private fun PanelBody(modifier: Modifier = Modifier, content: @Composable Column
 
 @Composable
 private fun PanelNote(text: String) {
-    InfoCard(Modifier.widthIn(max = ThorSmTheme.spacing.panelGraphMaxWidth).fillMaxWidth()) {
+    InfoCard(Modifier.widthIn(max = ThorSmTheme.spacing.panelGraphMaxWidth).fillMaxWidth().testTag(PanelTags.NOTE)) {
         Text(text, style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
     }
 }
@@ -244,7 +264,7 @@ private fun MemoryCard(memory: List<MemInfo>, modifier: Modifier = Modifier) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
     val latest = memory.lastOrNull()
-    InfoCard(modifier.widthIn(max = spacing.panelGraphMaxWidth).fillMaxWidth()) {
+    InfoCard(modifier.widthIn(max = spacing.panelGraphMaxWidth).fillMaxWidth().testTag(PanelTags.MEMORY)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.lg)) {
             PanelMetric(stringResource(R.string.live_free), latest?.let { formatKb(it.freeKb) }, colors.ram, Modifier.weight(1f))
             PanelMetric(stringResource(R.string.live_cached), latest?.let { formatKb(it.cachedKb) }, colors.cache, Modifier.weight(1f))
@@ -327,11 +347,11 @@ private fun PanelButtons(
                     val first = rowIndex == 0 && index == 0
                     when (slot) {
                         is PanelSlot.Command -> CommandButton(
-                            slot.command, run, Modifier.weight(1f).fillMaxHeight(),
+                            slot.command, run, Modifier.weight(1f).fillMaxHeight().testTag(PanelTags.command(slot.command.id)),
                             enabled = !busy, big = true, focusRequester = startFocus.takeIf { first }, stacked = stacked,
                         )
                         PanelSlot.More -> ThorButton(
-                            stringResource(R.string.panel_more), { moreOpen = true }, Modifier.weight(1f).fillMaxHeight(),
+                            stringResource(R.string.panel_more), { moreOpen = true }, Modifier.weight(1f).fillMaxHeight().testTag(PanelTags.MORE),
                             enabled = !busy, big = true, icon = Icons.Filled.MoreHoriz, focusRequester = moreFocus, stacked = stacked,
                         )
                     }
@@ -356,7 +376,7 @@ private fun PanelButtons(
     }
     if (returnToMore) {
         LaunchedEffect(Unit) {
-            runCatching { moreFocus.requestFocus() }
+            moreFocus.focusWhenShown(TAG)
             returnToMore = false
         }
     }
@@ -371,6 +391,7 @@ private sealed interface PanelSlot {
 private const val NARROW_COLUMNS = 2
 private const val WIDE_COLUMNS = 4
 private const val PANEL_SWITCHER_KEY = "panelScripts"
+private const val TAG = "ControlPanel"
 
 private val PREVIEW_MEMORY = (0 until 30).map { MemInfo(15_621_188, 2_500_000L + it * 50_000L, 9_000_000, 4_000_000L - it * 40_000L, 0) }
 

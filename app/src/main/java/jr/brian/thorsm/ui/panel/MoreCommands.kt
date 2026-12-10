@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -41,6 +42,7 @@ import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.tools.focusWhenShown
 
 /**
  * The panel's commands that don't fit its big buttons. Focus starts on the first; A runs one, B / Back closes.
@@ -70,7 +72,8 @@ private fun MoreCommandsList(
     val spacing = ThorSmTheme.spacing
     val shape = ThorSmTheme.shapes.dialog
     val firstFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
+    // The dialog's window can still be attaching on the first frame: try again for a few.
+    LaunchedEffect(Unit) { firstFocus.focusWhenShown(TAG) }
     Column(
         modifier
             .widthIn(max = spacing.dialogWidth)
@@ -89,7 +92,9 @@ private fun MoreCommandsList(
                     command = command,
                     onRun = { onRun(command) },
                     enabled = enabled,
-                    modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                    modifier = Modifier
+                        .testTag(PanelTags.moreCommand(command.id))
+                        .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier),
                 )
             }
         }
@@ -109,14 +114,14 @@ private fun MoreCommandRow(command: ScriptCommandSpec, onRun: () -> Unit, enable
             .fillMaxWidth()
             .heightIn(min = spacing.listRowHeight)
             .thorFocus(focused.value, shape)
+            // Stays focusable while a command runs, so focus has a place to start and B still closes the list.
+            .focusControl(focused) { if (enabled) onRun() }
+            .onTap(enabled, onRun)
             .clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Button
                 if (!enabled) disabled()
             }
-            // Stays focusable while a command runs, so focus has a place to start and B still closes the list.
-            .focusControl(focused) { if (enabled) onRun() }
-            .onTap(enabled, onRun)
             .padding(horizontal = spacing.md, vertical = spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
@@ -142,3 +147,4 @@ private fun MoreCommandsPreview() {
 }
 
 private const val PREVIEW_SKIPPED = 3
+private const val TAG = "MoreCommands"

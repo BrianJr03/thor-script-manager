@@ -7,9 +7,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.log.AppSession
@@ -46,18 +50,30 @@ fun PerformanceScreen(
     onLeaveLeft: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val reload = remember { FocusRequester() }
     SectionPane(onLeaveLeft, sectionHints(), modifier) {
         SectionHeader(stringResource(R.string.performance_title), subtitle = stringResource(R.string.performance_subtitle))
-        if (state.showLiveMemory) LiveMemoryStrip(state.memory)
-        SourceRow(state, onReload = { onIntent(PerformanceIntent.Reload) })
+        if (state.showLiveMemory) {
+            LiveMemoryStrip(
+                state.memory,
+                Modifier
+                    .testTag(PerformanceTags.LIVE_MEMORY)
+                    // Reload sits at the right end of the row below, which the D-pad would pass by for the chips.
+                    .focusProperties { if (!state.local.loading) down = reload },
+            )
+        }
+        SourceRow(state, reload, onReload = { onIntent(PerformanceIntent.Reload) })
         val local = state.local
         when {
             local.loading && local.sessions.isEmpty() -> Note(stringResource(R.string.performance_loading))
             local.sessions.isEmpty() -> Note(local.error?.let { stringResource(R.string.performance_error, it) } ?: stringResource(R.string.performance_empty))
             else -> {
-                SessionPicker(local.sessions, local.selected) { onIntent(PerformanceIntent.Select(it)) }
+                // Up from the chips goes to Reload: the full-width card above it is nearer to a chip on the left.
+                SessionPicker(local.sessions, local.selected, upTo = reload.takeUnless { local.loading }) {
+                    onIntent(PerformanceIntent.Select(it))
+                }
                 state.session?.let { session ->
-                    SessionSummaryCard(session, latest = state.sessionIsLatest)
+                    SessionSummaryCard(session, latest = state.sessionIsLatest, Modifier.testTag(PerformanceTags.SUMMARY))
                     if (session.samples.isEmpty()) Note(stringResource(R.string.performance_no_samples)) else SessionCharts(session)
                     AppSessionsCard(session.appSessions)
                 }
@@ -72,7 +88,7 @@ private fun Note(text: String) {
 }
 
 @Composable
-private fun SourceRow(state: PerformanceUiState, onReload: () -> Unit) {
+private fun SourceRow(state: PerformanceUiState, reload: FocusRequester, onReload: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
         val source = when {
             state.local.sessions.isEmpty() -> ""
@@ -80,12 +96,18 @@ private fun SourceRow(state: PerformanceUiState, onReload: () -> Unit) {
             else -> stringResource(R.string.performance_source_status, state.activeFolder.orEmpty())
         }
         Text(source, style = ThorSmTheme.type.caption, color = ThorSmTheme.colors.textTertiary, modifier = Modifier.weight(1f))
-        ThorButton(stringResource(R.string.action_reload), onReload, enabled = !state.local.loading)
+        ThorButton(
+            stringResource(R.string.action_reload),
+            onReload,
+            Modifier.testTag(PerformanceTags.RELOAD),
+            enabled = !state.local.loading,
+            focusRequester = reload,
+        )
     }
 }
 
 @Composable
-private fun SessionPicker(sessions: List<ScriptSession>, selected: Int, onSelect: (Int) -> Unit) {
+private fun SessionPicker(sessions: List<ScriptSession>, selected: Int, upTo: FocusRequester?, onSelect: (Int) -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm),
@@ -96,6 +118,9 @@ private fun SessionPicker(sessions: List<ScriptSession>, selected: Int, onSelect
                 label = stringResource(R.string.session_chip, formatDateTime(session.firstTime), version),
                 selected = index == selected,
                 onClick = { onSelect(index) },
+                modifier = Modifier
+                    .testTag(PerformanceTags.session(index))
+                    .focusProperties { upTo?.let { up = it } },
             )
         }
     }
@@ -156,7 +181,7 @@ private fun SessionCharts(session: ScriptSession) {
         Text(window, style = ThorSmTheme.type.caption, color = colors.textTertiary)
         ChartLegend()
     }
-    InfoCard {
+    InfoCard(Modifier.testTag(PerformanceTags.CHART_FREE)) {
         TimeSeriesChart(
             title = stringResource(R.string.chart_free),
             points = data.free,
@@ -168,7 +193,7 @@ private fun SessionCharts(session: ScriptSession) {
             markers = markers,
         )
     }
-    InfoCard {
+    InfoCard(Modifier.testTag(PerformanceTags.CHART_CACHE)) {
         TimeSeriesChart(
             title = stringResource(R.string.chart_cache),
             points = data.cache,
@@ -180,7 +205,7 @@ private fun SessionCharts(session: ScriptSession) {
             markers = unlabeled,
         )
     }
-    InfoCard {
+    InfoCard(Modifier.testTag(PerformanceTags.CHART_PSI)) {
         TimeSeriesChart(
             title = stringResource(R.string.chart_psi),
             points = data.psi,
@@ -193,7 +218,7 @@ private fun SessionCharts(session: ScriptSession) {
         )
     }
     if (data.normalFree.isNotEmpty()) {
-        InfoCard {
+        InfoCard(Modifier.testTag(PerformanceTags.CHART_NORMAL_FREE)) {
             TimeSeriesChart(
                 title = stringResource(R.string.chart_normal_free),
                 points = data.normalFree,
@@ -225,7 +250,7 @@ private fun LegendItem(label: String, color: Color) {
 @Composable
 private fun AppSessionsCard(apps: List<AppSession>) {
     if (apps.isEmpty()) return
-    InfoCard {
+    InfoCard(Modifier.testTag(PerformanceTags.APPS)) {
         Text(stringResource(R.string.apps_sessions_title), style = ThorSmTheme.type.subtitle, color = ThorSmTheme.colors.textPrimary)
         apps.forEach { app ->
             val end = app.end

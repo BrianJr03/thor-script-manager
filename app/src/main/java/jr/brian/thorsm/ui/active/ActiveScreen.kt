@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.ScriptSnapshot
@@ -57,6 +58,7 @@ import jr.brian.thorsm.ui.tools.ToolsIntent
 import jr.brian.thorsm.ui.tools.ToolsUiState
 import jr.brian.thorsm.ui.tools.WatchedAppsCard
 import jr.brian.thorsm.ui.tools.WatchedEmulatorsCard
+import jr.brian.thorsm.ui.tools.focusWhenShown
 import jr.brian.thorsm.ui.top.SectionPane
 import java.time.LocalDateTime
 
@@ -112,7 +114,7 @@ fun ActiveScreen(
     }
     returnFocus?.let { target ->
         LaunchedEffect(target) {
-            runCatching { target.requestFocus() }
+            target.focusWhenShown(TAG)
             returnFocus = null
         }
     }
@@ -159,10 +161,10 @@ fun ActiveScreen(
                     )
                 }
             }
-            ActiveCard(snapshot.active, snapshot.rootAvailable, showMode = capabilities.modes)
-            LastRanCard(snapshot.active.lastRanFolder, snapshot.active.lastRanAt)
+            ActiveCard(snapshot.active, snapshot.rootAvailable, showMode = capabilities.modes, Modifier.testTag(ActiveTags.ACTIVE_CARD))
+            LastRanCard(snapshot.active.lastRanFolder, snapshot.active.lastRanAt, Modifier.testTag(ActiveTags.LAST_RAN))
         }
-        if (capabilities.liveMemory) LiveMemoryStrip(state.memory)
+        if (capabilities.liveMemory) LiveMemoryStrip(state.memory, Modifier.testTag(ActiveTags.LIVE_MEMORY))
     }
     CommandDialogs(state, onIntent)
 }
@@ -172,7 +174,7 @@ private fun NothingInstalledCard(onOpenBrowse: () -> Unit) {
     ControlsCard {
         Text(stringResource(R.string.active_none_installed), style = ThorSmTheme.type.subtitle, color = ThorSmTheme.colors.textPrimary)
         Text(stringResource(R.string.active_none_installed_body), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
-        ThorButton(stringResource(R.string.active_open_browse), onOpenBrowse, kind = ButtonKind.Primary)
+        ThorButton(stringResource(R.string.active_open_browse), onOpenBrowse, Modifier.testTag(ActiveTags.OPEN_BROWSE), kind = ButtonKind.Primary)
     }
 }
 
@@ -189,10 +191,10 @@ fun RunningPill(running: Boolean?, modifier: Modifier = Modifier, stoppedUnexpec
 }
 
 @Composable
-private fun ActiveCard(active: ActiveState, rootAvailable: Boolean?, showMode: Boolean) {
+private fun ActiveCard(active: ActiveState, rootAvailable: Boolean?, showMode: Boolean, modifier: Modifier = Modifier) {
     val colors = ThorSmTheme.colors
     val none = stringResource(R.string.value_none)
-    InfoCard {
+    InfoCard(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
             Text(active.activeFolder ?: none, style = ThorSmTheme.type.title, color = colors.textPrimary, modifier = Modifier.weight(1f))
             RunningPill(active.running, stoppedUnexpectedly = active.stoppedUnexpectedly)
@@ -214,8 +216,8 @@ private fun ActiveCard(active: ActiveState, rootAvailable: Boolean?, showMode: B
 }
 
 @Composable
-private fun LastRanCard(folder: String?, at: LocalDateTime?) {
-    InfoCard {
+private fun LastRanCard(folder: String?, at: LocalDateTime?, modifier: Modifier = Modifier) {
+    InfoCard(modifier) {
         Text(stringResource(R.string.last_ran_title), style = ThorSmTheme.type.subtitle, color = ThorSmTheme.colors.textPrimary)
         InfoRow(stringResource(R.string.label_version), folder ?: stringResource(R.string.value_none))
         InfoRow(stringResource(R.string.label_when), at?.let(::formatDateTime) ?: stringResource(R.string.value_none))
@@ -233,7 +235,7 @@ private fun ActiveControls(folder: String, snapshot: ScriptSnapshot, onIntent: (
         Text(stringResource(R.string.controls_title, folder), style = ThorSmTheme.type.subtitle, color = ThorSmTheme.colors.textPrimary)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
             // Unkeyed on purpose: when the autostart toggle flips to its other command, focus stays on that button.
-            commands.forEach { CommandButton(it, run, enabled = !busy) }
+            commands.forEach { CommandButton(it, run, Modifier.testTag(ActiveTags.command(it.id)), enabled = !busy) }
         }
         snapshot.busy?.let {
             Text(stringResource(R.string.busy_running, it.folder), style = ThorSmTheme.type.caption, color = ThorSmTheme.colors.textSecondary)
@@ -261,6 +263,7 @@ private fun sourceLabel(source: ActiveSource): Int = when (source) {
     ActiveSource.NONE -> R.string.source_none
 }
 
+private const val TAG = "ActiveScreen"
 private const val MODE_PLUS = "plus"
 private const val MODE_BASIC = "basic"
 
