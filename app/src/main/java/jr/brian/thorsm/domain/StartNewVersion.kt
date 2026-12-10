@@ -18,7 +18,10 @@ data class NotRunningYet(
     val activeFolder: String?,
     /** The active version runs, or root can't tell; false when it is known to be stopped. */
     val activeRuns: Boolean,
-    /** What starts [folder]: the profile's first start (AynRamScript's Start plus). */
+    /**
+     * What starts [folder]: the profile's first start. Run through the control intents, a start runs in the Start mode
+     * from Settings ([StartModes.resolve]), so this only says that the profile has one.
+     */
     val start: ScriptCommandSpec,
 ) {
     /** Another version keeps running until [folder] starts, so the message names it. */

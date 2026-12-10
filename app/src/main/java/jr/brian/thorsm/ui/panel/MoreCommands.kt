@@ -33,8 +33,8 @@ import androidx.compose.ui.window.Dialog
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
+import jr.brian.thorsm.ui.commandButtonLabel
 import jr.brian.thorsm.ui.commandIcon
-import jr.brian.thorsm.ui.commandLabel
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
@@ -107,7 +107,7 @@ private fun MoreCommandRow(command: ScriptCommandSpec, onRun: () -> Unit, enable
     val spacing = ThorSmTheme.spacing
     val shape = ThorSmTheme.shapes.control
     val focused = focusState()
-    val label = commandLabel(command).resolve()
+    val label = commandButtonLabel(command).resolve()
     val tint = if (enabled) colors.textPrimary else colors.textTertiary
     Row(
         modifier

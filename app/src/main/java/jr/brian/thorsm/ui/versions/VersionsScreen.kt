@@ -26,9 +26,9 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.data.InstallProgress
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.github.Release
-import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.domain.InstalledVersion
+import jr.brian.thorsm.domain.StartModes
 import jr.brian.thorsm.ui.CommandDialogs
 import jr.brian.thorsm.ui.ControlIntent
 import jr.brian.thorsm.ui.ControlUiState
@@ -94,15 +94,13 @@ fun VersionsScreen(
         )
         ReleasesList(state, onIntent, refresh, upTo = toRefresh)
     }
-    val starts = state.snapshot.profile.commandsOf(CommandKind.START)
-    val start = starts.firstOrNull()
+    val start = StartModes.start(state.snapshot.profile, control.startMode)
     val folder = actionsFor
     if (folder != null && start != null) {
         VersionActionsDialog(
             folder = folder,
             replaces = state.snapshot.startReplaces(folder),
             start = start,
-            otherStart = starts.getOrNull(1),
             onStart = { command -> actionsFor = null; onControl(ControlIntent.Run(folder, command)) },
             onDelete = { actionsFor = null; onIntent(VersionsIntent.RequestDelete(folder)) },
             onDismiss = { actionsFor = null },
@@ -259,7 +257,6 @@ private fun VersionActionsDialog(
     folder: String,
     replaces: Boolean,
     start: ScriptCommandSpec,
-    otherStart: ScriptCommandSpec?,
     onStart: (ScriptCommandSpec) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
@@ -268,7 +265,6 @@ private fun VersionActionsDialog(
         title = folder,
         confirm = commandDialogAction(start, onStart),
         dismiss = DialogAction(stringResource(R.string.action_delete), onDelete, ButtonKind.Danger),
-        extra = otherStart?.let { commandDialogAction(it, onStart) },
         onDismiss = onDismiss,
     ) {
         DialogText(stringResource(if (replaces) R.string.versions_actions_replaces else R.string.versions_actions_body))

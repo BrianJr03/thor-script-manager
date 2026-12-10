@@ -22,6 +22,7 @@ import jr.brian.thorsm.domain.ActiveState
 import jr.brian.thorsm.domain.InstalledVersion
 import jr.brian.thorsm.domain.RunRecord
 import jr.brian.thorsm.domain.StartAgain
+import jr.brian.thorsm.domain.StartModes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -303,7 +304,8 @@ class ScriptRepository(
         }
     }
 
-    private suspend fun runInTurn(folder: String, command: ScriptCommandSpec, interactive: Boolean): CommandOutcome? = commandLock.withLock {
+    private suspend fun runInTurn(folder: String, asked: ScriptCommandSpec, interactive: Boolean): CommandOutcome? = commandLock.withLock {
+        val command = startWithLaunchers(folder, asked)
         val gateResult = gate.check(folder, interactive)
         if (gateResult is GateResult.Closed) return notRun(folder, command, gateResult)
         if (!root.isAvailable()) {
@@ -363,6 +365,19 @@ class ScriptRepository(
         _state.update { it.copy(manualRun = run, lastOutcome = null) }
         watchJob?.cancel()
         watchJob = scope.launch { watchStatus(folder, command, baseline, viaRoot = false, R.string.error_manual_timeout) }
+    }
+
+    /**
+     * [command], or for a start whose mode [folder]'s version doesn't ship (no launcher of its own), the profile's
+     * other start that it does ship (see [StartModes.withLaunchers]).
+     */
+    private suspend fun startWithLaunchers(folder: String, command: ScriptCommandSpec): ScriptCommandSpec {
+        val starts = profile.commandsOf(CommandKind.START)
+        if (!command.isStart || starts.size < 2) return command
+        val present = starts.filter { folders.firstExisting(folder, it.launchers) != null }
+        val chosen = StartModes.withLaunchers(command, present)
+        if (chosen != command) AppLog.i(TAG) { "$folder has no ${command.mode} start; starting in ${chosen.mode} instead" }
+        return chosen
     }
 
     /**

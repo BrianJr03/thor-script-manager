@@ -440,6 +440,8 @@
     <string name="settings_default_package_body">Which package the install dialog selects first.</string>
     <string name="settings_default_package_auto">Auto (picks limits at start)</string>
     <string name="settings_default_package_ram">Match this device\'s RAM</string>
+    <string name="settings_start_mode">Start mode</string>
+    <string name="settings_start_mode_body">The mode Start runs %1$s in. Plus is the one %1$s recommends. If a version doesn\'t have the chosen mode, Start uses the other one.</string>
     <string name="settings_live_poll">Live memory refresh</string>
     <string name="settings_live_poll_value">Every %1$d s</string>
     <string name="settings_second_display">Second display</string>

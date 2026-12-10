@@ -17,8 +17,8 @@ import jr.brian.thorsm.ui.theme.ThemePreviews
 
 /**
  * After an install, once the copy-settings offer (if any) is answered: the new version isn't running yet. Start runs
- * the profile's first start through [onControl], so the Replace warning, AynRamScript's window and the outcome follow
- * as for any start; Later leaves the old version as it is.
+ * through [onControl] in the Start mode from Settings, so the Replace warning, AynRamScript's window and the outcome
+ * follow as for any start; Later leaves the old version as it is.
  */
 @Composable
 fun StartNewVersionPrompt(state: VersionsUiState, onIntent: (VersionsIntent) -> Unit, onControl: (ControlIntent) -> Unit) {

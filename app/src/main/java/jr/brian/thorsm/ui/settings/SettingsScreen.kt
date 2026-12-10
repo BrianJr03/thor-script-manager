@@ -9,10 +9,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
+import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.settings.AppSettings
 import jr.brian.thorsm.data.update.AppUpdateState
 import jr.brian.thorsm.data.settings.DefaultPackage
+import jr.brian.thorsm.data.settings.StartMode
+import jr.brian.thorsm.domain.StartModes
 import jr.brian.thorsm.ui.PreviewData
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.ControlsCard
@@ -52,6 +55,10 @@ fun SettingsScreen(
         SectionHeader(stringResource(R.string.settings_title))
         if (snapshot.profile.variants.isNotEmpty()) {
             DefaultPackageCard(state.settings.defaultPackage, { onIntent(SettingsIntent.SetDefaultPackage(it)) })
+        }
+        val startModes = StartModes.choices(snapshot.profile)
+        if (startModes.isNotEmpty()) {
+            StartModeCard(snapshot.profile.name, startModes, state.settings.startMode, { onIntent(SettingsIntent.SetStartMode(it)) })
         }
         ControlsCard {
             Text(stringResource(R.string.settings_live_poll), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
@@ -130,6 +137,38 @@ fun DefaultPackageCard(selected: DefaultPackage, onSelect: (DefaultPackage) -> U
 @Composable
 private fun DefaultPackageCardPreview() {
     PreviewSurface { DefaultPackageCard(DefaultPackage.AUTO, onSelect = {}) }
+}
+
+/**
+ * Which of [choices] the one Start button runs [scriptName] in. Only for a script with more than one mode
+ * ([StartModes.choices]).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun StartModeCard(
+    scriptName: String,
+    choices: List<StartMode>,
+    selected: StartMode,
+    onSelect: (StartMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = ThorSmTheme.colors
+    val spacing = ThorSmTheme.spacing
+    ControlsCard(modifier) {
+        Text(stringResource(R.string.settings_start_mode), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
+        Text(stringResource(R.string.settings_start_mode_body, scriptName), style = ThorSmTheme.type.body, color = colors.textSecondary)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            choices.forEach { choice ->
+                ChoiceChip(stringResource(choice.labelRes), selected == choice, { onSelect(choice) }, Modifier.testTag(SettingsTags.startMode(choice)))
+            }
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun StartModeCardPreview() {
+    PreviewSurface { StartModeCard(AynRamScriptProfile.name, StartMode.entries, StartMode.PLUS, onSelect = {}) }
 }
 
 /** Turns the bottom display on or off for ThorSM. Off, the bottom screen is left to other apps. */

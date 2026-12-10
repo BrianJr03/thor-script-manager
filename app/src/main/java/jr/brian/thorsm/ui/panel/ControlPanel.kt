@@ -58,6 +58,7 @@ import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.data.script.StatusFile
+import jr.brian.thorsm.data.settings.StartMode
 import jr.brian.thorsm.ui.CommandButton
 import jr.brian.thorsm.ui.CommandDialogs
 import jr.brian.thorsm.ui.CommandPlacement
@@ -198,7 +199,7 @@ fun ControlPanel(
                             PanelMemory(snapshot.profile.capabilities.liveMemory, state.memory)
                             if (folder != null && showsButtons) {
                                 val columns = if (wide) WIDE_COLUMNS else NARROW_COLUMNS
-                                PanelButtons(folder, snapshot.profile, snapshot.busy != null, onIntent, startFocus, columns)
+                                PanelButtons(folder, snapshot.profile, state.startMode, snapshot.busy != null, onIntent, startFocus, columns)
                             }
                             PanelOutcome(snapshot.lastOutcome, snapshot.busy?.command, state.appNames)
                         }
@@ -323,6 +324,7 @@ private fun PanelOutcome(outcome: CommandOutcome?, busy: ScriptCommandSpec?, app
 private fun PanelButtons(
     folder: String,
     profile: ScriptProfile,
+    startMode: StartMode,
     busy: Boolean,
     onIntent: (ControlIntent) -> Unit,
     startFocus: FocusRequester,
@@ -331,7 +333,7 @@ private fun PanelButtons(
     val spacing = ThorSmTheme.spacing
     val stacked = columns > NARROW_COLUMNS
     val run = { command: ScriptCommandSpec -> onIntent(ControlIntent.Run(folder, command)) }
-    val grid = remember(profile) { CommandPlacement.panelGrid(CommandPlacement.panel(profile)) }
+    val grid = remember(profile, startMode) { CommandPlacement.panelGrid(CommandPlacement.panel(profile, startMode)) }
     val moreFocus = remember { FocusRequester() }
     var moreOpen by rememberSaveable(profile.id) { mutableStateOf(false) }
     var returnToMore by remember { mutableStateOf(false) }

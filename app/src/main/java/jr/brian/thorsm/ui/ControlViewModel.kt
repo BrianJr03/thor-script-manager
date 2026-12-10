@@ -16,7 +16,9 @@ import jr.brian.thorsm.data.meminfo.MemInfo
 import jr.brian.thorsm.data.meminfo.MemoryMonitor
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.data.settings.SettingsStore
+import jr.brian.thorsm.data.settings.StartMode
 import jr.brian.thorsm.domain.NotRunningYet
+import jr.brian.thorsm.domain.StartModes
 import jr.brian.thorsm.domain.StartNewVersion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,6 +43,8 @@ data class ControlUiState(
     val notRunningYet: NotRunningYet? = null,
     /** App names for the packages the script's status lines mention, to show in their place (see [PackageNames]). */
     val appNames: Map<String, String> = emptyMap(),
+    /** The mode the one Start button runs in (Settings' Start mode), for a script with more than one. */
+    val startMode: StartMode = StartMode.PLUS,
 )
 
 /** A snapshot with [appNames] for the [packages] its status lines mention. */
@@ -55,6 +59,7 @@ private fun ScriptSnapshot.statusPackages(): Set<String> =
     (listOfNotNull(lastOutcome?.scriptText) + versions.mapNotNull { it.status?.state }).flatMapTo(mutableSetOf(), PackageNames::findIn)
 
 sealed interface ControlIntent {
+    /** Runs [command] for [folder]; a start runs in the chosen [ControlUiState.startMode] ([StartModes.resolve]). */
     data class Run(val folder: String, val command: ScriptCommandSpec) : ControlIntent
     data object ConfirmStart : ControlIntent
     data object CancelStart : ControlIntent
@@ -85,6 +90,7 @@ class ControlViewModel @AssistedInject constructor(
     private val services = repositories.get(profileId)
     private val repository = services.scripts
     private val pending = MutableStateFlow<PendingStart?>(null)
+    private val startMode = settings.startMode(profileId).stateIn(viewModelScope, SharingStarted.Eagerly, StartMode.PLUS)
 
     /**
      * The snapshot with app names for its status lines, looked up off the main thread only when the packages they
@@ -117,10 +123,10 @@ class ControlViewModel @AssistedInject constructor(
         script,
         memoryMonitor.memory,
         pending,
-        codeFocus.open,
-        codeFocus.focused,
-    ) { (snapshot, notRunningYet, appNames), memory, start, open, focus ->
-        ControlUiState(snapshot, memory, start, open, focus, notRunningYet, appNames)
+        combine(codeFocus.open, codeFocus.focused, ::Pair),
+        startMode,
+    ) { (snapshot, notRunningYet, appNames), memory, start, (open, focus), mode ->
+        ControlUiState(snapshot, memory, start, open, focus, notRunningYet, appNames, mode)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ControlUiState())
 
     fun onIntent(intent: ControlIntent) {
@@ -139,8 +145,9 @@ class ControlViewModel @AssistedInject constructor(
         }
     }
 
-    private fun run(folder: String, command: ScriptCommandSpec) {
+    private fun run(folder: String, asked: ScriptCommandSpec) {
         val snapshot = repository.state.value
+        val command = StartModes.resolve(snapshot.profile, asked, startMode.value)
         val running = snapshot.active.activeFolder
         if (command.isStart && snapshot.startReplaces(folder) && running != null) {
             pending.value = PendingStart(folder, command, running)

@@ -12,6 +12,7 @@ import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.script.StatusFile
+import jr.brian.thorsm.data.settings.StartMode
 import jr.brian.thorsm.domain.StartNewVersion
 import jr.brian.thorsm.ui.CommandPlacement
 import jr.brian.thorsm.ui.ControlIntent
@@ -22,6 +23,7 @@ import jr.brian.thorsm.ui.tools.ToolsTags
 import jr.brian.thorsm.ui.tools.ToolsUiState
 import jr.brian.thorsm.ui.top.TOP_SCREEN
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,8 +53,8 @@ class ActiveFocusOrderTest {
     private val notice = StartNewVersion.newerInstalledThanActive(SNAPSHOT.versions, SNAPSHOT.active, SNAPSHOT.profile)!!
     private val startNotice = context.getString(R.string.start_new_confirm, notice.folder)
 
-    private fun showActive(snapshot: ScriptSnapshot = SNAPSHOT.copy(lastOutcome = OUTCOME)) {
-        state = ControlUiState(snapshot, notRunningYet = notice)
+    private fun showActive(snapshot: ScriptSnapshot = SNAPSHOT.copy(lastOutcome = OUTCOME), startMode: StartMode = StartMode.PLUS) {
+        state = ControlUiState(snapshot, notRunningYet = notice, startMode = startMode)
         kit.setContent {
             ActiveScreen(
                 state = state,
@@ -96,6 +98,30 @@ class ActiveFocusOrderTest {
         kit.focusTag(commands.first())
 
         assertEquals(commands, kit.walk(Key.DirectionRight))
+    }
+
+    @Test
+    fun oneStartInPlusByDefaultThenStop() {
+        showActive()
+        kit.focusTag(commands.first())
+
+        assertEquals(
+            listOf(AynRamScriptCommands.START_PLUS, AynRamScriptCommands.STOP).map { ActiveTags.command(it.id) },
+            kit.walk(Key.DirectionRight).take(2),
+        )
+    }
+
+    @Test
+    fun basicModeShowsItsStartInTheSamePlace() {
+        showActive(startMode = StartMode.BASIC)
+        val start = ActiveTags.command(AynRamScriptCommands.START.id)
+        kit.focusTag(start)
+
+        val walked = kit.walk(Key.DirectionRight)
+
+        assertEquals(listOf(start, ActiveTags.command(AynRamScriptCommands.STOP.id)), walked.take(2))
+        assertEquals(commands.size, walked.size)
+        assertFalse(ActiveTags.command(AynRamScriptCommands.START_PLUS.id) in walked)
     }
 
     @Test
