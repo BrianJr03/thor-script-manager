@@ -55,6 +55,7 @@ import jr.brian.thorsm.ui.focus.FocusedBounds
 import jr.brian.thorsm.ui.focus.LocalFocusKeys
 import jr.brian.thorsm.ui.focus.LocalFocusedBounds
 import jr.brian.thorsm.ui.focus.LocalInContentPane
+import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.focus.verticalFocusTrap
 import jr.brian.thorsm.ui.onboarding.TourSpot
 import jr.brian.thorsm.ui.onboarding.tourPane
@@ -144,7 +145,7 @@ fun TopScreen(
 
     fun go(section: TopSection) = select.select(section)
     fun focusRail() {
-        runCatching { railFocus.getValue(current).requestFocus() }
+        railFocus.getValue(current).requestFocusOrLog(TAG) { "the rail's $current item" }
     }
     // The shown section's last used control, else its first one (top-left). False when the pane has nothing to focus.
     fun focusPane(): Boolean = sectionFocus.enter()
@@ -167,7 +168,7 @@ fun TopScreen(
     // On Active's rail B leaves the app. (Dialogs and Code's full screen register later, so they come first.)
     BackHandler(enabled = !paneHasFocus && current != TopSection.ACTIVE) {
         go(TopSection.ACTIVE)
-        runCatching { railFocus.getValue(TopSection.ACTIVE).requestFocus() }
+        railFocus.getValue(TopSection.ACTIVE).requestFocusOrLog(TAG) { "the rail's Active item" }
     }
     BackHandler(enabled = paneHasFocus) { focusRail() }
     // Registered after the two above, so B leaves full screen before anything else.
@@ -188,7 +189,11 @@ fun TopScreen(
         // The section's own rail item: [current] in this effect is still the section before [go]. A games picker the
         // bottom screen asked for takes focus itself as it opens, so the rail leaves it there.
         if (!asked.gamesPicker) {
-            if (fullscreen) showRail() else runCatching { railFocus.getValue(asked.section).requestFocus() }
+            if (fullscreen) {
+                showRail()
+            } else {
+                railFocus.getValue(asked.section).requestFocusOrLog(TAG) { "the rail's ${asked.section} item" }
+            }
         }
         onRequestHandled()
     }
@@ -219,7 +224,9 @@ fun TopScreen(
         if (!back.needsRestore(shownSection.value, screenHasFocus)) return@LaunchedEffect
         go(back.section)
         withFrameNanos { }
-        if (!back.inPane || !focusPane()) runCatching { railFocus.getValue(back.section).requestFocus() }
+        if (!back.inPane || !focusPane()) {
+            railFocus.getValue(back.section).requestFocusOrLog(TAG) { "the rail's ${back.section} item" }
+        }
     }
     LaunchedEffect(tourActive, tourSection) {
         if (!tourActive || tourSection == null) return@LaunchedEffect
@@ -421,3 +428,5 @@ private fun SectionsHost(
         }
     }
 }
+
+private const val TAG = "TopScreen"

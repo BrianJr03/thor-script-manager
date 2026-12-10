@@ -37,6 +37,7 @@ import jr.brian.thorsm.ui.focus.PaddedBringIntoView
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
+import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.focus.verticalFocusTrap
 import jr.brian.thorsm.ui.theme.PreviewSurface
@@ -86,13 +87,13 @@ fun Rail(
                 }
                 if (e.type != KeyEventType.KeyDown) return@onKeyEvent true
                 if (switcher != null && focusedIndex == 0 && step < 0) {
-                    runCatching { switcherFocus.requestFocus() }
+                    switcherFocus.requestFocusOrLog(TAG) { "the script switcher" }
                     return@onKeyEvent true
                 }
                 val from = if (switcherFocused) -1 else focusedIndex
                 val target = sections.getOrNull(from + step)
                 if ((switcherFocused || focusedIndex >= 0) && target != null) {
-                    runCatching { focusRequesters[target]?.requestFocus() }
+                    focusRequesters[target]?.requestFocusOrLog(TAG) { "the rail's $target item" }
                 }
                 true
             }
@@ -205,3 +206,5 @@ private fun RailShortScreenPreview() {
         )
     }
 }
+
+private const val TAG = "Rail"

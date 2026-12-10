@@ -54,12 +54,12 @@ import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.sectionHints
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
+import jr.brian.thorsm.ui.focus.focusWhenShown
 import jr.brian.thorsm.ui.focus.onTap
 import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
-import jr.brian.thorsm.ui.tools.focusWhenShown
 import kotlinx.coroutines.launch
 
 /**
@@ -166,7 +166,7 @@ private fun CodeLines(lines: List<CodeLine>, onFocus: (CodeLine) -> Unit, onLeav
         scope.launch {
             listState.scrollToItem((target - JUMP_CONTEXT).coerceAtLeast(0))
             withFrameNanos { }
-            requesters[target].focusWhenShown(TAG)
+            requesters[target].focusWhenShown(TAG) { "code line $target" }
         }
     }
     DisableSelection {

@@ -1,5 +1,6 @@
 package jr.brian.thorsm.ui.focus
 
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import jr.brian.thorsm.core.AppLog
@@ -20,6 +21,29 @@ fun FocusRequester.requestFocusOrLog(
     logRefused: Boolean = true,
     what: () -> String,
 ): Boolean = focusOrLog(tag, logRefused, what) { if (direction == null) requestFocus() else requestFocus(direction) }
+
+/**
+ * Moves focus to this control once it's on screen. A lazy list lays out its rows (and its header) after the effects of
+ * the frame that added them have run, so a request made right away finds nothing there; this tries again, quietly, for
+ * a few [frames] before a last [requestFocusOrLog] that logs the failure under [tag], naming the control with [what].
+ */
+suspend fun FocusRequester.focusWhenShown(tag: String, frames: Int = SHOW_FRAMES, what: () -> String): Boolean {
+    repeat(frames) {
+        if (tryFocus()) return true
+        withFrameNanos { }
+    }
+    return requestFocusOrLog(tag, what = what)
+}
+
+/** Frames [focusWhenShown] waits for its control to be laid out. */
+private const val SHOW_FRAMES = 3
+
+/** Moves focus here without logging; false when the control isn't on screen yet or refused it. */
+private fun FocusRequester.tryFocus(): Boolean = try {
+    requestFocus()
+} catch (_: IllegalStateException) {
+    false
+}
 
 /** Runs [request]; logs under [tag] when it throws [IllegalStateException], or when it returns false and [logRefused]. */
 internal inline fun focusOrLog(

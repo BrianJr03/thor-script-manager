@@ -52,6 +52,7 @@ import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.gamepadActions
 import jr.brian.thorsm.ui.focus.onTap
+import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
@@ -87,7 +88,7 @@ fun WatchedEmulatorsCard(
     // Back from a games picker opened here: focus its emulator again.
     LaunchedEffect(games?.focusBack) {
         val back = games?.focusBack ?: return@LaunchedEffect
-        chipFocus[back]?.focusOrLog(TAG)
+        chipFocus[back]?.requestFocusOrLog(TAG) { "the emulator chip $back" }
         onGamesIntent(ToolsIntent.GamesFocusReturned)
     }
     ControlsCard(modifier.fillMaxWidth()) {
@@ -262,7 +263,7 @@ fun EmulatorsPickerPane(
     ListEntryFocusEffect(entry, hasRows = !picker.loading && picker.emulators.isNotEmpty(), logTag = TAG, active = focusBack == null)
     LaunchedEffect(focusBack) {
         if (focusBack == null) return@LaunchedEffect
-        gamesButtons[focusBack]?.focusOrLog(TAG)
+        gamesButtons[focusBack]?.requestFocusOrLog(TAG) { "the Games button of $focusBack" }
         onIntent(ToolsIntent.GamesFocusReturned)
     }
     val startToSave = Modifier.onPreviewKeyEvent { e ->
@@ -271,7 +272,9 @@ fun EmulatorsPickerPane(
             scope.launch {
                 scroll.animateScrollTo(0, motion.standard())
                 // Save can't take focus while nothing is chosen.
-                (if (saveEnabled) saveButton else entry.waiting).focusOrLog(TAG)
+                (if (saveEnabled) saveButton else entry.waiting).requestFocusOrLog(TAG) {
+                    if (saveEnabled) "the emulators picker's Save button" else "the emulators picker's Close button"
+                }
             }
         }
         true

@@ -44,6 +44,7 @@ import jr.brian.thorsm.ui.components.StoppedUnexpectedlyCard
 import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.components.runningLabel
 import jr.brian.thorsm.ui.components.sectionHints
+import jr.brian.thorsm.ui.focus.focusWhenShown
 import jr.brian.thorsm.ui.formatDateTime
 import jr.brian.thorsm.ui.snapshots.SnapshotsCard
 import jr.brian.thorsm.ui.snapshots.SnapshotsIntent
@@ -59,7 +60,6 @@ import jr.brian.thorsm.ui.tools.ToolsIntent
 import jr.brian.thorsm.ui.tools.ToolsUiState
 import jr.brian.thorsm.ui.tools.WatchedAppsCard
 import jr.brian.thorsm.ui.tools.WatchedEmulatorsCard
-import jr.brian.thorsm.ui.tools.focusWhenShown
 import jr.brian.thorsm.ui.top.SectionPane
 import java.time.LocalDateTime
 
@@ -115,7 +115,7 @@ fun ActiveScreen(
     }
     returnFocus?.let { target ->
         LaunchedEffect(target) {
-            target.focusWhenShown(TAG)
+            target.focusWhenShown(TAG) { "the Tools button that opened the closed pane" }
             returnFocus = null
         }
     }

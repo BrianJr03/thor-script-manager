@@ -7,11 +7,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import jr.brian.thorsm.core.AppLog
+import jr.brian.thorsm.ui.focus.focusWhenShown
 
 /**
  * Where focus goes in a picker or list that reads its rows after it opens. It starts on [waiting] (Cancel, Close),
@@ -48,8 +47,9 @@ fun ListEntryFocusEffect(focus: ListEntryFocus, hasRows: Boolean, logTag: String
     LaunchedEffect(hasRows) {
         when {
             !active -> Unit
-            !focus.placed -> (if (hasRows) focus.firstRow else focus.waiting).focusWhenShown(logTag)
-            entersList(hasRows, focus.onWaiting) -> focus.firstRow.focusWhenShown(logTag)
+            !focus.placed && hasRows -> focus.firstRow.focusWhenShown(logTag) { "the list's first row" }
+            !focus.placed -> focus.waiting.focusWhenShown(logTag) { "the list's waiting control" }
+            entersList(hasRows, focus.onWaiting) -> focus.firstRow.focusWhenShown(logTag) { "the list's first row" }
         }
         focus.placed = true
     }
@@ -57,41 +57,3 @@ fun ListEntryFocusEffect(focus: ListEntryFocus, hasRows: Boolean, logTag: String
 
 /** Focus moves into the list when it has rows and is still on the waiting control. */
 internal fun entersList(hasRows: Boolean, onWaiting: Boolean): Boolean = hasRows && onWaiting
-
-/**
- * Moves focus to this control once it's on screen. A lazy list lays out its rows (and its header) after the effects of
- * the frame that added them have run, so a request made right away finds nothing there; this tries again for a few
- * frames before it gives up, logged.
- */
-suspend fun FocusRequester.focusWhenShown(logTag: String, frames: Int = SHOW_FRAMES): Boolean {
-    repeat(frames) {
-        if (tryFocus()) return true
-        withFrameNanos { }
-    }
-    return focusOrLog(logTag)
-}
-
-/** Frames [focusWhenShown] waits for its control to be laid out. */
-private const val SHOW_FRAMES = 3
-
-/** Moves focus here without logging; false when the control isn't on screen yet or refused it. */
-private fun FocusRequester.tryFocus(): Boolean = try {
-    requestFocus()
-} catch (_: IllegalStateException) {
-    false
-}
-
-/**
- * Moves focus to this control; false, logged, when it can't take it (not on screen, or disabled). Logged rather than
- * thrown, since a lost focus request leaves the gamepad stuck rather than crashing.
- */
-fun FocusRequester.focusOrLog(logTag: String): Boolean {
-    val moved = try {
-        requestFocus()
-    } catch (e: IllegalStateException) {
-        AppLog.w(logTag, e) { "focus request for a control that isn't on screen" }
-        return false
-    }
-    if (!moved) AppLog.w(logTag) { "focus request refused" }
-    return moved
-}

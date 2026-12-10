@@ -54,6 +54,7 @@ import jr.brian.thorsm.ui.components.GamepadHints
 import jr.brian.thorsm.ui.components.LocalFullscreen
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.ThorButton
+import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.tools.EmulatorIcon
@@ -61,7 +62,6 @@ import jr.brian.thorsm.ui.tools.ListEntryFocus
 import jr.brian.thorsm.ui.tools.ListEntryFocusEffect
 import jr.brian.thorsm.ui.tools.LocalDetailsOnBottomScreen
 import jr.brian.thorsm.ui.tools.emulatorName
-import jr.brian.thorsm.ui.tools.focusOrLog
 import jr.brian.thorsm.ui.tools.rememberListEntryFocus
 
 /**
@@ -142,9 +142,9 @@ private fun EmulatorsList(
         if (index >= 0) {
             listState.scrollToItem((index + ROWS_START - ROW_CONTEXT).coerceAtLeast(0))
             withFrameNanos { }
-            requesters.getValue(back).focusOrLog(TAG)
+            requesters.getValue(back).requestFocusOrLog(TAG) { "the emulator row $back" }
         } else {
-            entry.waiting.focusOrLog(TAG)
+            entry.waiting.requestFocusOrLog(TAG) { "the snapshots list's waiting control" }
         }
         onIntent(SnapshotsIntent.FocusReturned)
     }
