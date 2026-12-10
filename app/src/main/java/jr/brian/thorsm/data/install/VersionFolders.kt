@@ -9,6 +9,7 @@ import jr.brian.thorsm.data.conf.WatchList
 import jr.brian.thorsm.data.conf.WatchListParser
 import jr.brian.thorsm.data.games.GamesConf
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
+import jr.brian.thorsm.data.profile.ConfSwitch
 import jr.brian.thorsm.data.profile.KeyedValue
 import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.profile.StatusFormat
@@ -137,6 +138,31 @@ class VersionFolders(
     /** [folder]'s settings file turns the script's window off for every start ([SkipMenu.offInSettings]). */
     suspend fun windowOffInSettings(folder: String): Boolean =
         SkipMenu.offInSettings(profile.windowSkip, config?.let { readFile(folder, it.file) })
+
+    /** [folder]'s version knows [switch]: the file its `since` line belongs in has that line. */
+    suspend fun knows(folder: String, switch: ConfSwitch): Boolean = withContext(io) { valueOf(folder(folder), switch.since) != null }
+
+    /** [switch] in [folder]'s settings file: on unless the file turns it off ([ConfEditor.isOn]). */
+    suspend fun switchOn(folder: String, switch: ConfSwitch): Boolean =
+        ConfEditor.isOn(config?.let { readFile(folder, it.file) }, switch)
+
+    /**
+     * Turns [switch] [on] or off in [folder]'s settings file ([ConfEditor.withSwitch]), keeping every other line.
+     * Without the file, turning it off starts one from the example (or empty); turning it on needs no file.
+     */
+    suspend fun writeSwitch(folder: String, switch: ConfSwitch, on: Boolean): Result<Unit> = withContext(io) {
+        runCatching {
+            val spec = requireNotNull(config) { "${profile.id} has no settings file" }
+            val dir = folder(folder)
+            val conf = File(dir, spec.file)
+            val base = when {
+                conf.isFile -> conf.readText()
+                on -> return@runCatching
+                else -> spec.example?.let { readText(File(dir, it)) }.orEmpty()
+            }
+            writeAtomically(conf, ConfEditor.withSwitch(base, switch, on))
+        }
+    }
 
     /** The apps in [folder]'s dropcache.conf, or the script's default when it has no APPS line. */
     suspend fun watchedApps(folder: String): List<String> =

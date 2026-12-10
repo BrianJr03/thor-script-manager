@@ -56,6 +56,13 @@ object ProfileValidator {
             word("window skip value", it.confOff)
             if (profile.windowFile == null) add("${profile.id}: window skip without a window file")
         }
+        profile.notification?.let {
+            word("notification key", it.key, CONFIG_KEY)
+            word("notification off value", it.off)
+            name("notification value file", it.since.file)
+            word("notification value key", it.since.key, CONFIG_KEY)
+            if (profile.config == null) add("${profile.id}: notification without a settings file")
+        }
         profile.watchList?.let {
             word("watch list key", it.enabledKey, CONFIG_KEY)
             word("watch list prefix", it.itemPrefix, CONFIG_KEY)

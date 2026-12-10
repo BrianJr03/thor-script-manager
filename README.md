@@ -72,7 +72,7 @@ content pane. The rail only shows the sections the active script can use.
 | Browse | Every script ThorSM supports (AynRamScript, SaveScript): what it does, its repo, the latest release, what's installed, whether an update is out and whether it runs. A opens its page: installed version folders and the GitHub releases with date and notes. A on a release shows its full notes (they scroll with touch or the right stick) and installs it with the package you pick. Install a release and package, start a version, delete a folder, or Make active. Opening a page doesn't switch scripts. |
 | Code | Any installed version's scripts, a line at a time: the launcher, the control script, the files the running copy is made from, and the settings example. The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
 | Performance | AynRamScript only. Its log split into sessions. Charts over time for free memory, file cache, memory pressure and free memory outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
-| Settings | Package to install by default (for scripts with packages), Start mode (Plus or Basic, for scripts with modes), Start without the menu (AynRamScript 8.8 or later), live memory refresh rate, second display on/off, new release notifications for the active script, root and storage status, install folder, app updates, Replay tour. |
+| Settings | Package to install by default (for scripts with packages), Start mode (Plus or Basic, for scripts with modes), Start without the menu and Notification (AynRamScript 8.8 or later), live memory refresh rate, second display on/off, new release notifications for the active script, root and storage status, install folder, app updates, Replay tour. |
 | Tools | The watched-apps picker (AynRamScript), the watched-emulators and games pickers and Snapshots (SaveScript) and Report: runs the script's report, shows it, Share. |
 | Uninstall | What uninstalling the active script does, and the button for it (after a confirmation). Version folders stay. |
 
@@ -190,6 +190,10 @@ open. Commands: `dropcache_ctl.sh start plus|start|stop|report|apps|autostart on
   and starts with the apps and autostart already saved. **Settings > Start without the menu** shows once an installed
   version's `dropcache_ctl.sh` takes `nowindow`; turned on, every start ThorSM runs with root on such a version passes
   it and returns at once instead of waiting for the menu. Older versions start as before.
+- **Notification.** From 8.8 the script shows a notification while it runs (tap for the menu, swipe to close the
+  script). **Settings > Notification** shows when the target version's `dropcache_body.sh` has a `NOTIFY=` line; Off
+  writes `NOTIFY=off` into that version's dropcache.conf (started from dropcache.conf.example when missing), On comments
+  it out again (`#NOTIFY=off`). Every other line stays, and it applies on the next start.
 - **Packages.** Each release comes as Auto, 16 GB, 12 GB and 8 GB (`AynRamScript-<package>.zip`; 8.0 names it
   `AynRamScript-8.0-<package>.zip`, and both are recognized). Auto picks its limits when the script starts. The install
   dialog marks the package that matches the device's RAM, using the same limits as Auto: 16 GB from 14,000,000 kB of

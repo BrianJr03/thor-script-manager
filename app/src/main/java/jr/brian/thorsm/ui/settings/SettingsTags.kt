@@ -18,6 +18,8 @@ object SettingsTags {
 
     fun startWithoutMenu(on: Boolean): String = "$CHIP.start_without_menu_${onOff(on)}"
 
+    fun notification(on: Boolean): String = "$CHIP.notification_${onOff(on)}"
+
     fun livePoll(seconds: Int): String = "$CHIP.live_poll_$seconds"
 
     fun secondDisplay(on: Boolean): String = "$CHIP.second_display_${onOff(on)}"

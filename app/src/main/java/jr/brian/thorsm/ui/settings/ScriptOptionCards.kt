@@ -40,3 +40,33 @@ fun StartWithoutMenuCard(scriptName: String, enabled: Boolean, onSet: (Boolean) 
 private fun StartWithoutMenuCardPreview() {
     PreviewSurface { StartWithoutMenuCard(AynRamScriptProfile.name, enabled = false, onSet = {}) }
 }
+
+/**
+ * On/Off for [scriptName]'s own notification, as [option]'s version folder has it in its settings file. Only shown when
+ * that version has the setting ([ScriptOptions.notification]). Applies on the next start.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun NotificationCard(scriptName: String, option: NotificationOption, onSet: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val colors = ThorSmTheme.colors
+    val spacing = ThorSmTheme.spacing
+    ControlsCard(modifier) {
+        Text(stringResource(R.string.settings_notification), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
+        Text(
+            stringResource(R.string.settings_notification_body, scriptName, option.folder),
+            style = ThorSmTheme.type.body,
+            color = colors.textSecondary,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            ChoiceChip(stringResource(R.string.value_on), option.on, { onSet(true) }, Modifier.testTag(SettingsTags.notification(true)))
+            ChoiceChip(stringResource(R.string.value_off), !option.on, { onSet(false) }, Modifier.testTag(SettingsTags.notification(false)))
+        }
+        option.error?.let { Text(it.resolve(), style = ThorSmTheme.type.body, color = colors.danger) }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun NotificationCardPreview() {
+    PreviewSurface { NotificationCard(AynRamScriptProfile.name, NotificationOption("8.8-auto", on = true), onSet = {}) }
+}

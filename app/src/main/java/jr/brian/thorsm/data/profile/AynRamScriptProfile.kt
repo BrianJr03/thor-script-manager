@@ -84,4 +84,6 @@ val AynRamScriptProfile = ScriptProfile(
     ),
     // 8.8 and later: `start [plus] nowindow`, or WINDOW=off in dropcache.conf.
     windowSkip = WindowSkip(arg = "nowindow", confKey = "WINDOW", confOff = "off"),
+    // 8.8 and later: NOTIFY=off in dropcache.conf; dropcache_body.sh sets the default (NOTIFY=on).
+    notification = ConfSwitch(key = "NOTIFY", off = "off", since = KeyedValue("dropcache_body.sh", "NOTIFY")),
 )
