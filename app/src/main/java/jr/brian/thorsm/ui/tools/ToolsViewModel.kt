@@ -17,17 +17,23 @@ import jr.brian.thorsm.data.apps.AppEntry
 import jr.brian.thorsm.data.apps.AppLabels
 import jr.brian.thorsm.data.games.GamesSnapshot
 import jr.brian.thorsm.data.profile.CommandKind
+import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.data.profile.capabilities
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import java.io.File
 
 data class AppsPicker(
@@ -40,6 +46,8 @@ data class AppsPicker(
     val selected: Set<String> = emptySet(),
     /** Saved to dropcache.conf; offer to restart so the script reads it. */
     val saved: Boolean = false,
+    /** The list couldn't be made (root failed or was canceled, files not trusted): why, with Try again. */
+    val error: UiText? = null,
 )
 
 data class ToolsLocal(
@@ -89,6 +97,8 @@ sealed interface ToolsIntent {
     data object SaveApps : ToolsIntent
     data object Restart : ToolsIntent
     data object CloseApps : ToolsIntent
+    /** Runs the apps list again after it failed. */
+    data object RetryApps : ToolsIntent
     data object OpenEmulators : ToolsIntent
     data class ToggleEmulator(val id: String) : ToolsIntent
     data object SaveEmulators : ToolsIntent
@@ -170,6 +180,8 @@ class ToolsViewModel @AssistedInject constructor(
     private val games = services.games
     private val gamesLocal = MutableStateFlow(GamesLocal())
     private val emulatorsAndGames = combine(watchedEmulators, gamesLocal) { e, g -> e to g }
+    /** The open apps picker's wait for its list; a new open or Close stops it. */
+    private var appsJob: Job? = null
 
     val state: StateFlow<ToolsUiState> =
         combine(repository.state, repository.report, local, watched, emulatorsAndGames) { s, r, l, w, (e, g) ->
@@ -251,11 +263,7 @@ class ToolsViewModel @AssistedInject constructor(
         viewModelScope.launch {
             // drop(1): an outcome from before this screen opened is not a new result.
             repository.state.map { it.lastOutcome }.distinctUntilChanged().drop(1).collect { outcome ->
-                // The apps list only: the games list is read where it's made.
-                val appsList = repository.profile.firstCommand(CommandKind.LIST)
-                if (outcome is CommandOutcome.Done && outcome.command == appsList && local.value.apps != null) {
-                    loadApps(outcome.folder)
-                }
+                // The apps list is read by the picker that asked for it (openApps).
                 if (outcome is CommandOutcome.Done && outcome.command.kind == CommandKind.REPORT) {
                     local.update { it.copy(showReport = true) }
                 }
@@ -283,7 +291,11 @@ class ToolsViewModel @AssistedInject constructor(
             }
             ToolsIntent.SaveApps -> saveApps()
             ToolsIntent.Restart -> restart()
-            ToolsIntent.CloseApps -> local.update { it.copy(apps = null) }
+            ToolsIntent.RetryApps -> local.value.apps?.let { openApps(it.folder) }
+            ToolsIntent.CloseApps -> {
+                appsJob?.cancel()
+                local.update { it.copy(apps = null) }
+            }
             ToolsIntent.OpenEmulators -> folder?.let { openEmulators(it) }
             is ToolsIntent.ToggleEmulator -> local.update { l ->
                 val picker = l.emulators?.takeIf { !it.saving } ?: return@update l
@@ -318,14 +330,37 @@ class ToolsViewModel @AssistedInject constructor(
 
     private fun openApps(folder: String) {
         val list = repository.profile.firstCommand(CommandKind.LIST) ?: return
-        viewModelScope.launch {
+        appsJob?.cancel()
+        appsJob = viewModelScope.launch {
             val current = folders.watchedApps(folder).toSet()
             local.update { it.copy(apps = AppsPicker(folder, loading = true, selected = current)) }
-            // Not run (files not trusted or changed, or the root shell failed): nothing to wait for, so close the picker.
-            if (repository.run(folder, list) is CommandOutcome.Failed) {
-                local.update { l -> if (l.apps?.folder == folder && l.apps.loading) l.copy(apps = null) else l }
+            when (val result = awaitAppsList(folder, list)) {
+                is AppsListResult.Failed -> local.update { l ->
+                    if (l.apps?.folder == folder && l.apps.loading) l.copy(apps = l.apps.copy(loading = false, error = result.message)) else l
+                }
+                else -> loadApps(folder)
             }
         }
+    }
+
+    /**
+     * Runs the apps list [command] for [folder] and waits until it's made or can't be: through root, it returns with
+     * the run (or fails after [APPS_LIST_TIMEOUT_MS] if the root shell hangs); without root, it waits for the user's run
+     * in Run script as Root, and fails when they cancel that. Never [AppsListResult.Waiting].
+     */
+    private suspend fun awaitAppsList(folder: String, command: ScriptCommandSpec): AppsListResult {
+        // Not a child of this wait: cancelling it would leave the repository busy while the root call carries on.
+        val run = viewModelScope.async { repository.run(folder, command) }
+        val outcome = try {
+            withTimeout(APPS_LIST_TIMEOUT_MS) { run.await() }
+        } catch (e: TimeoutCancellationException) {
+            AppLog.w(TAG, e) { "apps list for $folder took over ${APPS_LIST_TIMEOUT_MS}ms" }
+            return AppsListResult.Failed(UiText.Res(R.string.apps_list_timeout))
+        }
+        val result = outcome?.let(::appsListResult)
+            ?: repository.state.map { appsListResult(it, folder, command) }.first { it != AppsListResult.Waiting }
+        if (result is AppsListResult.Failed) AppLog.w(TAG) { "apps list for $folder not made: $result" }
+        return result
     }
 
     private suspend fun loadApps(folder: String) {
@@ -572,5 +607,7 @@ class ToolsViewModel @AssistedInject constructor(
     private companion object {
         const val TAG = "ToolsViewModel"
         const val STOP_TIMEOUT_MS = 5_000L
+        /** Longer than the apps list takes through root, with time to wait for a background run (the games list). */
+        const val APPS_LIST_TIMEOUT_MS = 120_000L
     }
 }
