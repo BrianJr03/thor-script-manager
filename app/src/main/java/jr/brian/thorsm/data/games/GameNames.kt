@@ -13,10 +13,11 @@ import java.nio.charset.CodingErrorAction
  *
  * - A PSP save is a folder with a PARAM.SFO; its TITLE is the game's name.
  * - A memory card goes by its file name (`Mcd001.ps2`), since it holds many games.
+ * - A PC game's save folder goes by the folder's name (`Balatro`).
  */
 class GameNames(private val read: (path: String) -> ByteArray?) {
     fun nameOf(unit: GameUnit): String? = unit.name ?: when (unit.kind) {
-        GameKind.CARD -> unit.path.trimEnd(PATH_SEPARATOR).substringAfterLast(PATH_SEPARATOR).ifEmpty { null }
+        GameKind.CARD, GameKind.PC -> unit.path.trimEnd(PATH_SEPARATOR).substringAfterLast(PATH_SEPARATOR).ifEmpty { null }
         GameKind.SAVE -> read("${unit.path.trimEnd(PATH_SEPARATOR)}$PATH_SEPARATOR$PARAM_SFO")?.let(ParamSfo::title)
         GameKind.STATE, GameKind.SHARED -> null
     }

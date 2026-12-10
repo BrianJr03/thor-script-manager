@@ -1,0 +1,20 @@
+GAMES	1765400000	0.1.5
+EMU	ppsspp	scanned
+GAME	ppsspp	ULUS10041	save	4096	1765000000	/data/media/0/PSP/SAVEDATA/ULUS10041DATA00	Daxter
+GAME	ppsspp	_shared	shared	2048	1765000500	/data/media/0/PSP/SAVEDATA	-
+EMU	gamehub_lite	scanned
+GAME	gamehub_lite	containers/0:Saved Games/Hollow Knight	pc	18432	1764900000	/data/data/gamehub.lite/files/usr/home/containers/0/drive_c/users/steamuser/Saved Games/Hollow Knight	Hollow Knight
+GAME	gamehub_lite	containers/0:users/Public/Documents/Shared Game	pc	1024	1764800000	/data/data/gamehub.lite/files/usr/home/containers/0/drive_c/users/Public/Documents/Shared Game	Shared Game
+GAME	gamehub_lite	containers/4:AppData/Roaming/Balatro	pc	27648	1765100000	/data/data/gamehub.lite/files/usr/home/containers/4/drive_c/users/steamuser/AppData/Roaming/Balatro	Balatro
+GAME	gamehub_lite	virtual_containers/10521:Documents/My Games/NieR_Automata	pc	253952	1764600000	/data/data/gamehub.lite/files/usr/home/virtual_containers/10521/drive_c/users/steamuser/Documents/My Games/NieR_Automata	NieR_Automata
+GAME	gamehub_lite	virtual_containers/2551:AppData/Local/Rockstar Games	pc	116391936	1765200000	/data/data/gamehub.lite/files/usr/home/virtual_containers/2551/drive_c/users/steamuser/AppData/Local/Rockstar Games	Rockstar Games
+GAME	gamehub_lite	virtual_containers/7281:AppData/Roaming/Balatro	pc	31744	1765150000	/data/data/gamehub.lite/files/usr/home/virtual_containers/7281/drive_c/users/steamuser/AppData/Roaming/Balatro	Balatro
+GAME	gamehub_lite	virtual_containers/local_4cb3268a-e48b-4754-94fd-fe75c1f38d11:Documents/Rockstar Games	pc	14680064	1764500000	/data/data/gamehub.lite/files/usr/home/virtual_containers/local_4cb3268a-e48b-4754-94fd-fe75c1f38d11/drive_c/users/steamuser/Documents/Rockstar Games	Rockstar Games
+GAME	gamehub_lite	virtual_containers/steam_localea8c6a3f-bbb2-48d3-8649-0d8c0f73d866:AppData/Roaming/RenPy	pc	2621440	1764400000	/data/data/gamehub.lite/files/usr/home/virtual_containers/steam_localea8c6a3f-bbb2-48d3-8649-0d8c0f73d866/drive_c/users/steamuser/AppData/Roaming/RenPy	RenPy
+EMU	gamenative	scanned
+GAME	gamenative	xuser-CUSTOM_GAME_532440121:Documents/My Games/Watch_Dogs 2	pc	68608	1764300000	/data/data/app.gamenative/files/imagefs_shared/home/xuser-CUSTOM_GAME_532440121/.wine/drive_c/users/xuser/Documents/My Games/Watch_Dogs 2	Watch_Dogs 2
+GAME	gamenative	xuser-STEAM_2379780:AppData/Roaming/Balatro	pc	27648	1765300000	/data/data/app.gamenative/files/imagefs_shared/home/xuser-STEAM_2379780/.wine/drive_c/users/xuser/AppData/Roaming/Balatro	Balatro
+GAME	gamenative	xuser-STEAM_2379780:AppData/Roaming/GSE Saves/2379780	pc	11264	1765300000	/data/data/app.gamenative/files/imagefs_shared/home/xuser-STEAM_2379780/.wine/drive_c/users/xuser/AppData/Roaming/GSE Saves/2379780	2379780
+GAME	gamenative	xuser-STEAM_2379780:Program Files (x86)/Steam/userdata/352814189/2379780	pc	4096	1765300000	/data/data/app.gamenative/files/imagefs_shared/home/xuser-STEAM_2379780/.wine/drive_c/Program Files (x86)/Steam/userdata/352814189/2379780	2379780
+GAME	gamenative	nocontainer	pc	1	1765300000	/data/data/app.gamenative/x	-
+EMU	eden	disabled

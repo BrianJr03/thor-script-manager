@@ -179,6 +179,7 @@ private fun kindLabel(kind: GameKind): Int = when (kind) {
     GameKind.STATE -> R.string.games_kind_state
     GameKind.SHARED -> R.string.games_shared
     GameKind.CARD -> R.string.games_kind_card
+    GameKind.PC -> R.string.games_kind_pc
 }
 
 @BottomScreenPreviews

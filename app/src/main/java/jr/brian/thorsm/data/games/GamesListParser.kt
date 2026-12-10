@@ -14,7 +14,10 @@ enum class GameKind(val word: String) {
     SHARED("shared"),
 
     /** A memory card file, which can hold many games and is backed up whole. */
-    CARD("card");
+    CARD("card"),
+
+    /** One save folder of a Windows PC game in a Wine prefix (GameHub Lite, GameNative); see [PcLocation]. */
+    PC("pc");
 
     companion object {
         fun of(word: String): GameKind? = entries.firstOrNull { it.word == word }
@@ -38,7 +41,10 @@ data class GameUnit(
     val path: String,
     /** Its name, or null when SaveScript left it to ThorSM (`-`). */
     val name: String?,
-)
+) {
+    /** The container and folder of a [GameKind.PC] unit, from its key; null for every other kind. */
+    val pcLocation: PcLocation? get() = if (kind == GameKind.PC) PcLocation.of(key) else null
+}
 
 /** What SaveScript found when it looked for an emulator's games (an `EMU` line). */
 enum class EmulatorScan(val word: String) {
@@ -77,11 +83,14 @@ data class GamesList(
 }
 
 /**
- * Reads the list `savescript_ctl.sh games all` writes. The first line is `GAMES<TAB><unix time><TAB><version>`; each
+ * Reads the list `savescript_ctl.sh games all` writes (SaveScript 0.1.5 and older alike). The first line is `GAMES<TAB><unix time><TAB><version>`; each
  * unit is `GAME<TAB><emu><TAB><key><TAB><kind><TAB><bytes><TAB><mtime><TAB><path><TAB><name or ->`. The name is last
  * and keeps any tabs in it. An optional `EMU<TAB><emu><TAB><status>` line says what SaveScript found for an emulator
  * ([EmulatorScan]). Lines that don't fit are skipped and returned in [GamesList.skipped]; so are lines of a type this
  * version doesn't know, so later SaveScript versions can add some.
+ *
+ * A PC game's line (SaveScript 0.1.5) has the same fields, with kind `pc` and a key
+ * `<container>:<path in drive_c>` ([PcLocation]); one without both parts is skipped.
  *
  * Lines with the same emulator and key are one unit, whether SaveScript lists a game's states apart or folds them in:
  * their sizes add up, the newest time wins, and the path and name come from the save line (any line but a state).
@@ -169,6 +178,7 @@ object GamesListParser {
             !WatchListParser.isValidId(emulator) -> Row.Bad("emulator id '$emulator'")
             !isValidKey(key) -> Row.Bad("empty key, or one with '|'")
             kind == null -> Row.Bad("kind '$word'")
+            kind == GameKind.PC && PcLocation.of(key) == null -> Row.Bad("pc key '$key' without a container")
             bytes == null -> Row.Bad("size '$size'")
             mtime == null -> Row.Bad("time '$time'")
             !path.startsWith(PATH_START) -> Row.Bad("path '$path'")
