@@ -1,6 +1,7 @@
 package jr.brian.thorsm.ui.settings
 
 import jr.brian.thorsm.data.settings.DefaultPackage
+import jr.brian.thorsm.data.settings.StartMode
 
 /**
  * Test tags for the Settings controls, `section.kind.id` (see FocusOrderTestKit in the unit tests). The focus-order
@@ -12,6 +13,8 @@ object SettingsTags {
     private const val BUTTON = "$PREFIX.button"
 
     fun defaultPackage(choice: DefaultPackage): String = "$CHIP.default_package_${choice.name.lowercase()}"
+
+    fun startMode(choice: StartMode): String = "$CHIP.start_mode_${choice.name.lowercase()}"
 
     fun livePoll(seconds: Int): String = "$CHIP.live_poll_$seconds"
 

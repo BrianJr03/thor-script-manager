@@ -7,8 +7,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
+import jr.brian.thorsm.data.profile.SaveScriptProfile
+import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.settings.AppSettings
 import jr.brian.thorsm.data.settings.DefaultPackage
+import jr.brian.thorsm.data.settings.StartMode
 import jr.brian.thorsm.data.update.AppUpdateState
 import jr.brian.thorsm.ui.focus.FocusOrderTestKit
 import jr.brian.thorsm.ui.top.TOP_SCREEN
@@ -32,8 +35,8 @@ class SettingsFocusOrderTest {
 
     private val kit = FocusOrderTestKit(rule)
 
-    private fun showSettings() {
-        val snapshot = ScriptSnapshot(loaded = true, storageGranted = true, rootAvailable = true, profile = AynRamScriptProfile)
+    private fun showSettings(profile: ScriptProfile = AynRamScriptProfile) {
+        val snapshot = ScriptSnapshot(loaded = true, storageGranted = true, rootAvailable = true, profile = profile)
         kit.setContent {
             SettingsScreen(
                 state = SettingsUiState(settings = AppSettings(), snapshot = snapshot, installRoot = INSTALL_ROOT),
@@ -53,6 +56,7 @@ class SettingsFocusOrderTest {
     fun everyControlIsTagged() {
         showSettings()
         val tags = DefaultPackage.entries.map(SettingsTags::defaultPackage) +
+            StartMode.entries.map(SettingsTags::startMode) +
             AppSettings.LIVE_POLL_CHOICES.map(SettingsTags::livePoll) +
             listOf(true, false).flatMap { listOf(SettingsTags.secondDisplay(it), SettingsTags.releaseAlerts(it), SettingsTags.restartIfStopped(it)) } +
             listOf(SettingsTags.REFRESH, SettingsTags.CHECK_FOR_UPDATES, SettingsTags.REPLAY_TOUR)
@@ -73,6 +77,7 @@ class SettingsFocusOrderTest {
         showSettings()
         val expected = listOf(
             SettingsTags.defaultPackage(DefaultPackage.entries.first()),
+            SettingsTags.startMode(StartMode.PLUS),
             SettingsTags.livePoll(AppSettings.LIVE_POLL_CHOICES.first()),
             SettingsTags.secondDisplay(true),
             SettingsTags.releaseAlerts(true),
@@ -84,6 +89,22 @@ class SettingsFocusOrderTest {
         kit.focusTag(expected.first())
 
         assertEquals(expected, kit.walk(Key.DirectionDown))
+    }
+
+    @Test
+    fun rightGoesFromPlusToBasic() {
+        showSettings()
+        val chips = listOf(StartMode.PLUS, StartMode.BASIC).map(SettingsTags::startMode)
+        kit.focusTag(chips.first())
+
+        assertEquals(chips, kit.walk(Key.DirectionRight))
+    }
+
+    @Test
+    fun aScriptWithOneModeHasNoStartModeCard() {
+        showSettings(SaveScriptProfile)
+
+        StartMode.entries.forEach { rule.onNodeWithTag(SettingsTags.startMode(it)).assertDoesNotExist() }
     }
 
     private companion object {

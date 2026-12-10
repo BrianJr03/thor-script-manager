@@ -12,6 +12,7 @@ import jr.brian.thorsm.data.root.RootShell
 import jr.brian.thorsm.data.settings.AppSettings
 import jr.brian.thorsm.data.settings.DefaultPackage
 import jr.brian.thorsm.data.settings.SettingsStore
+import jr.brian.thorsm.data.settings.StartMode
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -28,6 +29,7 @@ data class SettingsUiState(
 
 sealed interface SettingsIntent {
     data class SetDefaultPackage(val value: DefaultPackage) : SettingsIntent
+    data class SetStartMode(val value: StartMode) : SettingsIntent
     data class SetLivePoll(val seconds: Int) : SettingsIntent
     data class SetSecondDisplay(val enabled: Boolean) : SettingsIntent
     data class SetReleaseAlerts(val enabled: Boolean) : SettingsIntent
@@ -62,6 +64,7 @@ class SettingsViewModel @AssistedInject constructor(
         viewModelScope.launch {
             when (intent) {
                 is SettingsIntent.SetDefaultPackage -> store.setDefaultPackage(intent.value, profileId)
+                is SettingsIntent.SetStartMode -> store.setStartMode(intent.value, profileId)
                 is SettingsIntent.SetLivePoll -> store.setLivePollSeconds(intent.seconds)
                 is SettingsIntent.SetSecondDisplay -> store.setUseSecondDisplay(intent.enabled)
                 is SettingsIntent.SetReleaseAlerts -> store.setReleaseAlerts(intent.enabled, profileId)

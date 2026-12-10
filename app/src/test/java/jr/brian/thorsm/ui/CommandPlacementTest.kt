@@ -11,6 +11,7 @@ import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.profile.SaveScriptCommands
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.data.profile.TestProfiles
+import jr.brian.thorsm.data.settings.StartMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -40,20 +41,41 @@ class CommandPlacementTest {
 
     @Test
     fun `AynRamScript's Active controls are pinned`() {
-        val base = listOf(AynRamScriptCommands.START_PLUS, AynRamScriptCommands.START, AynRamScriptCommands.STOP)
+        val base = listOf(AynRamScriptCommands.START_PLUS, AynRamScriptCommands.STOP)
         assertEquals(base + AynRamScriptCommands.AUTOSTART_OFF, CommandPlacement.active(AynRamScriptProfile, autostartOn = true))
         assertEquals(base + AynRamScriptCommands.AUTOSTART_ON, CommandPlacement.active(AynRamScriptProfile, autostartOn = false))
         assertEquals(base + AynRamScriptCommands.AUTOSTART_ON, CommandPlacement.active(AynRamScriptProfile, autostartOn = null))
     }
 
     @Test
-    fun `AynRamScript's panel is the four big buttons with no More`() {
-        val grid = CommandPlacement.panelGrid(CommandPlacement.panel(AynRamScriptProfile))
+    fun `AynRamScript shows one Start, in the chosen mode`() {
         assertEquals(
-            listOf(AynRamScriptCommands.START_PLUS, AynRamScriptCommands.START, AynRamScriptCommands.STOP, AynRamScriptCommands.REPORT),
-            grid.buttons,
+            listOf(AynRamScriptCommands.START, AynRamScriptCommands.STOP, AynRamScriptCommands.AUTOSTART_ON),
+            CommandPlacement.active(AynRamScriptProfile, autostartOn = false, StartMode.BASIC),
         )
+        assertEquals(
+            listOf(AynRamScriptCommands.START, AynRamScriptCommands.STOP, AynRamScriptCommands.REPORT),
+            CommandPlacement.panel(AynRamScriptProfile, StartMode.BASIC),
+        )
+        StartMode.entries.forEach { mode ->
+            assertEquals(1, CommandPlacement.active(AynRamScriptProfile, autostartOn = null, mode).count { it.isStart })
+            assertEquals(1, CommandPlacement.panel(AynRamScriptProfile, mode).count { it.isStart })
+        }
+    }
+
+    @Test
+    fun `AynRamScript's panel is Start, Stop and Report with no More`() {
+        val grid = CommandPlacement.panelGrid(CommandPlacement.panel(AynRamScriptProfile))
+        assertEquals(listOf(AynRamScriptCommands.START_PLUS, AynRamScriptCommands.STOP, AynRamScriptCommands.REPORT), grid.buttons)
         assertTrue(grid.more.isEmpty())
+    }
+
+    @Test
+    fun `every start's button says Start, while its result keeps the mode`() {
+        assertEquals(UiText.Res(R.string.command_start), commandButtonLabel(AynRamScriptCommands.START_PLUS))
+        assertEquals(UiText.Res(R.string.command_start), commandButtonLabel(AynRamScriptCommands.START))
+        assertEquals(UiText.Res(R.string.command_stop), commandButtonLabel(AynRamScriptCommands.STOP))
+        assertEquals(UiText.Res(R.string.command_start_plus), commandLabel(AynRamScriptCommands.START_PLUS))
     }
 
     @Test

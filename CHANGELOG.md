@@ -17,6 +17,8 @@
 - Choose apps no longer hangs on "Getting the app list" when root access is denied or canceled; it says why and lets you try again.
 
 ### Changed
+- AynRamScript has one Start button; pick Plus or Basic in Settings.
+- Every card in Settings spans the full width, so they line up.
 - Sections remember where you were when you come back.
 - L1 and R1 keep you in the section's content.
 - Moving through the side menu no longer opens every section; press A to open one.

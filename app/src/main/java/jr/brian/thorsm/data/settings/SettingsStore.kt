@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.profile.ActiveProfileStore
+import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.profile.ScriptProfile
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,15 @@ enum class DefaultPackage(@param:StringRes val labelRes: Int) {
     }
 }
 
+/**
+ * The mode Start runs a script in, for a script whose starts come in more than one mode ([key] is the start command's
+ * mode). Plus is the default: the mode AynRamScript recommends.
+ */
+enum class StartMode(val key: String, @param:StringRes val labelRes: Int) {
+    PLUS(AynRamScriptCommands.MODE_PLUS, R.string.mode_plus),
+    BASIC(AynRamScriptCommands.MODE_BASIC, R.string.mode_basic),
+}
+
 data class AppSettings(
     val defaultPackage: DefaultPackage = DefaultPackage.AUTO,
     val livePollSeconds: Int = DEFAULT_LIVE_POLL_SECONDS,
@@ -39,6 +49,8 @@ data class AppSettings(
     val releaseAlerts: Boolean = false,
     /** Start the script again when the status check finds it stopped unexpectedly. */
     val restartIfStopped: Boolean = false,
+    /** The mode Start runs the script in, when it has more than one. */
+    val startMode: StartMode = StartMode.PLUS,
 ) {
     companion object {
         const val DEFAULT_LIVE_POLL_SECONDS = 3
@@ -68,6 +80,7 @@ class SettingsStore @Inject constructor(
                 useSecondDisplay = prefs[SECOND_DISPLAY] ?: true,
                 releaseAlerts = prefs[keys.releaseAlerts] ?: false,
                 restartIfStopped = prefs[keys.restartIfStopped] ?: false,
+                startMode = StartMode.entries.firstOrNull { it.name == prefs[keys.startMode] } ?: StartMode.PLUS,
             )
         }
     }
@@ -110,6 +123,13 @@ class SettingsStore @Inject constructor(
 
     suspend fun setRestartIfStopped(enabled: Boolean, profileId: String = activeProfile.activeId) {
         store.edit { it[ProfileKeys(profileId).restartIfStopped] = enabled }
+    }
+
+    /** The mode [profileId]'s Start runs in. */
+    fun startMode(profileId: String): Flow<StartMode> = settingsFor(profileId).map { it.startMode }.distinctUntilChanged()
+
+    suspend fun setStartMode(value: StartMode, profileId: String = activeProfile.activeId) {
+        store.edit { it[ProfileKeys(profileId).startMode] = value.name }
     }
 
     private companion object {

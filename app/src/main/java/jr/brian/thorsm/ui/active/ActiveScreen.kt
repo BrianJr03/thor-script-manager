@@ -21,6 +21,7 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
+import jr.brian.thorsm.data.settings.StartMode
 import jr.brian.thorsm.domain.ActiveSource
 import jr.brian.thorsm.domain.ActiveState
 import jr.brian.thorsm.domain.StartNewVersion
@@ -141,7 +142,7 @@ fun ActiveScreen(
                 if (capabilities.watchedApps) {
                     WatchedAppsCard(tools.watched, enabled = snapshot.busy == null, onOpen = { onToolsIntent(ToolsIntent.OpenApps) }, openButton = appsButton)
                 }
-                ActiveControls(target, snapshot, onIntent)
+                ActiveControls(target, snapshot, state.startMode, onIntent)
                 if (capabilities.watchedEmulators) {
                     WatchedEmulatorsCard(
                         emulators = tools.watchedEmulators,
@@ -226,11 +227,11 @@ private fun LastRanCard(folder: String?, at: LocalDateTime?, modifier: Modifier 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ActiveControls(folder: String, snapshot: ScriptSnapshot, onIntent: (ControlIntent) -> Unit) {
+private fun ActiveControls(folder: String, snapshot: ScriptSnapshot, startMode: StartMode, onIntent: (ControlIntent) -> Unit) {
     val busy = snapshot.busy != null
     val profile = snapshot.profile
     val run = { command: ScriptCommandSpec -> onIntent(ControlIntent.Run(folder, command)) }
-    val commands = CommandPlacement.active(profile, snapshot.active.autostart)
+    val commands = CommandPlacement.active(profile, snapshot.active.autostart, startMode)
     ControlsCard(Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.controls_title, folder), style = ThorSmTheme.type.subtitle, color = ThorSmTheme.colors.textPrimary)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {

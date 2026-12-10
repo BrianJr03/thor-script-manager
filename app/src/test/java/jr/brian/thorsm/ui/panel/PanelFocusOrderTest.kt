@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import jr.brian.thorsm.data.profile.AynRamScriptCommands
+import jr.brian.thorsm.data.settings.StartMode
 import jr.brian.thorsm.ui.CommandPlacement
 import jr.brian.thorsm.ui.ControlUiState
 import jr.brian.thorsm.ui.PreviewData
@@ -107,6 +109,20 @@ class PanelFocusOrderTest {
         assertEquals(buttons, kit.walk(Key.DirectionRight))
         kit.focusTag(buttons.first())
         assertEquals(listOf(buttons.first(), PanelTags.MEMORY, PanelTags.SCRIPTS), kit.walk(Key.DirectionUp))
+    }
+
+    @Test
+    fun theButtonsAreOneStartThenStopAndReportInEitherMode() {
+        showPanel(ControlUiState(PreviewData.snapshot))
+        assertEquals(listOf(AynRamScriptCommands.START_PLUS, AynRamScriptCommands.STOP, AynRamScriptCommands.REPORT).map { PanelTags.command(it.id) }, buttons)
+        assertEquals(buttons, kit.walk(Key.DirectionRight))
+
+        state = ControlUiState(PreviewData.snapshot, startMode = StartMode.BASIC)
+        rule.waitForIdle()
+        val basic = listOf(AynRamScriptCommands.START, AynRamScriptCommands.STOP, AynRamScriptCommands.REPORT).map { PanelTags.command(it.id) }
+        kit.focusTag(basic.first())
+
+        assertEquals(basic, kit.walk(Key.DirectionRight))
     }
 
     @Test

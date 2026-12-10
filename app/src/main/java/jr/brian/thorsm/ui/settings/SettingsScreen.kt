@@ -3,16 +3,20 @@ package jr.brian.thorsm.ui.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
+import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.settings.AppSettings
 import jr.brian.thorsm.data.update.AppUpdateState
 import jr.brian.thorsm.data.settings.DefaultPackage
+import jr.brian.thorsm.data.settings.StartMode
+import jr.brian.thorsm.domain.StartModes
 import jr.brian.thorsm.ui.PreviewData
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.ControlsCard
@@ -48,12 +52,18 @@ fun SettingsScreen(
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
     val snapshot = state.snapshot
+    // Every card spans the pane's full width, so they line up whatever their content.
+    val card = Modifier.fillMaxWidth()
     SectionPane(onLeaveLeft, sectionHints(), modifier) {
         SectionHeader(stringResource(R.string.settings_title))
         if (snapshot.profile.variants.isNotEmpty()) {
-            DefaultPackageCard(state.settings.defaultPackage, { onIntent(SettingsIntent.SetDefaultPackage(it)) })
+            DefaultPackageCard(state.settings.defaultPackage, { onIntent(SettingsIntent.SetDefaultPackage(it)) }, card)
         }
-        ControlsCard {
+        val startModes = StartModes.choices(snapshot.profile)
+        if (startModes.isNotEmpty()) {
+            StartModeCard(snapshot.profile.name, startModes, state.settings.startMode, { onIntent(SettingsIntent.SetStartMode(it)) }, card)
+        }
+        ControlsCard(card) {
             Text(stringResource(R.string.settings_live_poll), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 AppSettings.LIVE_POLL_CHOICES.forEach { seconds ->
@@ -66,10 +76,10 @@ fun SettingsScreen(
                 }
             }
         }
-        if (hasSecondDisplay) SecondDisplayCard(state.settings.useSecondDisplay, { onIntent(SettingsIntent.SetSecondDisplay(it)) })
-        ReleaseAlertsSetting(snapshot.profile.name, state.settings.releaseAlerts, { onIntent(SettingsIntent.SetReleaseAlerts(it)) })
-        RestartIfStoppedCard(snapshot.profile.name, state.settings.restartIfStopped, { onIntent(SettingsIntent.SetRestartIfStopped(it)) })
-        ControlsCard {
+        if (hasSecondDisplay) SecondDisplayCard(state.settings.useSecondDisplay, { onIntent(SettingsIntent.SetSecondDisplay(it)) }, card)
+        ReleaseAlertsSetting(snapshot.profile.name, state.settings.releaseAlerts, { onIntent(SettingsIntent.SetReleaseAlerts(it)) }, card)
+        RestartIfStoppedCard(snapshot.profile.name, state.settings.restartIfStopped, { onIntent(SettingsIntent.SetRestartIfStopped(it)) }, card)
+        ControlsCard(card) {
             Text(stringResource(R.string.settings_access), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
             InfoRow(
                 stringResource(R.string.label_root_shell),
@@ -96,9 +106,9 @@ fun SettingsScreen(
             InfoRow(stringResource(R.string.settings_install_folder), state.installRoot)
             ThorButton(stringResource(R.string.action_refresh), { onIntent(SettingsIntent.Refresh) }, Modifier.testTag(SettingsTags.REFRESH))
         }
-        AppUpdateCard(updateState, canInstallUpdates, onUpdateIntent)
-        TourCard(onReplayTour)
-        InfoCard(focusable = false) {
+        AppUpdateCard(updateState, canInstallUpdates, onUpdateIntent, card)
+        TourCard(onReplayTour, card)
+        InfoCard(card, focusable = false) {
             Text(stringResource(R.string.settings_about), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
             Text(
                 stringResource(R.string.settings_about_body, snapshot.profile.name, snapshot.profile.repo),
@@ -130,6 +140,38 @@ fun DefaultPackageCard(selected: DefaultPackage, onSelect: (DefaultPackage) -> U
 @Composable
 private fun DefaultPackageCardPreview() {
     PreviewSurface { DefaultPackageCard(DefaultPackage.AUTO, onSelect = {}) }
+}
+
+/**
+ * Which of [choices] the one Start button runs [scriptName] in. Only for a script with more than one mode
+ * ([StartModes.choices]).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun StartModeCard(
+    scriptName: String,
+    choices: List<StartMode>,
+    selected: StartMode,
+    onSelect: (StartMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = ThorSmTheme.colors
+    val spacing = ThorSmTheme.spacing
+    ControlsCard(modifier) {
+        Text(stringResource(R.string.settings_start_mode), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
+        Text(stringResource(R.string.settings_start_mode_body, scriptName), style = ThorSmTheme.type.body, color = colors.textSecondary)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            choices.forEach { choice ->
+                ChoiceChip(stringResource(choice.labelRes), selected == choice, { onSelect(choice) }, Modifier.testTag(SettingsTags.startMode(choice)))
+            }
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun StartModeCardPreview() {
+    PreviewSurface { StartModeCard(AynRamScriptProfile.name, StartMode.entries, StartMode.PLUS, onSelect = {}) }
 }
 
 /** Turns the bottom display on or off for ThorSM. Off, the bottom screen is left to other apps. */

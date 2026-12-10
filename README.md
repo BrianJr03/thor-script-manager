@@ -38,7 +38,7 @@ launcher files, so each version folder runs its own copy.
 3. Go to **Browse** and open a script. Pick a release (for AynRamScript also a package: Auto, 16 GB, 12 GB or 8 GB;
    the dialog shows which one matches your RAM) and install it.
 4. If it isn't the active script yet, press **Make active**. Then start it from **Active** or with the big buttons on
-   the bottom screen: **Start plus** for AynRamScript, **Start** for SaveScript.
+   the bottom screen: **Start** (for AynRamScript in the Start mode from Settings, Plus unless you change it).
 
 Requires Android 13 or newer. Made for the AYN Thor; other handhelds work through the firmware's Run script as Root
 menu (see [Root shell](#root-shell-and-run-script-as-root)).
@@ -68,11 +68,11 @@ content pane. The rail only shows the sections the active script can use.
 
 | Section | What it does |
 |---|---|
-| Active | The active script's controls (AynRamScript: Start plus, Start, Stop, Autostart on/off; SaveScript: Start, Stop, Back up, Autostart on/off), then the active version, the one that ran last, running state, process and autostart. For AynRamScript also the watched apps (Choose apps), the mode (plus/basic) and a live memory strip; for SaveScript the watched emulators (Choose emulators, and each one's games) and Snapshots (browse and restore). |
+| Active | The active script's controls (AynRamScript: Start, Stop, Autostart on/off; SaveScript: Start, Stop, Back up, Autostart on/off), then the active version, the one that ran last, running state, process and autostart. For AynRamScript also the watched apps (Choose apps), the mode (plus/basic) and a live memory strip; for SaveScript the watched emulators (Choose emulators, and each one's games) and Snapshots (browse and restore). |
 | Browse | Every script ThorSM supports (AynRamScript, SaveScript): what it does, its repo, the latest release, what's installed, whether an update is out and whether it runs. A opens its page: installed version folders and the GitHub releases with date and notes. A on a release shows its full notes (they scroll with touch or the right stick) and installs it with the package you pick. Install a release and package, start a version, delete a folder, or Make active. Opening a page doesn't switch scripts. |
 | Code | Any installed version's scripts, a line at a time: the launcher, the control script, the files the running copy is made from, and the settings example. The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
 | Performance | AynRamScript only. Its log split into sessions. Charts over time for free memory, file cache, memory pressure and free memory outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. |
-| Settings | Package to install by default (for scripts with packages), live memory refresh rate, second display on/off, new release notifications for the active script, root and storage status, install folder, app updates, Replay tour. |
+| Settings | Package to install by default (for scripts with packages), Start mode (Plus or Basic, for scripts with modes), live memory refresh rate, second display on/off, new release notifications for the active script, root and storage status, install folder, app updates, Replay tour. |
 | Tools | The watched-apps picker (AynRamScript), the watched-emulators and games pickers and Snapshots (SaveScript) and Report: runs the script's report, shows it, Share. |
 | Uninstall | What uninstalling the active script does, and the button for it (after a confirmation). Version folders stay. |
 
@@ -180,9 +180,11 @@ as soon as the script writes to it. A command needs a launcher in the version fo
 [AynRamScript](https://github.com/asa07-salihg/AynRamScript) by asa07-salihg manages memory while a watched app is
 open. Commands: `dropcache_ctl.sh start plus|start|stop|report|apps|autostart on|off|uninstall`.
 
-- **Start plus** is the mode AynRamScript recommends: cache control (drop the file cache when free memory runs low
-  while a watched app is open) plus switching on the RAM the Thor's power saving parks, in the zone the GPU can use,
-  and giving it back when the app closes. **Start** is cache control only. The mode comes from
+- **Start mode.** ThorSM shows one **Start** button; **Settings > Start mode** picks the mode it runs (`start plus` or
+  `start`). **Plus**, the default, is the mode AynRamScript recommends: cache control (drop the file cache when free
+  memory runs low while a watched app is open) plus switching on the RAM the Thor's power saving parks, in the zone the
+  GPU can use, and giving it back when the app closes. **Basic** is cache control only. If a version folder has no
+  launcher for the chosen mode, Start runs the other one. Active shows the mode that runs, read from
   `/data/local/tmp/dropcache.mode`, else the status line, else the last start in the run history.
 - **Packages.** Each release comes as Auto, 16 GB, 12 GB and 8 GB (`AynRamScript-<package>.zip`; 8.0 names it
   `AynRamScript-8.0-<package>.zip`, and both are recognized). Auto picks its limits when the script starts. The install

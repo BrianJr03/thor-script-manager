@@ -48,6 +48,13 @@ private val COMMAND_ICONS: Map<String, ImageVector> = mapOf(
 /** The command's label; a command with no label of its own gets a generic one for its kind. */
 fun commandLabel(command: ScriptCommandSpec): UiText = UiText.Res(COMMAND_LABELS[command.id] ?: kindLabel(command))
 
+/**
+ * The label on [command]'s button: plain Start for every start, since a script shows one Start whose mode is a setting
+ * (the result and the run history still name the mode, see [commandLabel]).
+ */
+fun commandButtonLabel(command: ScriptCommandSpec): UiText =
+    if (command.isStart) UiText.Res(R.string.command_start) else commandLabel(command)
+
 /** A generic label for what [command] does, for commands [COMMAND_LABELS] doesn't name. */
 private fun kindLabel(command: ScriptCommandSpec): Int = when (command.kind) {
     CommandKind.START -> R.string.command_start
@@ -91,7 +98,7 @@ fun CommandButton(
     stacked: Boolean = false,
 ) {
     ThorButton(
-        commandLabel(command).resolve(),
+        commandButtonLabel(command).resolve(),
         { onRun(command) },
         modifier,
         kind = commandButtonKind(command),
@@ -106,7 +113,7 @@ fun CommandButton(
 /** A dialog button for [command], with its label and color. */
 @Composable
 fun commandDialogAction(command: ScriptCommandSpec, onRun: (ScriptCommandSpec) -> Unit): DialogAction =
-    DialogAction(commandLabel(command).resolve(), { onRun(command) }, commandButtonKind(command))
+    DialogAction(commandButtonLabel(command).resolve(), { onRun(command) }, commandButtonKind(command))
 
 @ThemePreviews
 @Composable
