@@ -87,10 +87,10 @@ Second display off in Settings, ThorSM leaves the bottom screen alone; Code show
 
 | Button | Action |
 |---|---|
-| D-pad | Move. Up and Down on the rail open each section as you go. Right from the rail enters the content, Left at its edge returns to the rail (and brings the rail back in full screen). |
-| A | Select / activate |
+| D-pad | Move. Up and Down on the rail move along it without opening anything. Right from the rail enters the content where you last were in that section, Left at its edge returns to the rail (and brings the rail back in full screen). |
+| A | Select / activate. On the rail: open the section and go into its content. |
 | B / Back | Back, from the inside out: closes a dialog, viewer or a script's page in Browse, leaves full screen, returns from the content to the rail, then from any section's rail to Active. On Active's rail it leaves the app. |
-| L1 / R1 | Previous / next section |
+| L1 / R1 | Previous / next section, staying in the content (where you last were in that section). |
 | L2 / R2 | In Code: up / down 20 lines. In the games picker: up / down 20 games. |
 | Right stick | Scrolls a release's notes in Browse; push further to scroll faster. |
 | Y | Full screen in any section: the rail slides away. |

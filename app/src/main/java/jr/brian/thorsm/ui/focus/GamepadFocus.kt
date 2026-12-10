@@ -10,7 +10,9 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.currentCompositeKeyHash
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,6 +35,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
+import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -49,6 +52,14 @@ fun Modifier.focusControl(focused: MutableState<Boolean>, onActivate: () -> Unit
     val inPane = LocalInContentPane.current
     val bounds = remember { arrayOfNulls<Rect>(1) }
     val requester = remember { FocusRequester() }
+    // The pane's controls by their place in the composition, so a section composed again can focus the same one.
+    // Not in dialogs: they clear [LocalFocusedBounds], so their buttons never become a section's remembered control.
+    val keys = LocalFocusKeys.current.takeIf { inPane && tracker != null }
+    val hash = currentCompositeKeyHash
+    DisposableEffect(keys, hash, requester) {
+        keys?.register(hash, requester)
+        onDispose { keys?.unregister(hash, requester) }
+    }
     onGloballyPositioned { bounds[0] = it.boundsInRoot() }
         .focusRequester(requester)
         .onFocusChanged {
@@ -57,6 +68,7 @@ fun Modifier.focusControl(focused: MutableState<Boolean>, onActivate: () -> Unit
                 tracker?.rect = bounds[0]
                 // Remembered so D-pad Right from the rail can return here.
                 if (inPane) tracker?.lastInPane = requester
+                keys?.focused(hash, requester)
             }
         }
         .onKeyEvent { e ->
@@ -96,7 +108,9 @@ class FocusedBounds {
     /** Moves focus back to [lastInPane]; false when there's none or it has left the composition. */
     fun returnToPane(): Boolean {
         val r = lastInPane ?: return false
-        return runCatching { r.requestFocus() }.isSuccess
+        return runCatching { r.requestFocus() }
+            .onFailure { AppLog.w(TAG, it) { "cannot return focus to the last control in the pane" } }
+            .isSuccess
     }
 }
 
@@ -198,3 +212,5 @@ fun Modifier.verticalFocusTrap(trapLeft: Boolean = false): Modifier = focusPrope
         }
     }
 }.focusGroup()
+
+private const val TAG = "GamepadFocus"

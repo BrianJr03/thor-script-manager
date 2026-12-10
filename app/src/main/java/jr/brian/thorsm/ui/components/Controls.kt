@@ -22,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,7 +33,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -51,7 +53,6 @@ import jr.brian.thorsm.ui.focus.onTap
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
-import kotlinx.coroutines.launch
 
 enum class ButtonKind { Primary, Secondary, Danger, Ram }
 
@@ -103,12 +104,16 @@ fun ThorButton(
         .clip(shape)
         .background(fill)
         .border(
-            width = if (isFocused) spacing.focusRing else spacing.border,
-            color = if (isFocused) colors.focusRing else colors.border,
+            // The ring stays on a focused button that turned disabled, so the D-pad user still sees where they are.
+            width = if (focused.value) spacing.focusRing else spacing.border,
+            color = if (focused.value) colors.focusRing else colors.border,
             shape = shape,
         )
         .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
-        .focusProperties { canFocus = enabled }
+        // A disabled button is skipped by the D-pad, but one that disables itself while focused (Check for updates,
+        // panel commands while busy) keeps the focus: dropping it would leave nothing focused and B dead.
+        .focusProperties { canFocus = enabled || focused.value }
+        .then(if (enabled) Modifier else Modifier.disabledButtonSemantics())
         .focusControl(focused) { if (enabled) onClick() }
         .onTap(enabled, onClick)
     if (stacked) {
@@ -130,6 +135,11 @@ fun ThorButton(
             ButtonLabel(text, if (big) ThorSmTheme.type.bigButton else ThorSmTheme.type.button, tint)
         }
     }
+}
+
+private fun Modifier.disabledButtonSemantics(): Modifier = semantics(mergeDescendants = true) {
+    role = Role.Button
+    disabled()
 }
 
 @Composable
@@ -185,11 +195,13 @@ fun FocusCard(
 }
 
 /**
- * A card with no controls inside (information, charts, notes). It takes gamepad focus itself, with the same focus
- * ring and lift as [FocusCard], so the D-pad can stop on it and scroll it into view. A does nothing.
+ * A card with no controls inside (information, charts, notes). By default it takes gamepad focus itself, with the
+ * same focus ring and lift as [FocusCard], so the D-pad can stop on it and scroll it into view (charts between
+ * controls). A does nothing. With [focusable] false the D-pad passes it by: for a card at the end of a pane, which
+ * the pane's scroll to the very bottom shows anyway.
  */
 @Composable
-fun InfoCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun InfoCard(modifier: Modifier = Modifier, focusable: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
     val motion = ThorSmTheme.motion
@@ -206,7 +218,7 @@ fun InfoCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
                 color = if (focused.value) colors.focusRing else colors.border,
                 shape = shape,
             )
-            .focusControl(focused) {}
+            .then(if (focusable) Modifier.focusControl(focused) {} else Modifier)
             .padding(spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
         content = content,
@@ -222,17 +234,15 @@ fun InfoCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
 fun ControlsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val shape = ThorSmTheme.shapes.card
     val group = remember { FocusRequester() }
-    val scope = rememberCoroutineScope()
     Column(
         modifier = modifier
             .focusRequester(group)
             .focusProperties {
                 onEnter = {
-                    if (requestedFocusDirection == FocusDirection.Down) {
-                        cancelFocusChange()
-                        // After this focus change has finished; a request from inside it is dropped.
-                        scope.launch { group.requestFocus(FocusDirection.Enter) }
-                    }
+                    // Redirects the move in place to the first control. Cancelling it and asking again later made the
+                    // move report "nothing further down", so the pane scrolled to its bottom (#83). If the redirect is
+                    // refused, the move lands on the nearest control as usual.
+                    if (requestedFocusDirection == FocusDirection.Down) group.requestFocus(FocusDirection.Enter)
                 }
             }
             .focusGroup()
