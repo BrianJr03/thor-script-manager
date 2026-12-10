@@ -10,7 +10,9 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.currentCompositeKeyHash
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +52,14 @@ fun Modifier.focusControl(focused: MutableState<Boolean>, onActivate: () -> Unit
     val inPane = LocalInContentPane.current
     val bounds = remember { arrayOfNulls<Rect>(1) }
     val requester = remember { FocusRequester() }
+    // The pane's controls by their place in the composition, so a section composed again can focus the same one.
+    // Not in dialogs: they clear [LocalFocusedBounds], so their buttons never become a section's remembered control.
+    val keys = LocalFocusKeys.current.takeIf { inPane && tracker != null }
+    val hash = currentCompositeKeyHash
+    DisposableEffect(keys, hash, requester) {
+        keys?.register(hash, requester)
+        onDispose { keys?.unregister(hash, requester) }
+    }
     onGloballyPositioned { bounds[0] = it.boundsInRoot() }
         .focusRequester(requester)
         .onFocusChanged {
@@ -58,6 +68,7 @@ fun Modifier.focusControl(focused: MutableState<Boolean>, onActivate: () -> Unit
                 tracker?.rect = bounds[0]
                 // Remembered so D-pad Right from the rail can return here.
                 if (inPane) tracker?.lastInPane = requester
+                keys?.focused(hash, requester)
             }
         }
         .onKeyEvent { e ->

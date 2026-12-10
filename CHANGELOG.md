@@ -6,6 +6,11 @@
 - Pressing down no longer skips options and jumps to the bottom of a page.
 - A button that turns itself off while you're on it, like Check for updates, keeps the controller focus.
 
+### Changed
+- Sections remember where you were when you come back.
+- L1 and R1 keep you in the section's content.
+- Moving through the side menu no longer opens every section; press A to open one.
+
 ## [1.5.0] - 2026-12-09
 
 ### Added

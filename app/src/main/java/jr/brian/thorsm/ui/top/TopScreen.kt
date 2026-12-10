@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,7 @@ import jr.brian.thorsm.ui.code.CodeScreen
 import jr.brian.thorsm.ui.code.CodeViewModel
 import jr.brian.thorsm.ui.components.LocalFullscreen
 import jr.brian.thorsm.ui.focus.FocusedBounds
+import jr.brian.thorsm.ui.focus.LocalFocusKeys
 import jr.brian.thorsm.ui.focus.LocalFocusedBounds
 import jr.brian.thorsm.ui.focus.LocalInContentPane
 import jr.brian.thorsm.ui.focus.verticalFocusTrap
@@ -72,8 +74,10 @@ import jr.brian.thorsm.ui.update.AppUpdateViewModel
 /**
  * The top screen: a rail ([TopSection], A to Z then Uninstall, only those the selected script supports) and the
  * section's content pane. With more than one script, the rail's switcher picks which one the screens show; each
- * script keeps its own ViewModels and scroll positions. L1/R1 step through the sections; B / Back in the pane returns
- * to the rail. Y hides the rail (full screen) in any
+ * script keeps its own ViewModels and scroll positions. Up/Down on the rail only move along it; A (or a tap) opens the
+ * section. Each section remembers the control last used in it: Right or A on the rail, and L1/R1 (which step through
+ * the sections), land there, else on the section's first control. B / Back in the pane returns to the rail. Y hides
+ * the rail (full screen) in any
  * section; Left at the content's edge brings it back. On a single-screen device the control panel
  * sits on the right ([singleScreen]). [request] opens a section from outside (a notification opens a script's page in
  * Browse, without switching scripts), and [onRequestHandled] clears it.
@@ -99,7 +103,9 @@ fun TopScreen(
     val current = if (chosen in sections) chosen else TopSection.ACTIVE
     val railFocus = remember { TopSection.entries.associateWith { FocusRequester() } }
     val tracker = remember { FocusedBounds() }
-    val pane = remember { FocusRequester() }
+    // Back to the control last used in a section, by a key that outlives its controls (only the shown one is composed).
+    val sectionFocus = remember { SectionFocus(tracker) }
+    val pane = sectionFocus.pane
     val focusManager = LocalFocusManager.current
     var paneHasFocus by remember { mutableStateOf(false) }
     // Full screen (Y, in any section): the rail slides away and the content gets the whole width. Left at the left
@@ -113,17 +119,23 @@ fun TopScreen(
     val shownSection = rememberUpdatedState(current)
     val select = remember {
         SectionSelect({ shownSection.value }) { section ->
-            tracker.lastInPane = null
+            sectionFocus.show(section)
             chosen = section
         }
     }
+    // Also when the script switch put Active in place of a section it doesn't have.
+    SideEffect { sectionFocus.show(current) }
 
     fun go(section: TopSection) = select.select(section)
     fun focusRail() {
         runCatching { railFocus.getValue(current).requestFocus() }
     }
-    fun focusPane() {
-        if (!tracker.returnToPane()) runCatching { pane.requestFocus() }
+    // The shown section's last used control, else its first one (top-left). False when the pane has nothing to focus.
+    fun focusPane(): Boolean = sectionFocus.enter()
+    // A section that is about to be composed: into its content once it is there.
+    fun openAndEnter(section: TopSection) {
+        go(section)
+        focusPaneSoon++
     }
     fun toggleFullscreen() {
         fullscreen = !fullscreen
@@ -148,7 +160,7 @@ fun TopScreen(
     // Another script's controls replace this one's: forget the control focus was on, so Right from the rail doesn't
     // reach for one that is gone.
     LaunchedEffect(profile.id) {
-        tracker.lastInPane = null
+        sectionFocus.forget()
         tracker.rect = null
         chosen = current
     }
@@ -179,7 +191,7 @@ fun TopScreen(
         }
     }
 
-    CompositionLocalProvider(LocalFocusedBounds provides tracker) {
+    CompositionLocalProvider(LocalFocusedBounds provides tracker, LocalFocusKeys provides sectionFocus.keys) {
         Row(
             modifier
                 .fillMaxSize()
@@ -191,11 +203,8 @@ fun TopScreen(
                         Key.ButtonR1, Key.PageDown -> current.nextIn(sections)
                         else -> return@onPreviewKeyEvent false
                     }
-                    if (e.type == KeyEventType.KeyDown) {
-                        go(target)
-                        // With the rail hidden, focus goes into the new section instead.
-                        if (fullscreen) focusPaneSoon++ else runCatching { railFocus.getValue(target).requestFocus() }
-                    }
+                    // Focus stays in the content: the new section's last used control, else its first.
+                    if (e.type == KeyEventType.KeyDown) openAndEnter(target)
                     true
                 }
                 // Y after the focused item had its chance, so a screen could still give Y its own meaning.
@@ -215,13 +224,10 @@ fun TopScreen(
                     sections = sections,
                     focusRequesters = railFocus,
                     onSelect = ::go,
+                    onOpen = ::openAndEnter,
                     // Back to the control last used in this section, else the pane's first control (top-left). A plain
                     // Right move would pick whatever sits level with the rail item, e.g. Tools' last button.
-                    onRight = {
-                        if (!tracker.returnToPane() && runCatching { pane.requestFocus() }.isFailure) {
-                            focusManager.moveFocus(FocusDirection.Right)
-                        }
-                    },
+                    onRight = { if (!focusPane()) focusManager.moveFocus(FocusDirection.Right) },
                     switcher = switcher.active?.takeIf { switcher.visible }?.let { option ->
                         { pillModifier ->
                             ScriptSwitcherPill(
