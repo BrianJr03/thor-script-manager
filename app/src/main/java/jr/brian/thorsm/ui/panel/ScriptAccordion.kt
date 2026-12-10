@@ -39,6 +39,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -60,6 +61,7 @@ import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.tools.focusOrLog
 import jr.brian.thorsm.ui.top.ScriptOption
 import jr.brian.thorsm.ui.top.ScriptSwitcherIntent
 import jr.brian.thorsm.ui.top.ScriptSwitcherUiState
@@ -90,7 +92,7 @@ fun ScriptAccordion(
     fun close(intent: ScriptSwitcherIntent) {
         val refocus = rowsFocused
         onIntent(intent)
-        if (refocus) runCatching { headerFocus.requestFocus() }
+        if (refocus) headerFocus.focusOrLog(TAG)
     }
     BackHandler(enabled = expanded) { close(ScriptSwitcherIntent.Close) }
 
@@ -107,7 +109,7 @@ fun ScriptAccordion(
             detail = detail,
             compact = compact,
             onToggle = { onIntent(ScriptSwitcherIntent.Toggle) },
-            modifier = Modifier.focusRequester(headerFocus),
+            modifier = Modifier.focusRequester(headerFocus).testTag(PanelTags.SCRIPTS),
         )
         AnimatedVisibility(
             visible = expanded,
@@ -153,14 +155,16 @@ private fun AccordionHeader(
         ?: stringResource(R.string.switcher_row_description, name, status)
     val stateText = stringResource(if (expanded) R.string.panel_scripts_expanded else R.string.panel_scripts_collapsed)
     val interaction = if (expandable) {
+        // The description goes inside the focus target, so the header's focus (and focus requests) stay visible to
+        // accessibility services and tests.
         Modifier
+            .focusControl(focused, onToggle)
+            .onTap(onTap = onToggle)
             .clearAndSetSemantics {
                 contentDescription = description
                 stateDescription = stateText
                 role = Role.Button
             }
-            .focusControl(focused, onToggle)
-            .onTap(onTap = onToggle)
     } else {
         Modifier.clearAndSetSemantics { contentDescription = description }
     }
@@ -228,6 +232,7 @@ private fun AccordionRow(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = spacing.listRowHeight)
+                .testTag(PanelTags.script(option.id))
                 // The separator above and the card around it mark the row at rest.
                 .thorFocus(
                     focused.value,
@@ -236,15 +241,15 @@ private fun AccordionRow(
                     selectedFill = colors.accentSoft,
                     restingBorder = Color.Transparent,
                 )
+                // Not focusable while the list closes, so the D-pad can't land on a row that's on its way out.
+                .focusProperties { canFocus = enabled }
+                .focusControl(focused) { if (enabled) onPick() }
+                .onTap(enabled, onPick)
                 .clearAndSetSemantics {
                     contentDescription = description
                     role = Role.Button
                     selected = current
                 }
-                // Not focusable while the list closes, so the D-pad can't land on a row that's on its way out.
-                .focusProperties { canFocus = enabled }
-                .focusControl(focused) { if (enabled) onPick() }
-                .onTap(enabled, onPick)
                 .padding(horizontal = spacing.lg, vertical = spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.md),
@@ -284,6 +289,7 @@ private fun ScriptNameAndVersion(option: ScriptOption, modifier: Modifier = Modi
 }
 
 private const val HALF_TURN = 180f
+private const val TAG = "ScriptAccordion"
 
 internal val PREVIEW_SCRIPTS = listOf(
     ScriptOption("aynramscript", "AynRamScript", running = true, version = "8.6-auto"),

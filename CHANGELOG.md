@@ -7,6 +7,9 @@
 - A button that turns itself off while you're on it, like Check for updates, keeps the controller focus.
 - Dialogs open with the right button selected (Cancel first when the choice can't be undone), and closing one takes you back where you were.
 - Tools and Snapshots: the D-pad lands on the right item while lists load, and Left from the report goes back to the side menu.
+- The bottom screen starts on its first button, or on the script list when nothing is installed yet.
+- Refresh on a script's releases and Reload in Performance are no longer skipped when moving up and down.
+- Code: Left from the explanation under the lines goes back to the side menu.
 - Closing the update or trust prompt takes you back to where you were.
 - Choose apps no longer hangs on "Getting the app list" when root access is denied or canceled; it says why and lets you try again.
 
