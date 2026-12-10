@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -81,12 +82,17 @@ fun ReleaseAlertsCard(
         Text(stringResource(R.string.settings_release_alerts), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
         Text(stringResource(R.string.settings_release_alerts_body, scriptName), style = ThorSmTheme.type.body, color = colors.textSecondary)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            ChoiceChip(stringResource(R.string.value_on), enabled, { onSet(true) })
-            ChoiceChip(stringResource(R.string.value_off), !enabled, { onSet(false) })
+            ChoiceChip(stringResource(R.string.value_on), enabled, { onSet(true) }, Modifier.testTag(SettingsTags.releaseAlerts(true)))
+            ChoiceChip(stringResource(R.string.value_off), !enabled, { onSet(false) }, Modifier.testTag(SettingsTags.releaseAlerts(false)))
         }
         if (blocked) {
             Text(stringResource(R.string.settings_release_alerts_blocked), style = ThorSmTheme.type.body, color = colors.warning)
-            ThorButton(stringResource(R.string.action_open_notification_settings), onOpenNotificationSettings, kind = ButtonKind.Primary)
+            ThorButton(
+                stringResource(R.string.action_open_notification_settings),
+                onOpenNotificationSettings,
+                Modifier.testTag(SettingsTags.OPEN_NOTIFICATION_SETTINGS),
+                kind = ButtonKind.Primary,
+            )
         }
     }
 }

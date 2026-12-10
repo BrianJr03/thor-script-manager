@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.profile.SaveScriptProfile
@@ -57,6 +58,7 @@ fun SettingsScreen(
                         stringResource(R.string.settings_live_poll_value, seconds),
                         state.settings.livePollSeconds == seconds,
                         { onIntent(SettingsIntent.SetLivePoll(seconds)) },
+                        Modifier.testTag(SettingsTags.livePoll(seconds)),
                     )
                 }
             }
@@ -81,10 +83,15 @@ fun SettingsScreen(
                 valueColor = if (snapshot.storageGranted) colors.success else colors.danger,
             )
             if (!snapshot.storageGranted) {
-                ThorButton(stringResource(R.string.storage_grant), onOpenAllFilesSettings, kind = ButtonKind.Primary)
+                ThorButton(
+                    stringResource(R.string.storage_grant),
+                    onOpenAllFilesSettings,
+                    Modifier.testTag(SettingsTags.GRANT_STORAGE),
+                    kind = ButtonKind.Primary,
+                )
             }
             InfoRow(stringResource(R.string.settings_install_folder), state.installRoot)
-            ThorButton(stringResource(R.string.action_refresh), { onIntent(SettingsIntent.Refresh) })
+            ThorButton(stringResource(R.string.action_refresh), { onIntent(SettingsIntent.Refresh) }, Modifier.testTag(SettingsTags.REFRESH))
         }
         AppUpdateCard(updateState, canInstallUpdates, onUpdateIntent)
         InfoCard {
@@ -109,7 +116,7 @@ fun DefaultPackageCard(selected: DefaultPackage, onSelect: (DefaultPackage) -> U
         Text(stringResource(R.string.settings_default_package_body), style = ThorSmTheme.type.body, color = colors.textSecondary)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
             DefaultPackage.entries.forEach { choice ->
-                ChoiceChip(stringResource(choice.labelRes), selected == choice, { onSelect(choice) })
+                ChoiceChip(stringResource(choice.labelRes), selected == choice, { onSelect(choice) }, Modifier.testTag(SettingsTags.defaultPackage(choice)))
             }
         }
     }
@@ -131,8 +138,8 @@ fun SecondDisplayCard(enabled: Boolean, onSet: (Boolean) -> Unit, modifier: Modi
         Text(stringResource(R.string.settings_second_display), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
         Text(stringResource(R.string.settings_second_display_body), style = ThorSmTheme.type.body, color = colors.textSecondary)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            ChoiceChip(stringResource(R.string.value_on), enabled, { onSet(true) })
-            ChoiceChip(stringResource(R.string.value_off), !enabled, { onSet(false) })
+            ChoiceChip(stringResource(R.string.value_on), enabled, { onSet(true) }, Modifier.testTag(SettingsTags.secondDisplay(true)))
+            ChoiceChip(stringResource(R.string.value_off), !enabled, { onSet(false) }, Modifier.testTag(SettingsTags.secondDisplay(false)))
         }
     }
 }
@@ -156,8 +163,8 @@ fun RestartIfStoppedCard(scriptName: String, enabled: Boolean, onSet: (Boolean) 
         Text(stringResource(R.string.settings_restart_if_stopped), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
         Text(stringResource(R.string.settings_restart_if_stopped_body, scriptName), style = ThorSmTheme.type.body, color = colors.textSecondary)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            ChoiceChip(stringResource(R.string.value_on), enabled, { onSet(true) })
-            ChoiceChip(stringResource(R.string.value_off), !enabled, { onSet(false) })
+            ChoiceChip(stringResource(R.string.value_on), enabled, { onSet(true) }, Modifier.testTag(SettingsTags.restartIfStopped(true)))
+            ChoiceChip(stringResource(R.string.value_off), !enabled, { onSet(false) }, Modifier.testTag(SettingsTags.restartIfStopped(false)))
         }
     }
 }

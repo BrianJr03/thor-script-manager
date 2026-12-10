@@ -11,11 +11,15 @@ import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,43 +84,46 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalRightStickScroll provides rightStick) {
                 ThorSmTheme {
-                    val switcher: ScriptSwitcherViewModel = hiltViewModel()
-                    val profile by switcher.activeProfile.collectAsStateWithLifecycle()
-                    val vm = profileViewModel<SettingsViewModel, SettingsViewModel.Factory>(profile.id) { factory, id -> factory.create(id) }
-                    val state by vm.state.collectAsStateWithLifecycle()
-                    val useSecondDisplay by vm.useSecondDisplay.collectAsStateWithLifecycle()
-                    // The panel closes itself when the setting goes off (PanelActivity watches it).
-                    LaunchedEffect(useSecondDisplay) {
-                        if (bottom != null && useSecondDisplay == true) PanelActivity.launch(this@MainActivity, bottom.displayId)
+                    // Test tags double as resource ids, so adb/uiautomator runs can find controls by tag.
+                    Box(Modifier.semantics { testTagsAsResourceId = true }) {
+                        val switcher: ScriptSwitcherViewModel = hiltViewModel()
+                        val profile by switcher.activeProfile.collectAsStateWithLifecycle()
+                        val vm = profileViewModel<SettingsViewModel, SettingsViewModel.Factory>(profile.id) { factory, id -> factory.create(id) }
+                        val state by vm.state.collectAsStateWithLifecycle()
+                        val useSecondDisplay by vm.useSecondDisplay.collectAsStateWithLifecycle()
+                        // The panel closes itself when the setting goes off (PanelActivity watches it).
+                        LaunchedEffect(useSecondDisplay) {
+                            if (bottom != null && useSecondDisplay == true) PanelActivity.launch(this@MainActivity, bottom.displayId)
+                        }
+                        LifecycleResumeEffect(Unit) {
+                            vm.onIntent(SettingsIntent.Refresh)
+                            onPauseOrDispose {}
+                        }
+                        val snapshot = state.snapshot
+                        if (snapshot.loaded && !snapshot.storageGranted) {
+                            StorageGate(
+                                rootAvailable = snapshot.rootAvailable == true,
+                                onGrantWithRoot = { vm.onIntent(SettingsIntent.GrantStorage(packageName)) },
+                                onOpenSettings = ::openAllFilesSettings,
+                            )
+                        } else {
+                            TopScreen(
+                                singleScreen = bottom == null,
+                                hasSecondDisplay = bottom != null,
+                                // Code explains the focused line on the bottom screen; without it, under the code.
+                                inlineExplanation = bottom == null || useSecondDisplay == false,
+                                onOpenAllFilesSettings = ::openAllFilesSettings,
+                                request = request,
+                                onRequestHandled = { request = null },
+                            )
+                        }
+                        // Checks for a newer ThorSM on launch (release builds, at most every few hours) and offers it.
+                        val updates: AppUpdateViewModel = hiltViewModel()
+                        val updateState by updates.state.collectAsStateWithLifecycle()
+                        AppUpdateDialog(updateState, updates::onIntent)
+                        // Whichever section is open: a command from any screen can ask about a version ThorSM didn't install.
+                        TrustPromptRoute()
                     }
-                    LifecycleResumeEffect(Unit) {
-                        vm.onIntent(SettingsIntent.Refresh)
-                        onPauseOrDispose {}
-                    }
-                    val snapshot = state.snapshot
-                    if (snapshot.loaded && !snapshot.storageGranted) {
-                        StorageGate(
-                            rootAvailable = snapshot.rootAvailable == true,
-                            onGrantWithRoot = { vm.onIntent(SettingsIntent.GrantStorage(packageName)) },
-                            onOpenSettings = ::openAllFilesSettings,
-                        )
-                    } else {
-                        TopScreen(
-                            singleScreen = bottom == null,
-                            hasSecondDisplay = bottom != null,
-                            // Code explains the focused line on the bottom screen; without it, under the code.
-                            inlineExplanation = bottom == null || useSecondDisplay == false,
-                            onOpenAllFilesSettings = ::openAllFilesSettings,
-                            request = request,
-                            onRequestHandled = { request = null },
-                        )
-                    }
-                    // Checks for a newer ThorSM on launch (release builds, at most every few hours) and offers it.
-                    val updates: AppUpdateViewModel = hiltViewModel()
-                    val updateState by updates.state.collectAsStateWithLifecycle()
-                    AppUpdateDialog(updateState, updates::onIntent)
-                    // Whichever section is open: a command from any screen can ask about a version ThorSM didn't install.
-                    TrustPromptRoute()
                 }
             }
         }
