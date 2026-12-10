@@ -125,6 +125,36 @@ data class WindowRun(
     val baseline: StatusFile?,
 )
 
+/**
+ * A result that no longer matches whether the script runs: a start that came up while the script has stopped since (from
+ * AynRamScript's menu or notification, say), or a stop while it runs again. Results that say nothing about whether it
+ * runs, like a report, a failure or a list, are never stale.
+ */
+object StaleOutcome {
+    /** AynRamScript 8.7 and 8.8 after their window or menu closed with nothing changed. */
+    private val STILL_RUNNING = Regex("""\bStill running \(pid \d+\)""")
+
+    /** True when the script runs ([running]) the opposite way from what [outcome] says. False while [running] is unknown. */
+    fun isStale(outcome: CommandOutcome, running: Boolean?): Boolean {
+        val claims = claimsRunning(outcome) ?: return false
+        return running != null && running != claims
+    }
+
+    /** Whether [outcome] says the script runs (true) or is stopped (false); null when it says neither. */
+    fun claimsRunning(outcome: CommandOutcome): Boolean? {
+        val status = when (outcome) {
+            is CommandOutcome.Done -> outcome.status
+            is CommandOutcome.Warning -> outcome.status
+            is CommandOutcome.Failed -> return null
+        }
+        return when (outcome.command.kind) {
+            CommandKind.START -> status?.takeIf { it.isRunningState || STILL_RUNNING.containsMatchIn(it.state) }?.let { true }
+            CommandKind.STOP -> false
+            else -> null
+        }
+    }
+}
+
 /** How a command's line in dropcache_status.txt becomes its result. */
 object StatusOutcome {
     /**
@@ -219,6 +249,8 @@ class ScriptRepository(
     }
 
     suspend fun refresh() = refreshLock.withLock {
+        // Only the result shown before the probe can be judged by it; one that came in meanwhile is newer than the probe.
+        val shownBefore = _state.value.lastOutcome
         val granted = folders.hasAccess()
         val rootOk = root.isAvailable()
         val versions = if (granted) folders.scan() else emptyList()
@@ -230,7 +262,16 @@ class ScriptRepository(
         val records = history.records.first()
         val active = resolver.resolve(versions, probe, records)
         _state.update {
-            it.copy(loaded = true, storageGranted = granted, rootAvailable = rootOk, versions = versions, active = active)
+            val stale = it.lastOutcome != null && it.lastOutcome == shownBefore && StaleOutcome.isStale(it.lastOutcome, active.running)
+            if (stale) AppLog.i(TAG) { "dropping the last result: the script ${if (active.running == true) "runs" else "stopped"} since" }
+            it.copy(
+                loaded = true,
+                storageGranted = granted,
+                rootAvailable = rootOk,
+                versions = versions,
+                active = active,
+                lastOutcome = if (stale) null else it.lastOutcome,
+            )
         }
     }
 
