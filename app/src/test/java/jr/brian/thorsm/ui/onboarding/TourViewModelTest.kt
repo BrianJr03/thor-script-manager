@@ -1,36 +1,39 @@
 package jr.brian.thorsm.ui.onboarding
 
+import jr.brian.thorsm.data.settings.InMemoryPreferences
 import jr.brian.thorsm.data.settings.OnboardingStore
-import jr.brian.thorsm.data.settings.TestDataStores
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
-/** The tour's intents, its auto start and the seen flag it saves. */
+/**
+ * The tour's intents, its auto start and the seen flag it saves. The store sits on an in-memory DataStore and Main is
+ * a test dispatcher, so every read and write runs on the test scheduler with no wall-clock waits
+ * (OnboardingStoreTest covers the real file).
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TourViewModelTest {
 
-    @get:Rule
-    val tmp = TemporaryFolder()
-
+    private val dispatcher = StandardTestDispatcher()
     private val open = TourGate(storageReady = true)
 
     @Before
     fun setUp() {
-        // A plain unconfined Main: the store's writes resume on its own threads, which a test scheduler would park.
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        Dispatchers.setMain(dispatcher)
     }
 
     @After
@@ -38,14 +41,17 @@ class TourViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun withVm(autoStart: Boolean = false, seen: Boolean = false, block: suspend (TourViewModel, OnboardingStore) -> Unit) {
-        TestDataStores.use(tmp.newFolder().resolve("onboarding.preferences_pb")) { data, _ ->
-            val store = OnboardingStore(data)
-            if (seen) store.setTourSeen()
-            val vm = TourViewModel(store, autoStart)
-            withTimeout(TIMEOUT_MS) { vm.state.first { it.seen != null } }
-            block(vm, store)
-        }
+    private fun withVm(
+        autoStart: Boolean = false,
+        seen: Boolean = false,
+        block: suspend TestScope.(TourViewModel, OnboardingStore) -> Unit,
+    ) = runTest(dispatcher) {
+        val store = OnboardingStore(InMemoryPreferences())
+        if (seen) store.setTourSeen()
+        val vm = TourViewModel(store, autoStart)
+        advanceUntilIdle()
+        assertNotNull(vm.state.value.seen)
+        block(vm, store)
     }
 
     @Test
@@ -63,7 +69,8 @@ class TourViewModelTest {
         vm.onIntent(TourIntent.Start)
         repeat(TOUR_STEPS.size) { vm.onIntent(TourIntent.Next) }
         assertNull(vm.state.value.stepIndex)
-        assertTrue(withTimeout(TIMEOUT_MS) { store.tourSeen.first { it } })
+        advanceUntilIdle()
+        assertTrue(store.tourSeen.first())
     }
 
     @Test
@@ -71,7 +78,8 @@ class TourViewModelTest {
         vm.onIntent(TourIntent.Start)
         vm.onIntent(TourIntent.Skip)
         assertFalse(vm.state.value.running)
-        assertTrue(withTimeout(TIMEOUT_MS) { store.tourSeen.first { it } })
+        advanceUntilIdle()
+        assertTrue(store.tourSeen.first())
     }
 
     @Test
@@ -79,7 +87,8 @@ class TourViewModelTest {
         vm.onIntent(TourIntent.Start)
         vm.onIntent(TourIntent.Back)
         assertFalse(vm.state.value.running)
-        assertTrue(withTimeout(TIMEOUT_MS) { store.tourSeen.first { it } })
+        advanceUntilIdle()
+        assertTrue(store.tourSeen.first())
     }
 
     @Test
@@ -145,10 +154,7 @@ class TourViewModelTest {
         vm.onIntent(TourIntent.Next)
         vm.onIntent(TourIntent.Skip)
         assertNull(vm.state.value.stepIndex)
+        advanceUntilIdle()
         assertFalse(store.tourSeen.first())
-    }
-
-    private companion object {
-        const val TIMEOUT_MS = 5_000L
     }
 }
