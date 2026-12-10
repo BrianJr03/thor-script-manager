@@ -6,8 +6,9 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import java.io.File
 
@@ -26,11 +27,8 @@ object TestDataStores {
             val store = PreferenceDataStoreFactory.create(migrations = migrations, scope = scope) { file }
             runBlocking { block(store, scope) }
         } finally {
-            scope.cancel()
-            // Let the cancelled store let go of the file before the next open.
-            Thread.sleep(CLOSE_WAIT_MS)
+            // Wait for the store to shut down and let go of the file, so the next open of it never races the close.
+            runBlocking { scope.coroutineContext[Job]?.cancelAndJoin() }
         }
     }
-
-    private const val CLOSE_WAIT_MS = 100L
 }
