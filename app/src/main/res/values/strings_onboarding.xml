@@ -17,7 +17,7 @@
     <string name="tour_switcher_title">Your script</string>
     <string name="tour_switcher_body">ThorSM shows one script at a time, and the dot shows whether it\'s running. Press A here to switch scripts.</string>
     <string name="tour_panel_title">Control panel</string>
-    <string name="tour_panel_body">The bottom screen has a control panel for the active script, with its state and big buttons to start and stop it. With only one screen, it sits on the right.</string>
+    <string name="tour_panel_body">The bottom screen has a control panel for the active script, with its state and big buttons to start and stop it.</string>
     <string name="tour_tools_title">Extras for your script</string>
     <string name="tour_tools_body">Choose which apps or emulators the script watches, browse save snapshots and run its report. What\'s here depends on the script.</string>
     <string name="tour_settings_title">Replay this tour</string>

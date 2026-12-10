@@ -69,8 +69,26 @@ class StatusFileTest {
             "stopped (pid 18342)",
             "report written to /sdcard/Download/AYNRAMSCRIPT/8.6-auto/dropcache_report.txt",
             "window closed, nothing started or changed",
+            // 8.8: "Still running" after the menu is not a start, so the mode comes from dropcache.mode.
+            "menu closed, nothing changed. Still running (pid 4242), plus. Watching com.droiddeck.launcher, autostart off",
+            "menu closed, nothing changed. Not running: press Start to start it.",
+            "stopped. Tap the notification to start again.",
+            "the menu could not open, nothing changed",
             "start failed: the running copy (pid 18342) did not stop. Reboot and try again.",
         ).forEach { state -> assertNull(state, StatusFile(null, state, null, "").mode) }
+    }
+
+    @Test
+    fun `parses an 8_8 standby status`() {
+        val status = StatusFile.parse(
+            "AYNRAMSCRIPT\n2026-12-10 10:02:00  stopped. Tap the notification to start again.\nautostart: off\n\n" +
+                "Last lines of the log:\n12-10 10:02:00 stopped (pid 4242)\n",
+        )!!
+        assertEquals(LocalDateTime.of(2026, 12, 10, 10, 2), status.time)
+        assertFalse(status.isRunningState)
+        assertEquals("stopped. Tap the notification to start again.", status.state)
+        assertEquals(false, status.autostart)
+        assertEquals("12-10 10:02:00 stopped (pid 4242)", status.logTail)
     }
 
     @Test
