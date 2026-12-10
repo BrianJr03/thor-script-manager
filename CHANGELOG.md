@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- The control you're on is easier to see and looks the same everywhere, and a selected choice still shows clearly when you're on it.
+
 ## [1.5.0] - 2026-12-09
 
 ### Added

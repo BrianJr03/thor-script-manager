@@ -42,6 +42,8 @@ data class ThorSmSpacing(
     /** Max width of the bottom panel's memory graph and of its buttons under it. */
     val panelGraphMaxWidth: Dp = 520.dp,
     val focusRing: Dp = 2.dp,
+    /** Band in [ThorSmColors.focusGap] just inside a focus ring, so the ring stands apart from any fill. */
+    val focusGap: Dp = 2.dp,
     val border: Dp = 1.dp,
     val chartHeight: Dp = 140.dp,
     val sparklineHeight: Dp = 56.dp,

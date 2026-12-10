@@ -1,10 +1,6 @@
 package jr.brian.thorsm.ui.components
 
 import android.content.res.Configuration
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -29,8 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -59,6 +53,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
+import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -90,7 +85,6 @@ fun ThorTextField(
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
     val type = ThorSmTheme.type
-    val motion = ThorSmTheme.motion
     val focused = focusState()
     var editing by remember { mutableStateOf(false) }
     val outer = remember { FocusRequester() }
@@ -115,22 +109,6 @@ fun ThorTextField(
     }
     ImeClosedEffect(editing) { stopEditing() }
 
-    val fill by animateColorAsState(
-        targetValue = if (active) colors.accentSoft else colors.surfaceHigh,
-        animationSpec = motion.quick(),
-        label = "textFieldFill",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            editing -> colors.accent
-            active -> colors.focusRing
-            isError -> colors.danger
-            else -> colors.border
-        },
-        animationSpec = motion.quick(),
-        label = "textFieldBorder",
-    )
-    val scale by animateFloatAsState(if (focused.value && enabled) motion.focusScale else 1f, motion.quick(), label = "textFieldScale")
     val textStyle = when (kind) {
         TextFieldKind.SingleLine -> type.body
         TextFieldKind.Path -> type.mono
@@ -145,14 +123,16 @@ fun ThorTextField(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .scale(scale)
                 .heightIn(min = spacing.touchTarget)
-                .clip(shape)
-                .background(fill)
-                .border(
-                    width = if (active || isError) spacing.focusRing else spacing.border,
-                    color = borderColor,
+                .thorFocus(
+                    focused = active,
                     shape = shape,
+                    lift = true,
+                    fill = colors.surfaceHigh,
+                    focusedFill = colors.accentSoft,
+                    restingBorder = if (isError) colors.danger else colors.border,
+                    restingBorderWidth = if (isError) spacing.focusRing else spacing.border,
+                    ring = if (editing) colors.accent else colors.focusRing,
                 )
                 .focusRequester(outer)
                 .focusProperties { canFocus = enabled }

@@ -38,6 +38,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -55,6 +56,7 @@ import jr.brian.thorsm.ui.components.runningLabel
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
+import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -166,8 +168,8 @@ private fun AccordionHeader(
         modifier
             .fillMaxWidth()
             .heightIn(min = spacing.listRowHeight)
-            .background(if (focused.value) colors.accentSoft else colors.surface)
-            .then(if (focused.value) Modifier.border(spacing.focusRing, colors.focusRing, ThorSmTheme.shapes.card) else Modifier)
+            // The card around it draws the resting border.
+            .thorFocus(focused.value, ThorSmTheme.shapes.card, restingBorder = Color.Transparent)
             .then(interaction)
             .padding(horizontal = spacing.lg, vertical = spacing.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -226,9 +228,14 @@ private fun AccordionRow(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = spacing.listRowHeight)
-                .clip(shape)
-                .background(if (current || focused.value) colors.accentSoft else colors.surface)
-                .then(if (focused.value) Modifier.border(spacing.focusRing, colors.focusRing, shape) else Modifier)
+                // The separator above and the card around it mark the row at rest.
+                .thorFocus(
+                    focused.value,
+                    shape,
+                    selected = current,
+                    selectedFill = colors.accentSoft,
+                    restingBorder = Color.Transparent,
+                )
                 .clearAndSetSemantics {
                     contentDescription = description
                     role = Role.Button

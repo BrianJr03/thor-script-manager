@@ -37,6 +37,11 @@ data class ThorSmColors(
     /** Colors for vertical event markers on charts, in order. Same contrast rule as [seriesPalette]. */
     val markerPalette: List<Color>,
     val focusRing: Color,
+    /**
+     * Drawn as a thin band just inside [focusRing], so the ring reads on any fill, even [accent] (a selected chip):
+     * dark ink under the light ring in dark mode, white under the dark ring in light mode.
+     */
+    val focusGap: Color,
     val isDark: Boolean,
 ) {
     /** File cache series (AynRamScript). */
@@ -105,6 +110,7 @@ data class ThorSmColors(
                 Color(0xFFF5C542),
             ),
             focusRing = Color(0xFFF1F2F6),
+            focusGap = DarkInk,
             isDark = true,
         )
 
@@ -143,6 +149,7 @@ data class ThorSmColors(
                 Color(0xFF8C6A00),
             ),
             focusRing = Color(0xFF1A1B20),
+            focusGap = Color.White,
             isDark = false,
         )
     }

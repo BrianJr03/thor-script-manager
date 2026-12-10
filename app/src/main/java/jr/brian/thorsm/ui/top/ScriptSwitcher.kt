@@ -23,7 +23,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
@@ -43,6 +42,7 @@ import jr.brian.thorsm.ui.components.runningLabel
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
+import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -70,13 +70,7 @@ fun ScriptSwitcherPill(
         modifier
             .fillMaxWidth()
             .heightIn(min = spacing.railSwitcherHeight)
-            .clip(shape)
-            .background(if (focused.value) colors.accentSoft else colors.surface)
-            .border(
-                width = if (focused.value) spacing.focusRing else spacing.border,
-                color = if (focused.value) colors.focusRing else colors.border,
-                shape = shape,
-            )
+            .thorFocus(focused.value, shape)
             .clearAndSetSemantics {
                 contentDescription = description
                 role = Role.Button
@@ -177,16 +171,12 @@ private fun ScriptRow(option: ScriptOption, current: Boolean, onSelect: () -> Un
         modifier
             .fillMaxWidth()
             .heightIn(min = spacing.listRowHeight)
-            .clip(shape)
-            .background(if (current) colors.accentSoft else colors.surface)
-            .border(
-                width = if (focused.value) spacing.focusRing else spacing.border,
-                color = when {
-                    focused.value -> colors.focusRing
-                    current -> colors.accent
-                    else -> colors.border
-                },
-                shape = shape,
+            .thorFocus(
+                focused.value,
+                shape,
+                selected = current,
+                selectedFill = colors.accentSoft,
+                restingBorder = if (current) colors.accent else colors.border,
             )
             .clearAndSetSemantics {
                 contentDescription = description
