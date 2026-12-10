@@ -182,7 +182,10 @@ private fun EmulatorGamesChip(emulator: WatchedEmulator, games: GamesOverview, o
     ) {
         AppIcon(emulator.packageName)
         Column {
-            Text(emulatorName(emulator), style = ThorSmTheme.type.body, color = colors.textPrimary)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                Text(emulatorName(emulator), style = ThorSmTheme.type.body, color = colors.textPrimary)
+                if (games.states[emulator.id]?.pc == true) PcPill()
+            }
             ChipGamesStatus(emulator, games, prompt)
         }
     }
@@ -317,7 +320,7 @@ fun EmulatorsPickerPane(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
                         EmulatorRow(
                             emulator, checked = emulator.id in picker.selected, onToggle = toggle,
-                            modifier = rowFocus.weight(1f), onGames = openGames,
+                            modifier = rowFocus.weight(1f), onGames = openGames, pc = games.states[emulator.id]?.pc == true,
                         )
                         ThorButton(
                             gamesButtonLabel(emulator, games), openGames, Modifier.testTag(ToolsTags.emulatorGames(emulator.id)),
@@ -373,7 +376,7 @@ private fun PickerNotes(picker: EmulatorsPicker) {
 
 /**
  * One emulator in the picker: its checkbox, icon, name (or id) and package, and a tag when it isn't installed. A
- * toggles it; X opens its games ([onGames]) when there's a games choice.
+ * toggles it; X opens its games ([onGames]) when there's a games choice. [pc] marks one that runs PC games.
  */
 @Composable
 fun EmulatorRow(
@@ -382,6 +385,7 @@ fun EmulatorRow(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     onGames: (() -> Unit)? = null,
+    pc: Boolean = false,
 ) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
@@ -399,9 +403,16 @@ fun EmulatorRow(
                 Text(emulatorName(emulator), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
                 Text(emulator.packageName, style = ThorSmTheme.type.mono, color = colors.textTertiary)
             }
+            if (pc) PcPill()
             if (!emulator.installed) StatusPill(stringResource(R.string.emulators_not_installed), colors.textSecondary)
         }
     }
+}
+
+/** Marks an emulator that runs PC games (GameHub Lite, GameNative). */
+@Composable
+private fun PcPill() {
+    StatusPill(stringResource(R.string.games_pc), ThorSmTheme.colors.accent)
 }
 
 /** The emulator's name, with its id after it when another emulator in the list has the same name. */

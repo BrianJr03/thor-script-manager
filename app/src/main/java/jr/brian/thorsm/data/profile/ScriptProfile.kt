@@ -173,8 +173,9 @@ data class WatchListSpec(
  * The games choice: the [commandId] list command writes every watch-list item's games to its output file, and a
  * `<keyPrefix><id>="key1|key2"` line in the settings file picks the ones the script backs up. Without the line nothing
  * of that item is backed up. [sharedKey] is the unit that holds an item's shared system data rather than one game.
+ * [pcEmulators] are the items that run Windows PC games in Wine containers, whose games are grouped by container.
  */
-data class GamesSpec(val commandId: String, val keyPrefix: String, val sharedKey: String)
+data class GamesSpec(val commandId: String, val keyPrefix: String, val sharedKey: String, val pcEmulators: Set<String> = emptySet())
 
 /**
  * The snapshots a script keeps: the [listCommandId] list command writes one line per snapshot to its output file, and

@@ -1,0 +1,79 @@
+package jr.brian.thorsm.ui.tools
+
+import jr.brian.thorsm.data.games.PcLocation
+
+/**
+ * Folders whose name says which engine or publisher made the game, not which game it is (`AppData/Roaming/RenPy`), so
+ * a game named after one gets the Guessed pill. Goldberg and GSE saves are named by the game's own subfolder instead.
+ */
+private val GUESSED_FOLDERS = setOf("godot", "renpy", "gse saves", "goldberg socialclub emu saves", "rockstar games")
+
+private const val PATH_SEPARATOR = '/'
+
+/** The last folder of [location]'s path: what a PC game is called until it has a better name. */
+fun folderName(location: PcLocation): String = location.path.trimEnd(PATH_SEPARATOR).substringAfterLast(PATH_SEPARATOR)
+
+/** [location]'s folder is an engine's or a publisher's, so the name ThorSM shows for it is a guess. */
+fun isGuessedFolder(location: PcLocation): Boolean = folderName(location).lowercase() in GUESSED_FOLDERS
+
+/** One line of the games picker's list: a container's header, or a game. */
+sealed interface PickerItem {
+    /** The list key: a game's key, or for a header one no game key can have (it holds a NUL). */
+    val key: String
+
+    data class Header(val group: ContainerGroup) : PickerItem {
+        override val key: String get() = "\u0000container:${group.id}"
+    }
+
+    data class Game(val row: GameRow) : PickerItem {
+        override val key: String get() = row.key
+    }
+}
+
+/**
+ * The games of one container with two or more of them ([id] is the container), or of every one-game container
+ * together ([own]). [keys] are all of its games, shown or not: A on the header ticks or unticks them all.
+ */
+data class ContainerGroup(val id: String, val keys: List<String>) {
+    val own: Boolean get() = id == OWN_CONTAINERS
+
+    companion object {
+        /** The id of the group of one-game containers; never a container id (those hold no NUL). */
+        const val OWN_CONTAINERS = "\u0000own"
+    }
+}
+
+/**
+ * The picker's list for the [shown] rows (filtered and searched), grouped by container the way [all] the emulator's
+ * rows are. A container with two or more games gets a header over its games, and the one-game containers share an "Own
+ * containers" header after them. With no container holding two games, or only one container, it's a flat list with
+ * no headers. Rows without a container come first. Headers with nothing shown under them are left out.
+ */
+fun pickerItems(shown: List<GameRow>, all: List<GameRow>): List<PickerItem> {
+    val byContainer = all.filter { it.container != null }.groupBy { it.container!! }
+    val grouped = byContainer.filterValues { it.size > 1 }.keys
+    if (grouped.isEmpty() || byContainer.size < 2) return shown.map(PickerItem::Game)
+    val items = shown.filter { it.container == null }.mapTo(mutableListOf<PickerItem>(), PickerItem::Game)
+    grouped.sortedWith(CONTAINER_ORDER).forEach { id ->
+        val rows = shown.filter { it.container == id }
+        if (rows.isNotEmpty()) {
+            items += PickerItem.Header(ContainerGroup(id, byContainer.getValue(id).map { it.key }))
+            rows.mapTo(items, PickerItem::Game)
+        }
+    }
+    val singles = all.filter { it.container != null && it.container !in grouped }
+    val shownSingles = shown.filter { it.container != null && it.container !in grouped }
+        .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+    if (shownSingles.isNotEmpty()) {
+        items += PickerItem.Header(ContainerGroup(ContainerGroup.OWN_CONTAINERS, singles.map { it.key }))
+        shownSingles.mapTo(items, PickerItem::Game)
+    }
+    return items
+}
+
+/** `containers/0` .. `containers/4`, then other kinds of id, each kind by its number (`virtual_containers/2551`). */
+private val CONTAINER_ORDER = compareBy<String>(
+    { it.substringBeforeLast(PATH_SEPARATOR) },
+    { it.substringAfterLast(PATH_SEPARATOR).toLongOrNull() ?: Long.MAX_VALUE },
+    { it },
+)

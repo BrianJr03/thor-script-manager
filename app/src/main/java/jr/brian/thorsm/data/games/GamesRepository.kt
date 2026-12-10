@@ -27,6 +27,8 @@ data class GamesSnapshot(
      */
     val chosen: Map<String, List<String>?>,
     val seen: Map<String, Set<String>>,
+    /** The emulators that run PC games, grouped by container ([GamesSpec.pcEmulators]). */
+    val pcEmulators: Set<String> = emptySet(),
 )
 
 /** A refresh of the games list: what could be read, and why the list couldn't be made again (null when it was). */
@@ -65,7 +67,7 @@ class GamesRepository(
     suspend fun read(folder: String, named: Boolean = true): GamesSnapshot {
         val list = readList(folder, named)
         val emulators = (folders.watchList(folder)?.items?.map { it.id }.orEmpty() + list?.emulators.orEmpty()).distinct()
-        return GamesSnapshot(list, chosen(folder, emulators), seen.seen(emulators))
+        return GamesSnapshot(list, chosen(folder, emulators), seen.seen(emulators), spec.pcEmulators)
     }
 
     /** [snapshot] with its choices and seen games read again, after a save; the list itself is kept. */

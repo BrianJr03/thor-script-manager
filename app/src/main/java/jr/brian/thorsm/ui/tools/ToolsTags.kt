@@ -49,4 +49,7 @@ object ToolsTags {
 
     /** A game in the games picker. */
     fun game(key: String): String = "$ROW.game_$key"
+
+    /** A container's header in the games picker ([ContainerGroup.id]). */
+    fun container(id: String): String = "$ROW.container_$id"
 }

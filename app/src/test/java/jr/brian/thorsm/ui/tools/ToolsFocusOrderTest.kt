@@ -220,6 +220,62 @@ class ToolsFocusOrderTest {
         assertEquals(1, left)
     }
 
+    // Games picker with PC containers: Shared 1 (3 games), then Own containers (2).
+
+    private val sharedHeader = ToolsTags.container("containers/0")
+    private val ownHeader = ToolsTags.container(ContainerGroup.OWN_CONTAINERS)
+
+    private fun showPcPicker(onIntent: (ToolsIntent) -> Unit = {}) {
+        kit.setContent { GamesPickerPane(GamesPickerView(GamesPicker(PreviewGames.pcEmulator), PreviewGames.pcState), onIntent = onIntent, onLeaveLeft = {}) }
+    }
+
+    @Test
+    fun pcGamesPickerDownVisitsHeadersAndGamesInOrder() {
+        showPcPicker()
+        val rows = PreviewGames.pcRows
+        val expected = listOf(sharedHeader) + rows.take(3).map { ToolsTags.game(it.key) } +
+            ownHeader + rows.drop(3).sortedBy { it.label }.map { ToolsTags.game(it.key) }
+
+        assertEquals(expected, kit.walk(Key.DirectionDown))
+    }
+
+    @Test
+    fun pcGamesPickerTriggersJumpBetweenContainerHeaders() {
+        showPcPicker()
+        assertEquals(sharedHeader, kit.focused())
+
+        kit.press(Key.ButtonR2)
+        assertEquals(ownHeader, kit.focused())
+
+        kit.press(Key.ButtonL2)
+        assertEquals(sharedHeader, kit.focused())
+
+        kit.focusTag(ToolsTags.game(PreviewGames.pcRows[1].key))
+        kit.press(Key.ButtonR2)
+        assertEquals(ownHeader, kit.focused())
+    }
+
+    @Test
+    fun aOnAContainerHeaderTogglesItsWholeContainer() {
+        val intents = mutableListOf<ToolsIntent>()
+        showPcPicker { intents += it }
+        kit.focusTag(sharedHeader)
+
+        kit.press(Key.ButtonA)
+
+        val keys = PreviewGames.pcRows.take(3).map { it.key }
+        assertEquals(listOf<ToolsIntent>(ToolsIntent.ToggleContainer(keys)), intents.filterIsInstance<ToolsIntent.ToggleContainer>())
+    }
+
+    @Test
+    fun gameNativeHasNoContainerHeaders() {
+        kit.setContent {
+            GamesPickerPane(GamesPickerView(GamesPicker(PreviewGames.gameNativeEmulator), PreviewGames.gameNativeState), onIntent = {}, onLeaveLeft = {})
+        }
+
+        assertEquals(PreviewGames.gameNativeState.rows.map { ToolsTags.game(it.key) }, kit.walk(Key.DirectionDown))
+    }
+
     // Report viewer
 
     @Test

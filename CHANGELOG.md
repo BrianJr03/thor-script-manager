@@ -4,6 +4,7 @@
 
 ### Added
 - SaveScript: choose the size limit per PC game and whether games with Steam Cloud are backed up, in Settings (PC save backups).
+- Pick which PC games' saves are backed up (GameHub Lite and GameNative), grouped by container.
 
 ## [1.6.0] - 2026-12-10
 

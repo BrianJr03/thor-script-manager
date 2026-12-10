@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.games.GameKind
+import jr.brian.thorsm.data.games.containerLabel
 import jr.brian.thorsm.ui.BYTES_PER_KB
 import jr.brian.thorsm.ui.PreviewData
 import jr.brian.thorsm.ui.focus.focusControl
@@ -99,26 +100,83 @@ fun GameRowItem(
             }
         }
         GamePills(row, showNew)
-        Text(formatBytes(row.bytes), style = ThorSmTheme.type.label, color = colors.textSecondary)
+        if (!row.gone) Text(formatBytes(row.bytes), style = ThorSmTheme.type.label, color = colors.textSecondary)
     }
 }
+
+/**
+ * A container's header in the picker: its name and how many of its [gameCount] games are ticked. Focusable; A or a
+ * tap ticks every game in it, or unticks them all when they all are ([onToggle]). Left goes back to the rail.
+ */
+@Composable
+fun ContainerHeader(
+    label: String,
+    gameCount: Int,
+    tickedCount: Int,
+    onToggle: () -> Unit,
+    onFocused: () -> Unit,
+    onLeaveLeft: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = ThorSmTheme.colors
+    val spacing = ThorSmTheme.spacing
+    val focused = focusState()
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = spacing.touchTarget)
+            .thorFocus(focused.value, ThorSmTheme.shapes.control, restingBorder = colors.border)
+            .onFocusChanged { if (it.isFocused) onFocused() }
+            .onKeyEvent { e ->
+                if (e.key == Key.DirectionLeft && e.type == KeyEventType.KeyDown) {
+                    onLeaveLeft()
+                    true
+                } else {
+                    false
+                }
+            }
+            .focusControl(focused, onToggle)
+            .onTap(onTap = onToggle)
+            .padding(horizontal = spacing.md, vertical = spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.games_container_header, label, tickedCount, gameCount),
+            style = ThorSmTheme.type.label,
+            color = colors.textSecondary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** What a container header says: its short name, or Own containers for the group of one-game containers. */
+@Composable
+fun containerHeaderLabel(group: ContainerGroup): String =
+    if (group.own) stringResource(R.string.games_container_own) else containerLabel(group.id).resolve()
 
 /** The row's title: Shared system data, the game's name, or its id in monospace when it has no name. */
 @Composable
 private fun GameName(row: GameRow) {
     val subtitle = ThorSmTheme.type.subtitle
     val style = if (row.shared || row.name != null) subtitle else subtitle.copy(fontFamily = ThorSmTheme.type.mono.fontFamily)
-    Text(gameTitle(row), style = style, color = ThorSmTheme.colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val color = if (row.gone) ThorSmTheme.colors.textTertiary else ThorSmTheme.colors.textPrimary
+    Text(gameTitle(row), style = style, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
 /** What screens call the unit: Shared system data, its name, or its id. */
 @Composable
 fun gameTitle(row: GameRow): String = if (row.shared) stringResource(R.string.games_shared) else row.label
 
-/** "Played Dec 7, 2026", with the id after it when the title is a name; null when the time isn't known. */
+/**
+ * "Played Dec 7, 2026", with the id after it when the title is a name, or a PC game's container instead ("Played
+ * Dec 7, 2026 · Shared 1"); null when the time isn't known and there's no container to name.
+ */
 @Composable
 private fun secondLine(row: GameRow): String? {
-    val played = playedDate(row) ?: return null
+    val container = row.container?.let { containerLabel(it).resolve() }
+    val played = playedDate(row) ?: return container
+    if (container != null) return stringResource(R.string.games_played_with_container, played, container)
     return if (row.name != null && !row.shared) {
         stringResource(R.string.games_played_with_key, played, row.key)
     } else {
@@ -178,6 +236,53 @@ internal object PreviewGames {
 
     val state = GamesState("ppsspp", rows, noChoiceYet = false, listed = true, listedAtMillis = NOW_MS)
     val emulator = PreviewData.emulators[2]
+
+    private const val GAMEHUB = "/data/data/gamehub.lite/files/usr/home"
+
+    /** GameHub Lite: three games in shared container 1, two in their own containers (one of them gone). */
+    val pcRows = listOf(
+        pcRow("containers/0", "Saved Games/Hollow Knight", "Hollow Knight", 18_432, 3, ticked = true),
+        pcRow("containers/0", "AppData/Roaming/Balatro", "Balatro", 1_048_576, 1, ticked = true),
+        pcRow("containers/0", "AppData/Roaming/Godot", "Godot", 90_112, 6, ticked = false, guessed = true),
+        pcRow("virtual_containers/95662", "Documents/My Games/Watch_Dogs 2", "Watch_Dogs 2", 12_582_912, 9, ticked = true),
+        pcRow("virtual_containers/2551", "AppData/Local/Rockstar Games", "Rockstar Games", 0, 0, ticked = true, guessed = true)
+            .copy(path = "", playedAtMillis = 0, gone = true),
+    )
+    val pcState = GamesState("gamehub_lite", pc = true, rows = pcRows, noChoiceYet = false, listed = true, listedAtMillis = NOW_MS)
+    val pcEmulator = WatchedEmulator("gamehub_lite", "gamehub.lite", "GameHub Lite")
+
+    /** GameNative: every game has a container of its own, so the list is flat. */
+    val gameNativeState = GamesState(
+        "gamenative",
+        pc = true,
+        rows = listOf(
+            pcRow("xuser-STEAM_2379780", "AppData/Roaming/Balatro", "Balatro", 27_648, 2, ticked = true),
+            pcRow("xuser-CUSTOM_GAME_3", "Documents/My Games/Watch_Dogs 2", "Watch_Dogs 2", 68_608, 12, ticked = false),
+        ),
+        noChoiceYet = false,
+        listed = true,
+        listedAtMillis = NOW_MS,
+    )
+    val gameNativeEmulator = WatchedEmulator("gamenative", "app.gamenative", "GameNative")
+
+    private fun pcRow(container: String, path: String, name: String, bytes: Long, daysAgo: Int, ticked: Boolean, guessed: Boolean = false) =
+        GameRow(
+            "$container:$path", GameKind.PC, name, bytes, NOW_MS - daysAgo * DAY_MS, "$GAMEHUB/$container/drive_c/users/steamuser/$path",
+            new = false, ticked = ticked, container = container, guessed = guessed,
+        )
+}
+
+@ThemePreviews
+@Composable
+private fun ContainerHeaderPreview() {
+    PreviewSurface {
+        Column(verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xs)) {
+            ContainerHeader("Shared 1", gameCount = 3, tickedCount = 2, onToggle = {}, onFocused = {}, onLeaveLeft = {})
+            PreviewGames.pcRows.forEach { row ->
+                GameRowItem(row, row.ticked, showNew = true, twoLines = true, onToggle = {}, onFocused = {}, onLeaveLeft = {})
+            }
+        }
+    }
 }
 
 @ThemePreviews

@@ -4,6 +4,7 @@ import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.games.EmulatorScan
 import jr.brian.thorsm.data.games.GameKind
 import jr.brian.thorsm.data.games.GamesSnapshot
+import jr.brian.thorsm.data.games.PcLocation
 
 /** One thing SaveScript can back up for an emulator (a game, its shared data or a memory card), as screens show it. */
 data class GameRow(
@@ -21,6 +22,12 @@ data class GameRow(
     val new: Boolean,
     /** In the saved games line, so SaveScript backs it up. */
     val ticked: Boolean,
+    /** The Wine container a PC game's saves are in ([PcLocation.container]); null for every other kind. */
+    val container: String? = null,
+    /** Its name is a folder that doesn't say which game it is (an engine's or a publisher's, like RenPy). */
+    val guessed: Boolean = false,
+    /** In the saved games line but no longer in the list: its container (or save folder) is gone for now. */
+    val gone: Boolean = false,
 ) {
     val label: String get() = name ?: key
 
@@ -45,6 +52,8 @@ data class GamesState(
     val loading: Boolean = false,
     val saving: Boolean = false,
     val error: UiText? = null,
+    /** The emulator runs PC games in Wine containers (the profile's PC emulators): rows are grouped by container. */
+    val pc: Boolean = false,
 ) {
     val total: Int get() = rows.size
     val tickedCount: Int get() = rows.count { it.ticked }
@@ -66,7 +75,10 @@ data class GamesState(
 fun GamesSnapshot.states(): Map<String, GamesState> = chosen.mapValues { (emulator, keys) ->
     val seenKeys = seen[emulator].orEmpty()
     val ticked = keys.orEmpty().toSet()
-    val rows = list?.unitsOf(emulator).orEmpty().map { unit ->
+    val pc = emulator in pcEmulators
+    val units = list?.unitsOf(emulator).orEmpty()
+    val rows = units.map { unit ->
+        val location = unit.pcLocation
         GameRow(
             key = unit.key,
             kind = unit.kind,
@@ -76,11 +88,17 @@ fun GamesSnapshot.states(): Map<String, GamesState> = chosen.mapValues { (emulat
             path = unit.path,
             new = unit.key !in seenKeys,
             ticked = unit.key in ticked,
+            container = location?.container,
+            guessed = location?.let(::isGuessedFolder) == true,
         )
     }
+    // A PC game whose container is gone stays in the list, so it can still be unticked.
+    val listed = units.mapTo(HashSet()) { it.key }
+    val gone = if (!pc || list == null) emptyList() else keys.orEmpty().filter { it !in listed }.mapNotNull(::goneRow)
     GamesState(
         emulator = emulator,
-        rows = rows.sortedWith(ROW_ORDER),
+        pc = pc,
+        rows = rows.sortedWith(ROW_ORDER) + gone,
         noChoiceYet = keys == null,
         listed = list != null,
         listedAtMillis = list?.time?.times(MILLIS_PER_SECOND),
@@ -93,3 +111,21 @@ private const val MILLIS_PER_SECOND = 1_000L
 private val ROW_ORDER = compareByDescending<GameRow> { it.new }
     .thenByDescending { it.playedAtMillis }
     .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }
+
+/** A ticked PC game the list no longer has: named by its folder, with no size or time. Null for a key that isn't one. */
+private fun goneRow(key: String): GameRow? {
+    val location = PcLocation.of(key) ?: return null
+    return GameRow(
+        key = key,
+        kind = GameKind.PC,
+        name = folderName(location),
+        bytes = 0,
+        playedAtMillis = 0,
+        path = "",
+        new = false,
+        ticked = true,
+        container = location.container,
+        guessed = isGuessedFolder(location),
+        gone = true,
+    )
+}
