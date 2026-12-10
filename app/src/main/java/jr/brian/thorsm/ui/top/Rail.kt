@@ -33,6 +33,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.ui.focus.PaddedBringIntoView
 import jr.brian.thorsm.ui.focus.focusControl
@@ -45,11 +46,11 @@ import jr.brian.thorsm.ui.theme.ThorSmTheme
 
 /**
  * The left rail of the top screen: [sections] (the ones the selected script supports), with the script [switcher] above
- * them when there is more than one script. D-pad Up/Down on the rail moves to the next section and opens it right
- * away, no A press needed. Only those key presses open sections: focus that lands on an item by itself (Android gives
- * the first item focus when the focused control disappears) must not switch away. The switcher isn't a section: Up
- * from the first section focuses it without opening anything, and Down from it goes back to the first section.
- * D-pad Right goes into the content pane via [onRight]. The switcher stays put while the sections scroll under it, so
+ * them when there is more than one script. D-pad Up/Down on the rail only moves focus; nothing opens on the way. A on an
+ * item opens its section and goes into its content ([onOpen]); a tap opens it ([onSelect]). Focus that lands on an
+ * item by itself (Android gives the first item focus when the focused control disappears) never switches either. The
+ * switcher isn't a section: Up from the first section focuses it, and Down from it goes back to the first section.
+ * D-pad Right goes into the shown section's content via [onRight]. The switcher stays put while the sections scroll under it, so
  * every section can be reached on a short screen or at a large font size; a focused section scrolls into view.
  */
 @Composable
@@ -60,6 +61,7 @@ fun Rail(
     onSelect: (TopSection) -> Unit,
     onRight: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpen: (TopSection) -> Unit = onSelect,
     switcher: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val colors = ThorSmTheme.colors
@@ -92,7 +94,6 @@ fun Rail(
                 val target = sections.getOrNull(from + step)
                 if ((switcherFocused || focusedIndex >= 0) && target != null) {
                     runCatching { focusRequesters[target]?.requestFocus() }
-                    onSelect(target)
                 }
                 true
             }
@@ -118,7 +119,9 @@ fun Rail(
                         section = section,
                         selected = section == current,
                         onSelect = { onSelect(section) },
+                        onOpen = { onOpen(section) },
                         modifier = (focusRequesters[section]?.let { Modifier.focusRequester(it) } ?: Modifier)
+                            .testTag(RailTags.item(section))
                             .onFocusChanged { if (it.isFocused) focusedIndex = index else if (focusedIndex == index) focusedIndex = -1 },
                     )
                 }
@@ -128,7 +131,13 @@ fun Rail(
 }
 
 @Composable
-private fun RailItem(section: TopSection, selected: Boolean, onSelect: () -> Unit, modifier: Modifier = Modifier) {
+private fun RailItem(
+    section: TopSection,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
     val focused = focusState()
@@ -144,7 +153,7 @@ private fun RailItem(section: TopSection, selected: Boolean, onSelect: () -> Uni
                 color = if (focused.value) colors.focusRing else if (selected) colors.accent else colors.rail,
                 shape = shape,
             )
-            .focusControl(focused, onSelect)
+            .focusControl(focused, onOpen)
             .onTap(onTap = onSelect)
             // The 48dp minimum height keeps the touch target; the tight padding only matters at large font sizes.
             .padding(horizontal = spacing.md, vertical = spacing.xs),
