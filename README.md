@@ -188,7 +188,7 @@ open. Commands: `dropcache_ctl.sh start plus|start|stop|report|apps|autostart on
   `/data/local/tmp/dropcache.mode`, else the status line, else the last start in the run history.
 - **Start without the menu.** From 8.8, `start [plus] nowindow` (or `WINDOW=off` in dropcache.conf) skips the menu
   and starts with the apps and autostart already saved. **Settings > Start without the menu** shows once an installed
-  version's `dropcache_ctl.sh` takes `nowindow`; turned on, every start ThorSM runs with root on such a version passes
+  version's `dropcache_ctl.sh` takes `nowindow`. It's on by default: every start ThorSM runs with root on such a version passes
   it and returns at once instead of waiting for the menu. Older versions start as before.
 - **Notification.** From 8.8 the script shows a notification while it runs (tap for the menu, swipe to close the
   script). **Settings > Notification** shows when the target version's `dropcache_body.sh` has a `NOTIFY=` line; Off

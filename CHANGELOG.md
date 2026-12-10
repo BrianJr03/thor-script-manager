@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- Start AynRamScript 8.8 or later without its menu: turn it on in Settings.
+- AynRamScript 8.8 or later starts without its menu; turn the menu back on in Settings (Start without the menu).
 - Turn AynRamScript's notification on or off in Settings (8.8 or later).
 
 ## [1.6.0] - 2026-12-10

@@ -18,7 +18,7 @@ import jr.brian.thorsm.ui.theme.ThorSmTheme
 
 /**
  * On/Off for starting [scriptName] without its own menu window. Only shown when an installed version can
- * ([ScriptOptions.skipMenu]). Off by default.
+ * ([ScriptOptions.skipMenu]). On by default.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
