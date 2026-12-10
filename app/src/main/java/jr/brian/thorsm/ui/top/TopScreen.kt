@@ -88,6 +88,9 @@ import jr.brian.thorsm.ui.update.AppUpdateViewModel
  * While the onboarding tour runs ([tourActive]) the screen shows [tourSection] when the step names one; when the tour
  * ends it goes back to the section it was on and puts focus back where it was (the rail item, or the section's last
  * used control).
+ *
+ * [focusTracker] is the activity's, so dialogs hosted beside this screen (the update dialog, the trust prompt) can give
+ * focus back to the control that opened them.
  */
 @Composable
 fun TopScreen(
@@ -100,6 +103,7 @@ fun TopScreen(
     onRequestHandled: () -> Unit = {},
     tourActive: Boolean = false,
     tourSection: TopSection? = null,
+    focusTracker: FocusedBounds = remember { FocusedBounds() },
 ) {
     val switcherVm: ScriptSwitcherViewModel = hiltViewModel()
     // Browse keeps its own script (the one whose page is open), separate from the active one.
@@ -111,7 +115,7 @@ fun TopScreen(
     // A section the selected script doesn't support (after a switch) shows Active instead.
     val current = if (chosen in sections) chosen else TopSection.ACTIVE
     val railFocus = remember { TopSection.entries.associateWith { FocusRequester() } }
-    val tracker = remember { FocusedBounds() }
+    val tracker = focusTracker
     // Back to the control last used in a section, by a key that outlives its controls (only the shown one is composed).
     val sectionFocus = remember { SectionFocus(tracker) }
     val pane = sectionFocus.pane
