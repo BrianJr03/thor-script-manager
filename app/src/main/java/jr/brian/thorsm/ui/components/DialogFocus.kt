@@ -7,6 +7,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalView
 import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.ui.focus.LocalFocusedBounds
+import jr.brian.thorsm.ui.focus.requestFocusOrLog
 
 /**
  * Whether a dialog's first focus goes to its dismiss button instead of confirm: when asked ([focusDismiss]), or when
@@ -33,14 +34,6 @@ internal suspend fun requestUntilFocused(
     return isFocused()
 }
 
-/** [FocusRequester.requestFocus], logged instead of thrown when the control has left the screen. */
-internal fun FocusRequester.requestFocusOrLog(what: String): Boolean = try {
-    requestFocus()
-} catch (e: IllegalStateException) {
-    AppLog.w(TAG, e) { "cannot focus $what" }
-    false
-}
-
 /**
  * Gives focus back to the control that opened a dialog once the dialog leaves: the content pane's last focused
  * control, if it still had focus when the dialog appeared (not when focus was on the rail, or the dialog came up by
@@ -59,9 +52,7 @@ internal fun ReturnFocusOnClose() {
 
 private fun View.returnFocusTo(opener: FocusRequester) {
     post {
-        if (!opener.requestFocusOrLog("the dialog's opener")) {
-            AppLog.d(TAG) { "the dialog's opener can't take focus back" }
-        }
+        opener.requestFocusOrLog(TAG) { "the dialog's opener" }
     }
 }
 
