@@ -51,8 +51,8 @@ data class AppSettings(
     val restartIfStopped: Boolean = false,
     /** The mode Start runs the script in, when it has more than one. */
     val startMode: StartMode = StartMode.PLUS,
-    /** Start skips the script's own window (menu), in versions that can. Off by default. */
-    val startWithoutMenu: Boolean = false,
+    /** Start skips the script's own window (menu), in versions that can. On by default. */
+    val startWithoutMenu: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_LIVE_POLL_SECONDS = 3
@@ -83,7 +83,7 @@ class SettingsStore @Inject constructor(
                 releaseAlerts = prefs[keys.releaseAlerts] ?: false,
                 restartIfStopped = prefs[keys.restartIfStopped] ?: false,
                 startMode = StartMode.entries.firstOrNull { it.name == prefs[keys.startMode] } ?: StartMode.PLUS,
-                startWithoutMenu = prefs[keys.startWithoutMenu] ?: false,
+                startWithoutMenu = prefs[keys.startWithoutMenu] ?: true,
             )
         }
     }
@@ -136,7 +136,7 @@ class SettingsStore @Inject constructor(
     }
 
     /** Whether [profileId]'s starts skip its window, as it is now. */
-    suspend fun startWithoutMenu(profileId: String): Boolean = store.data.first()[ProfileKeys(profileId).startWithoutMenu] ?: false
+    suspend fun startWithoutMenu(profileId: String): Boolean = store.data.first()[ProfileKeys(profileId).startWithoutMenu] ?: true
 
     suspend fun setStartWithoutMenu(enabled: Boolean, profileId: String = activeProfile.activeId) {
         store.edit { it[ProfileKeys(profileId).startWithoutMenu] = enabled }
