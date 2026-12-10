@@ -12,8 +12,10 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ManualRun
+import jr.brian.thorsm.data.StatusWarning
 import jr.brian.thorsm.data.WindowRun
 import jr.brian.thorsm.data.profile.AynRamScriptCommands
+import jr.brian.thorsm.data.profile.SaveScriptCommands
 import jr.brian.thorsm.data.script.StatusFile
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.ControlsCard
@@ -79,20 +81,29 @@ fun ManualRunDialog(run: ManualRun, statusFile: String, onCancel: () -> Unit, mo
     }
 }
 
-/** The result of the last command, with a dismiss button. The script's own words name apps by [appNames]. */
+/**
+ * The result of the last command, with a dismiss button: a warning says what to do above the script's own words. The
+ * script's words name apps by [appNames].
+ */
 @Composable
 fun OutcomeBanner(outcome: CommandOutcome, appNames: Map<String, String>, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val colors = ThorSmTheme.colors
     val scriptText = outcome.scriptText?.let { withAppNames(it, appNames) }
-    val (title, detail, color) = when (outcome) {
+    val label = commandLabel(outcome.command).resolve()
+    val (title, details, color) = when (outcome) {
         is CommandOutcome.Done -> Triple(
-            stringResource(R.string.outcome_done, commandLabel(outcome.command).resolve(), outcome.folder),
-            scriptText,
+            stringResource(R.string.outcome_done, label, outcome.folder),
+            listOfNotNull(scriptText),
             colors.success,
         )
+        is CommandOutcome.Warning -> Triple(
+            stringResource(R.string.outcome_warning, label, outcome.folder),
+            listOfNotNull(outcome.warning.advice.resolve(), scriptText),
+            colors.warning,
+        )
         is CommandOutcome.Failed -> Triple(
-            stringResource(R.string.outcome_failed, commandLabel(outcome.command).resolve(), outcome.folder),
-            scriptText ?: outcome.message.resolve(),
+            stringResource(R.string.outcome_failed, label, outcome.folder),
+            listOf(scriptText ?: outcome.message.resolve()),
             colors.danger,
         )
     }
@@ -101,7 +112,7 @@ fun OutcomeBanner(outcome: CommandOutcome, appNames: Map<String, String>, onDism
             Text(title, style = ThorSmTheme.type.subtitle, color = color, modifier = Modifier.weight(1f))
             ThorButton(stringResource(R.string.action_dismiss), onDismiss)
         }
-        if (detail != null) Text(detail, style = ThorSmTheme.type.body, color = colors.textSecondary)
+        details.forEach { Text(it, style = ThorSmTheme.type.body, color = colors.textSecondary) }
     }
 }
 
@@ -135,6 +146,40 @@ private fun OutcomeBannerFailedPreview() {
     PreviewSurface {
         OutcomeBanner(
             CommandOutcome.Failed("8.3-16gb", AynRamScriptCommands.STOP, UiText.Raw("stop failed: pid 1 is still there")),
+            appNames = emptyMap(),
+            onDismiss = {},
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun OutcomeBannerWarningPreview() {
+    PreviewSurface {
+        OutcomeBanner(
+            CommandOutcome.Warning(
+                "v0.1.4",
+                SaveScriptCommands.BACKUP_NOW,
+                StatusFile(null, "now: 1 backed up, 0 unchanged, 0 missing, 1 unstable, 0 failed", false, ""),
+                StatusWarning.STILL_CHANGING,
+            ),
+            appNames = emptyMap(),
+            onDismiss = {},
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun OutcomeBannerBusyPreview() {
+    PreviewSurface {
+        OutcomeBanner(
+            CommandOutcome.Warning(
+                "v0.1.4",
+                SaveScriptCommands.BACKUP_NOW,
+                StatusFile(null, "now: another snapshot is in progress", false, ""),
+                StatusWarning.BUSY,
+            ),
             appNames = emptyMap(),
             onDismiss = {},
         )

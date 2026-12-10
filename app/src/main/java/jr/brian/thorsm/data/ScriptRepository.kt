@@ -77,12 +77,36 @@ sealed interface CommandOutcome {
     val scriptText: String?
         get() = when (this) {
             is Done -> status?.state
+            is Warning -> status.state
             is Failed -> (message as? UiText.Raw)?.text
         }
 
     /** The command ran; [status] is the line it wrote to dropcache_status.txt. */
     data class Done(override val folder: String, override val command: ScriptCommandSpec, val status: StatusFile?) : CommandOutcome
+
+    /** The command ran but didn't do it all, for a reason the user can act on: [warning] says what to do. */
+    data class Warning(
+        override val folder: String,
+        override val command: ScriptCommandSpec,
+        val status: StatusFile,
+        val warning: StatusWarning,
+    ) : CommandOutcome
+
     data class Failed(override val folder: String, override val command: ScriptCommandSpec, val message: UiText) : CommandOutcome
+}
+
+/** A status line that is neither a success nor a failure, with [advice] on what the user can do about it. */
+enum class StatusWarning(val advice: UiText) {
+    /** Another snapshot or restore held SaveScript's lock, so the command did nothing. */
+    BUSY(UiText.Res(R.string.outcome_warning_busy)),
+
+    /** A backup skipped emulators whose files kept changing while it copied them. */
+    STILL_CHANGING(UiText.Res(R.string.outcome_warning_still_changing)),
+
+    /** SaveScript has no emulators to back up. */
+    NO_EMULATORS(
+        UiText.Res(R.string.outcome_warning_no_emulators, listOf(UiText.Res(R.string.section_tools), UiText.Res(R.string.tools_emulators_title))),
+    ),
 }
 
 /** No PServerBinder: the user runs [launcherPath] from Run script as Root while the app watches the status file. */
@@ -111,23 +135,40 @@ object StatusOutcome {
     /** A failed count above zero, like the end of SaveScript's "now: 1 backed up, ..., 2 failed". */
     private val NONZERO_FAILED_COUNT = Regex("""\b0*[1-9][0-9]* failed\b""")
 
+    /** SaveScript's "now: another snapshot is in progress" and "start: a snapshot or restore is in progress, try again". */
+    private val IN_PROGRESS = Regex("""\bis in progress\b""")
+
+    /** An unstable count above zero, like SaveScript's "now: 1 backed up, ..., 1 unstable, 0 failed". */
+    private val NONZERO_UNSTABLE_COUNT = Regex("""\b0*[1-9][0-9]* unstable\b""")
+
+    /** SaveScript's "now: no emulators configured". */
+    private val NO_EMULATORS = Regex("""\bno emulators configured\b""")
+
     /** The result once [now] is newer than [baseline], or null while the script hasn't written yet. */
     fun after(folder: String, command: ScriptCommandSpec, baseline: StatusFile?, now: StatusFile?): CommandOutcome? {
         if (now?.time == null || now.time == baseline?.time) return null
         return of(folder, command, now)
     }
 
-    /** [status] as the result of [command]: failed when the script says so. */
-    fun of(folder: String, command: ScriptCommandSpec, status: StatusFile?): CommandOutcome =
-        if (status != null && isFailure(status.state)) {
-            CommandOutcome.Failed(folder, command, UiText.Raw(status.state))
-        } else {
-            CommandOutcome.Done(folder, command, status)
-        }
+    /** [status] as the result of [command]: failed when the script says so, a warning when it says what to do instead. */
+    fun of(folder: String, command: ScriptCommandSpec, status: StatusFile?): CommandOutcome {
+        if (status == null) return CommandOutcome.Done(folder, command, null)
+        if (isFailure(status.state)) return CommandOutcome.Failed(folder, command, UiText.Raw(status.state))
+        val warning = warningOf(status.state) ?: return CommandOutcome.Done(folder, command, status)
+        return CommandOutcome.Warning(folder, command, status, warning)
+    }
 
     /** True when the status line [state] reports a failure. A summary's "0 failed" is a success. */
     fun isFailure(state: String): Boolean =
         FAILURE_MESSAGE.containsMatchIn(state) || NONZERO_FAILED_COUNT.containsMatchIn(state)
+
+    /** The warning in the status line [state], or null when it has none. A failure ([isFailure]) wins over a warning. */
+    fun warningOf(state: String): StatusWarning? = when {
+        IN_PROGRESS.containsMatchIn(state) -> StatusWarning.BUSY
+        NONZERO_UNSTABLE_COUNT.containsMatchIn(state) -> StatusWarning.STILL_CHANGING
+        NO_EMULATORS.containsMatchIn(state) -> StatusWarning.NO_EMULATORS
+        else -> null
+    }
 }
 
 data class LogText(val text: String, val fromRoot: Boolean)

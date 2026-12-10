@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- A backup that's busy or still settling now shows as a warning with what to do, not as done.
+
 ### Fixed
 - Back up no longer says it failed when it worked.
 
