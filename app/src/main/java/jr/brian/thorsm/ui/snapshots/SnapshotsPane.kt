@@ -15,17 +15,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +36,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -58,8 +57,12 @@ import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.tools.EmulatorIcon
+import jr.brian.thorsm.ui.tools.ListEntryFocus
+import jr.brian.thorsm.ui.tools.ListEntryFocusEffect
 import jr.brian.thorsm.ui.tools.LocalDetailsOnBottomScreen
 import jr.brian.thorsm.ui.tools.emulatorName
+import jr.brian.thorsm.ui.tools.focusOrLog
+import jr.brian.thorsm.ui.tools.rememberListEntryFocus
 
 /**
  * The snapshot browser, replacing the pane: the emulators with snapshots, then the chosen one's snapshots, newest
@@ -127,28 +130,22 @@ private fun EmulatorsList(
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
-    val closeButton = remember { FocusRequester() }
+    val entry = rememberListEntryFocus()
     val requesters = remember { mutableMapOf<String, FocusRequester>() }
     val emulators = state.emulators
-    var onRows by remember { mutableStateOf(false) }
-    val hasRows = emulators.isNotEmpty()
-    // Focus starts on Close, and moves to the first emulator once there is one, unless it's going back to one.
-    LaunchedEffect(hasRows) {
-        if (onRows || state.focusBack != null) return@LaunchedEffect
-        runCatching { (if (hasRows) requesters.getValue(emulators.first().id) else closeButton).requestFocus() }
-        onRows = hasRows
-    }
+    // Focus starts on Close, and moves to the first emulator once there is one, unless the user moved on or it's
+    // going back to one.
+    ListEntryFocusEffect(entry, hasRows = emulators.isNotEmpty(), logTag = TAG, active = state.focusBack == null)
     LaunchedEffect(state.focusBack) {
         val back = state.focusBack ?: return@LaunchedEffect
         val index = emulators.indexOfFirst { it.id == back }
         if (index >= 0) {
             listState.scrollToItem((index + ROWS_START - ROW_CONTEXT).coerceAtLeast(0))
             withFrameNanos { }
-            runCatching { requesters.getValue(back).requestFocus() }
+            requesters.getValue(back).focusOrLog(TAG)
         } else {
-            runCatching { closeButton.requestFocus() }
+            entry.waiting.focusOrLog(TAG)
         }
-        onRows = true
         onIntent(SnapshotsIntent.FocusReturned)
     }
     LazyColumn(state = listState, modifier = modifier, verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xs)) {
@@ -159,17 +156,21 @@ private fun EmulatorsList(
                 onIntent = onIntent,
                 closeLabel = stringResource(R.string.action_close),
                 onClose = { onIntent(SnapshotsIntent.Close) },
-                closeButton = closeButton,
+                closeButton = entry,
+                closeTag = SnapshotsTags.CLOSE,
             )
         }
         item(key = NOTES) { SnapshotsNotes(state, scriptName, onIntent) }
-        items(emulators, key = { it.id }) { emulator ->
+        itemsIndexed(emulators, key = { _, emulator -> emulator.id }) { index, emulator ->
             EmulatorSnapshotsRow(
                 emulator = emulator,
                 onOpen = { onIntent(SnapshotsIntent.SelectEmulator(emulator.id)) },
                 onFocused = { onIntent(SnapshotsIntent.FocusEmulator(emulator.id)) },
                 onLeaveLeft = onLeaveLeft,
-                modifier = Modifier.focusRequester(requesters.getOrPut(emulator.id) { FocusRequester() }),
+                modifier = Modifier
+                    .testTag(SnapshotsTags.emulator(emulator.id))
+                    .focusRequester(requesters.getOrPut(emulator.id) { FocusRequester() })
+                    .then(if (index == 0) Modifier.focusRequester(entry.firstRow) else Modifier),
             )
         }
         item(key = LIST_END) { Spacer(Modifier.height(ThorSmTheme.spacing.xs)) }
@@ -188,10 +189,8 @@ private fun SnapshotsList(
     listState: LazyListState = rememberLazyListState(),
 ) {
     val twoLines = !LocalDetailsOnBottomScreen.current
-    val backButton = remember { FocusRequester() }
-    val firstRow = remember { FocusRequester() }
-    val hasRows = emulator.snapshots.isNotEmpty()
-    LaunchedEffect(Unit) { runCatching { (if (hasRows) firstRow else backButton).requestFocus() } }
+    val entry = rememberListEntryFocus()
+    ListEntryFocusEffect(entry, hasRows = emulator.snapshots.isNotEmpty(), logTag = TAG)
     LazyColumn(state = listState, modifier = modifier, verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xs)) {
         item(key = HEADER) {
             PaneHeader(
@@ -200,7 +199,8 @@ private fun SnapshotsList(
                 onIntent = onIntent,
                 closeLabel = stringResource(R.string.snapshots_all_emulators),
                 onClose = { onIntent(SnapshotsIntent.Back) },
-                closeButton = backButton,
+                closeButton = entry,
+                closeTag = SnapshotsTags.ALL_EMULATORS,
             )
         }
         item(key = NOTES) { SnapshotsNotes(state, scriptName, onIntent) }
@@ -212,7 +212,9 @@ private fun SnapshotsList(
                 onRestore = { onIntent(SnapshotsIntent.AskRestore(snapshot.id)) },
                 onFocused = { onIntent(SnapshotsIntent.FocusSnapshot(snapshot.id)) },
                 onLeaveLeft = onLeaveLeft,
-                modifier = if (snapshot == emulator.snapshots.first()) Modifier.focusRequester(firstRow) else Modifier,
+                modifier = Modifier
+                    .testTag(SnapshotsTags.snapshot(snapshot.id))
+                    .then(if (snapshot == emulator.snapshots.first()) Modifier.focusRequester(entry.firstRow) else Modifier),
             )
         }
         item(key = LIST_END) { Spacer(Modifier.height(ThorSmTheme.spacing.xs)) }
@@ -241,15 +243,16 @@ private fun PaneHeader(
     onIntent: (SnapshotsIntent) -> Unit,
     closeLabel: String,
     onClose: () -> Unit,
-    closeButton: FocusRequester,
+    closeButton: ListEntryFocus,
+    closeTag: String,
 ) {
     val spacing = ThorSmTheme.spacing
     Column(Modifier.fillMaxWidth().padding(bottom = spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
         title()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            ThorButton(closeLabel, onClose, focusRequester = closeButton)
+            ThorButton(closeLabel, onClose, closeButton.waitingModifier.testTag(closeTag), focusRequester = closeButton.waiting)
             ThorButton(
-                stringResource(R.string.action_refresh), { onIntent(SnapshotsIntent.Refresh) },
+                stringResource(R.string.action_refresh), { onIntent(SnapshotsIntent.Refresh) }, Modifier.testTag(SnapshotsTags.REFRESH),
                 kind = ButtonKind.Primary,
                 enabled = !state.loading && !state.busy && !state.rootMissing,
             )
@@ -304,6 +307,8 @@ private fun paneHints(snapshots: Boolean): List<GamepadHint> = listOf(
         stringResource(if (LocalFullscreen.current) R.string.hint_exit_fullscreen else R.string.hint_fullscreen),
     ),
 )
+
+private const val TAG = "SnapshotsPane"
 
 /** The header and notes come before the rows. */
 private const val ROWS_START = 2

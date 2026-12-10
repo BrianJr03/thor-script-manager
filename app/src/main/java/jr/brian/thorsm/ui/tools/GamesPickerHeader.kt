@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -38,7 +39,7 @@ fun GamesPickerHeader(
     view: GamesPickerView,
     onIntent: (ToolsIntent) -> Unit,
     saveButton: FocusRequester,
-    cancelButton: FocusRequester,
+    entry: ListEntryFocus,
     modifier: Modifier = Modifier,
 ) {
     val spacing = ThorSmTheme.spacing
@@ -49,7 +50,7 @@ fun GamesPickerHeader(
             if (roomy) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
                     GamesTitle(view, Modifier.weight(1f))
-                    GamesButtons(view, onIntent, saveButton, cancelButton)
+                    GamesButtons(view, onIntent, saveButton, entry)
                 }
                 if (view.total > 0) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
@@ -59,7 +60,7 @@ fun GamesPickerHeader(
                 }
             } else {
                 GamesTitle(view)
-                GamesButtons(view, onIntent, saveButton, cancelButton)
+                GamesButtons(view, onIntent, saveButton, entry)
                 if (view.total > 0) GamesFilterChips(view, onIntent)
                 if (view.showSearch) GamesSearch(view, onIntent, Modifier.fillMaxWidth())
             }
@@ -101,17 +102,21 @@ private fun loadingText(view: GamesPickerView): String? = when {
 /** Save, Cancel, and Tick shown (or Untick shown, once every shown game is ticked). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GamesButtons(view: GamesPickerView, onIntent: (ToolsIntent) -> Unit, saveButton: FocusRequester, cancelButton: FocusRequester) {
+private fun GamesButtons(view: GamesPickerView, onIntent: (ToolsIntent) -> Unit, saveButton: FocusRequester, entry: ListEntryFocus) {
     val tick = !view.allShownTicked
     FlowRow(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
         ThorButton(
-            stringResource(R.string.action_save), { onIntent(ToolsIntent.SaveGames) },
+            stringResource(R.string.action_save), { onIntent(ToolsIntent.SaveGames) }, Modifier.testTag(ToolsTags.GAMES_SAVE),
             kind = ButtonKind.Primary, enabled = view.canSave, focusRequester = saveButton,
         )
-        ThorButton(stringResource(R.string.action_cancel), { onIntent(ToolsIntent.CancelGames) }, focusRequester = cancelButton)
+        ThorButton(
+            stringResource(R.string.action_cancel), { onIntent(ToolsIntent.CancelGames) },
+            entry.waitingModifier.testTag(ToolsTags.GAMES_CANCEL), focusRequester = entry.waiting,
+        )
         ThorButton(
             stringResource(if (tick) R.string.games_tick_shown else R.string.games_untick_shown),
             { onIntent(ToolsIntent.TickShownGames(tick)) },
+            Modifier.testTag(ToolsTags.GAMES_TICK_SHOWN),
             enabled = view.rows.isNotEmpty(),
         )
     }
@@ -127,6 +132,7 @@ private fun GamesFilterChips(view: GamesPickerView, onIntent: (ToolsIntent) -> U
                 label = stringResource(filterLabel(filter), view.count(filter)),
                 selected = filter == view.filter,
                 onClick = { onIntent(ToolsIntent.FilterGames(filter)) },
+                modifier = Modifier.testTag(ToolsTags.gamesFilter(filter)),
             )
         }
     }
@@ -186,7 +192,7 @@ fun GamesNotes(view: GamesPickerView, showUnchosen: Boolean, onIntent: (ToolsInt
         val empty = view.empty.takeIf { !games.loading }
         empty?.let { emptyText(it, view)?.let { text -> Text(text.resolve(), style = body, color = colors.textSecondary) } }
         val retry = !games.loading && (games.error != null || empty == GamesEmpty.NO_LIST || empty == GamesEmpty.NO_FOLDER)
-        if (retry) ThorButton(stringResource(R.string.games_try_again), { onIntent(ToolsIntent.RefreshGames) })
+        if (retry) ThorButton(stringResource(R.string.games_try_again), { onIntent(ToolsIntent.RefreshGames) }, Modifier.testTag(ToolsTags.GAMES_TRY_AGAIN))
     }
 }
 

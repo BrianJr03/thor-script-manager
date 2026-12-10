@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
@@ -33,6 +34,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import jr.brian.thorsm.R
@@ -69,17 +72,17 @@ fun ReportCard(
         Text(stringResource(R.string.tools_report_body, reportFile), style = ThorSmTheme.type.body, color = colors.textSecondary)
         Row(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
             ThorButton(
-                stringResource(R.string.command_report), onReport,
+                stringResource(R.string.command_report), onReport, Modifier.testTag(ToolsTags.RUN_REPORT),
                 kind = ButtonKind.Primary, enabled = enabled, focusRequester = reportButton,
             )
-            if (hasReport) ThorButton(stringResource(R.string.tools_report_view), onView)
+            if (hasReport) ThorButton(stringResource(R.string.tools_report_view), onView, Modifier.testTag(ToolsTags.VIEW_REPORT))
         }
     }
 }
 
 /**
  * The report, full height. The text box takes focus so D-pad up/down scroll it a step at a time; B / Back closes.
- * [shareError] shows under the title when Share failed.
+ * [shareError] shows under the title when Share failed. Left from the text or Share goes to the rail ([onLeaveLeft]).
  */
 @Composable
 fun ReportViewer(
@@ -87,22 +90,30 @@ fun ReportViewer(
     shareError: UiText?,
     onShare: () -> Unit,
     onClose: () -> Unit,
+    onLeaveLeft: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
+    val focusManager = LocalFocusManager.current
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val textFocus = remember { FocusRequester() }
     val focused = focusState()
     val stepPx = with(LocalDensity.current) { spacing.chartHeight.toPx() }
     BackHandler(onBack = onClose)
-    LaunchedEffect(report) { runCatching { textFocus.requestFocus() } }
-    Column(modifier.fillMaxSize().padding(spacing.xl), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+    LaunchedEffect(report) { textFocus.focusOrLog(TAG) }
+    // Left moves to the control beside it; with none (the text, Share), back to the rail.
+    val leftToRail = Modifier.onKeyEvent { e ->
+        if (e.key != Key.DirectionLeft) return@onKeyEvent false
+        if (e.type == KeyEventType.KeyDown && !focusManager.moveFocus(FocusDirection.Left)) onLeaveLeft()
+        true
+    }
+    Column(modifier.fillMaxSize().then(leftToRail).padding(spacing.xl), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
             Text(stringResource(R.string.report_title, report.folder), style = ThorSmTheme.type.title, color = colors.textPrimary, modifier = Modifier.weight(1f))
-            ThorButton(stringResource(R.string.action_share), onShare, icon = Icons.Filled.Share)
-            ThorButton(stringResource(R.string.action_close), onClose)
+            ThorButton(stringResource(R.string.action_share), onShare, Modifier.testTag(ToolsTags.REPORT_SHARE), icon = Icons.Filled.Share)
+            ThorButton(stringResource(R.string.action_close), onClose, Modifier.testTag(ToolsTags.REPORT_CLOSE))
         }
         shareError?.let { Text(it.resolve(), style = ThorSmTheme.type.body, color = colors.danger) }
         Box(
@@ -116,6 +127,7 @@ fun ReportViewer(
                     ThorSmTheme.shapes.card,
                 )
                 .focusRequester(textFocus)
+                .testTag(ToolsTags.REPORT_TEXT)
                 .onKeyEvent { e ->
                     val delta = when (e.key) {
                         Key.DirectionDown -> stepPx
@@ -167,7 +179,7 @@ private const val TAG = "Report"
 @Composable
 private fun ReportViewerPreview() {
     PreviewSurface {
-        ReportViewer(PREVIEW_REPORT, shareError = null, onShare = {}, onClose = {})
+        ReportViewer(PREVIEW_REPORT, shareError = null, onShare = {}, onClose = {}, onLeaveLeft = {})
     }
 }
 
@@ -180,6 +192,7 @@ private fun ReportViewerShareFailedPreview() {
             shareError = UiText.Res(R.string.report_share_failed, listOf(PREVIEW_REPORT.folder)),
             onShare = {},
             onClose = {},
+            onLeaveLeft = {},
         )
     }
 }
