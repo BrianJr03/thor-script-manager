@@ -36,6 +36,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -91,7 +92,7 @@ fun WatchedEmulatorsCard(
     // Back from a games picker opened here: focus its emulator again.
     LaunchedEffect(games?.focusBack) {
         val back = games?.focusBack ?: return@LaunchedEffect
-        chipFocus[back]?.let { runCatching { it.requestFocus() } }
+        chipFocus[back]?.focusOrLog(TAG)
         onGamesIntent(ToolsIntent.GamesFocusReturned)
     }
     ControlsCard(modifier.fillMaxWidth()) {
@@ -112,7 +113,9 @@ fun WatchedEmulatorsCard(
                             EmulatorGamesChip(
                                 emulator, games,
                                 onOpen = { onGamesIntent(ToolsIntent.OpenGames(emulator.id)) },
-                                modifier = Modifier.focusRequester(chipFocus.getOrPut(emulator.id) { FocusRequester() }),
+                                modifier = Modifier
+                                    .testTag(ToolsTags.emulatorChip(emulator.id))
+                                    .focusRequester(chipFocus.getOrPut(emulator.id) { FocusRequester() }),
                             )
                         } else {
                             EmulatorChip(emulator)
@@ -123,7 +126,7 @@ fun WatchedEmulatorsCard(
         }
         emulators?.let { games?.summary(it) }?.let { GamesSummaryLine(it) }
         ThorButton(
-            stringResource(R.string.tools_emulators_open), onOpen,
+            stringResource(R.string.tools_emulators_open), onOpen, Modifier.testTag(ToolsTags.OPEN_EMULATORS),
             kind = ButtonKind.Primary, enabled = enabled, focusRequester = openButton,
         )
         if (saved) {
@@ -250,7 +253,7 @@ private fun GamesSummaryLine(summary: GamesSummary) {
 /**
  * Picks the emulators the script backs up, replacing the pane. Every emulator in the settings file, installed ones
  * first. Save writes the enabled line and closes; Cancel or B closes without writing. Focus starts on Cancel and
- * moves to the first emulator once the list is in; Start goes back up to Save.
+ * moves to the first emulator once the list is in, unless the user moved off it; Start goes back up to Save.
  *
  * With a games choice ([games]), each row has a Games button (also X on the row) that opens the emulator's games
  * picker over this one; coming back keeps the ticks here and focuses that button again.
@@ -265,9 +268,8 @@ fun EmulatorsPickerPane(
 ) {
     val colors = ThorSmTheme.colors
     val motion = ThorSmTheme.motion
-    val cancelButton = remember { FocusRequester() }
+    val entry = rememberListEntryFocus()
     val saveButton = remember { FocusRequester() }
-    val firstEmulator = remember { FocusRequester() }
     val gamesButtons = remember { mutableMapOf<String, FocusRequester>() }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -275,13 +277,11 @@ fun EmulatorsPickerPane(
     val saveEnabled = !picker.loading && picker.selected.isNotEmpty()
     val focusBack = games?.focusBack
     BackHandler { onIntent(ToolsIntent.CloseEmulators) }
-    LaunchedEffect(Unit) { if (focusBack == null) runCatching { cancelButton.requestFocus() } }
-    LaunchedEffect(picker.loading) {
-        if (!picker.loading && picker.emulators.isNotEmpty() && focusBack == null) runCatching { firstEmulator.requestFocus() }
-    }
+    // Back from a games picker, focus goes to that emulator's Games button instead.
+    ListEntryFocusEffect(entry, hasRows = !picker.loading && picker.emulators.isNotEmpty(), logTag = TAG, active = focusBack == null)
     LaunchedEffect(focusBack) {
         if (focusBack == null) return@LaunchedEffect
-        gamesButtons[focusBack]?.let { runCatching { it.requestFocus() } }
+        gamesButtons[focusBack]?.focusOrLog(TAG)
         onIntent(ToolsIntent.GamesFocusReturned)
     }
     val startToSave = Modifier.onPreviewKeyEvent { e ->
@@ -290,7 +290,7 @@ fun EmulatorsPickerPane(
             scope.launch {
                 scroll.animateScrollTo(0, motion.standard())
                 // Save can't take focus while nothing is chosen.
-                runCatching { (if (saveEnabled) saveButton else cancelButton).requestFocus() }
+                (if (saveEnabled) saveButton else entry.waiting).focusOrLog(TAG)
             }
         }
         true
@@ -311,15 +311,20 @@ fun EmulatorsPickerPane(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
             ThorButton(
-                stringResource(R.string.action_save), { onIntent(ToolsIntent.SaveEmulators) },
+                stringResource(R.string.action_save), { onIntent(ToolsIntent.SaveEmulators) }, Modifier.testTag(ToolsTags.EMULATORS_SAVE),
                 kind = ButtonKind.Primary, enabled = saveEnabled, focusRequester = saveButton,
             )
-            ThorButton(stringResource(R.string.action_cancel), { onIntent(ToolsIntent.CloseEmulators) }, focusRequester = cancelButton)
+            ThorButton(
+                stringResource(R.string.action_cancel), { onIntent(ToolsIntent.CloseEmulators) },
+                entry.waitingModifier.testTag(ToolsTags.EMULATORS_CANCEL), focusRequester = entry.waiting,
+            )
         }
         PickerNotes(picker)
         picker.emulators.forEachIndexed { index, emulator ->
             key(emulator.id) {
-                val rowFocus = if (index == 0) Modifier.focusRequester(firstEmulator) else Modifier
+                val rowFocus = Modifier
+                    .testTag(ToolsTags.emulator(emulator.id))
+                    .then(if (index == 0) Modifier.focusRequester(entry.firstRow) else Modifier)
                 val toggle = { onIntent(ToolsIntent.ToggleEmulator(emulator.id)) }
                 if (games == null) {
                     EmulatorRow(emulator, checked = emulator.id in picker.selected, onToggle = toggle, modifier = rowFocus)
@@ -331,7 +336,7 @@ fun EmulatorsPickerPane(
                             modifier = rowFocus.weight(1f), onGames = openGames,
                         )
                         ThorButton(
-                            gamesButtonLabel(emulator, games), openGames,
+                            gamesButtonLabel(emulator, games), openGames, Modifier.testTag(ToolsTags.emulatorGames(emulator.id)),
                             focusRequester = gamesButtons.getOrPut(emulator.id) { FocusRequester() },
                         )
                     }
@@ -523,3 +528,5 @@ private fun EmulatorRowPreview() {
 }
 
 private const val PREVIEW_ROWS = 3
+
+private const val TAG = "WatchedEmulators"
