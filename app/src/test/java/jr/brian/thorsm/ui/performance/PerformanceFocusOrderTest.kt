@@ -1,0 +1,101 @@
+package jr.brian.thorsm.ui.performance
+
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.junit4.createComposeRule
+import jr.brian.thorsm.data.log.DropcacheLogParser
+import jr.brian.thorsm.ui.focus.FocusOrderTestKit
+import jr.brian.thorsm.ui.top.TOP_SCREEN
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.LocalDateTime
+
+/**
+ * D-pad focus in Performance (two sessions, the second shown): Down stops on Reload, the session, the summary and
+ * every chart; Up from any session chip goes back to Reload; with no log, Reload is the one control.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = TOP_SCREEN)
+class PerformanceFocusOrderTest {
+
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val kit = FocusOrderTestKit(rule)
+    private val sessions = DropcacheLogParser(LocalDateTime.of(2026, 12, 8, 0, 0)).parse(LOG).sessions
+
+    private fun showPerformance(local: PerformanceLocal) {
+        kit.setContent { PerformanceScreen(PerformanceUiState(local), onIntent = {}, onLeaveLeft = {}) }
+    }
+
+    private fun showSessions() = showPerformance(PerformanceLocal(loading = false, sessions = sessions, selected = sessions.lastIndex))
+
+    @Test
+    fun downVisitsReloadTheSessionTheSummaryAndEveryChart() {
+        showSessions()
+        kit.focusTag(PerformanceTags.RELOAD)
+
+        val expected = listOf(
+            PerformanceTags.RELOAD,
+            PerformanceTags.session(sessions.lastIndex),
+            PerformanceTags.SUMMARY,
+            PerformanceTags.CHART_FREE,
+            PerformanceTags.CHART_CACHE,
+            PerformanceTags.CHART_PSI,
+            PerformanceTags.CHART_NORMAL_FREE,
+        )
+        assertEquals(expected, kit.walk(Key.DirectionDown))
+    }
+
+    @Test
+    fun rightVisitsEverySession() {
+        showSessions()
+        kit.focusTag(PerformanceTags.session(0))
+
+        assertEquals(sessions.indices.map(PerformanceTags::session), kit.walk(Key.DirectionRight).take(sessions.size))
+    }
+
+    @Test
+    fun upFromAnySessionGoesToReloadThenLiveMemory() {
+        showSessions()
+        sessions.indices.forEach { index ->
+            kit.focusTag(PerformanceTags.session(index))
+            kit.press(Key.DirectionUp)
+            assertEquals(PerformanceTags.RELOAD, kit.focused())
+        }
+
+        kit.press(Key.DirectionUp)
+        assertEquals(PerformanceTags.LIVE_MEMORY, kit.focused())
+    }
+
+    @Test
+    fun downFromLiveMemoryStopsOnReload() {
+        showSessions()
+        kit.focusTag(PerformanceTags.LIVE_MEMORY)
+
+        kit.press(Key.DirectionDown)
+
+        assertEquals(PerformanceTags.RELOAD, kit.focused())
+    }
+
+    @Test
+    fun withNoLogReloadIsTheOnlyStop() {
+        showPerformance(PerformanceLocal(loading = false))
+        kit.focusTag(PerformanceTags.RELOAD)
+
+        assertEquals(listOf(PerformanceTags.RELOAD), kit.walk(Key.DirectionDown))
+    }
+
+    private companion object {
+        val LOG = """
+            12-07 11:04:41 start v8.3 16gb plus=1 zone=normal restore=1 uid=0 pid=28149 offline_blocks=15
+            12-07 11:05:42 hb free 7777688kB filecache 3222320kB psi_full10 0.00 stall 0ms drops 0 offline_blocks 0 normal_free 7684560kB io_some10 1.37
+            12-07 11:07:42 hb free 6777688kB filecache 3022320kB psi_full10 0.05 stall 0ms drops 1 offline_blocks 0 normal_free 6684560kB io_some10 0.37
+            12-07 12:04:41 start v8.4 16gb plus=1 zone=normal restore=1 uid=0 pid=28150 offline_blocks=15
+            12-07 12:05:42 hb free 7777688kB filecache 3222320kB psi_full10 0.00 stall 0ms drops 0 offline_blocks 0 normal_free 7684560kB io_some10 1.37
+        """.trimIndent()
+    }
+}

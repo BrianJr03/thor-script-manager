@@ -31,9 +31,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import jr.brian.thorsm.R
+import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.apps.AppEntry
 import jr.brian.thorsm.data.profile.AynRamScriptCommands
@@ -268,6 +271,12 @@ fun AppsPickerPane(picker: AppsPicker, onIntent: (ToolsIntent) -> Unit, onLeaveL
         }
         if (picker.loading) {
             Text(stringResource(R.string.apps_loading), style = ThorSmTheme.type.body, color = colors.textSecondary)
+        } else if (picker.error != null) {
+            // Try again leaves the screen as the list loads again: focus goes back to Close first, so it isn't lost.
+            AppsListError(picker.error, onTryAgain = {
+                entry.waiting.focusOrLog(TAG)
+                onIntent(ToolsIntent.RetryApps)
+            })
         } else if (picker.installed.isEmpty()) {
             Text(stringResource(R.string.apps_empty), style = ThorSmTheme.type.body, color = colors.textSecondary)
         }
@@ -281,6 +290,20 @@ fun AppsPickerPane(picker: AppsPicker, onIntent: (ToolsIntent) -> Unit, onLeaveL
                     .then(if (index == 0) Modifier.focusRequester(entry.firstRow) else Modifier),
             )
         }
+    }
+}
+
+/** Why the apps list couldn't be made, with Try again to run it again. */
+@Composable
+fun AppsListError(error: UiText, onTryAgain: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
+        Text(
+            error.resolve(),
+            style = ThorSmTheme.type.body,
+            color = ThorSmTheme.colors.danger,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        ThorButton(stringResource(R.string.action_try_again), onTryAgain, Modifier.testTag(ToolsTags.APPS_TRY_AGAIN))
     }
 }
 
@@ -390,5 +413,17 @@ private fun AppRowPreview() {
             AppRow(AppEntry("com.droiddeck.launcher", "DroidDeck"), checked = true, onToggle = {})
             AppRow(AppEntry("org.ppsspp.ppsspp", "org.ppsspp.ppsspp"), checked = false, onToggle = {})
         }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun AppsPickerErrorPreview() {
+    PreviewSurface {
+        AppsPickerPane(
+            AppsPicker("8.3-16gb", loading = false, error = UiText.Res(R.string.apps_list_canceled)),
+            onIntent = {},
+            onLeaveLeft = {},
+        )
     }
 }

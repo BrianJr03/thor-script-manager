@@ -29,6 +29,8 @@ import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.data.games.GamesListStarter
 import jr.brian.thorsm.system.DisplayTopology
 import jr.brian.thorsm.ui.StorageGate
+import jr.brian.thorsm.ui.focus.FocusedBounds
+import jr.brian.thorsm.ui.focus.LocalFocusedBounds
 import jr.brian.thorsm.ui.focus.LocalRightStickScroll
 import jr.brian.thorsm.ui.focus.RightStickScroll
 import jr.brian.thorsm.ui.onboarding.TourGate
@@ -67,6 +69,12 @@ class MainActivity : ComponentActivity() {
     /** Right-stick scrolling for long text (release notes); fed by [dispatchGenericMotionEvent]. */
     private val rightStick = RightStickScroll()
 
+    /**
+     * The last focused control, shared by [TopScreen] and the dialogs hosted beside it (the update dialog, the trust
+     * prompt), so those dialogs give focus back to the control that opened them.
+     */
+    private val focusTracker = FocusedBounds()
+
     @Inject lateinit var gamesLists: GamesListStarter
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -92,7 +100,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val bottom = DisplayTopology(this).bottomDisplay
         setContent {
-            CompositionLocalProvider(LocalRightStickScroll provides rightStick) {
+            CompositionLocalProvider(LocalRightStickScroll provides rightStick, LocalFocusedBounds provides focusTracker) {
                 ThorSmTheme {
                     // Test tags double as resource ids, so adb/uiautomator runs can find controls by tag.
                     Box(Modifier.semantics { testTagsAsResourceId = true }) {
@@ -144,6 +152,7 @@ class MainActivity : ComponentActivity() {
                                     onRequestHandled = { request = null },
                                     tourActive = tourState.running,
                                     tourSection = tourState.currentStep?.section,
+                                    focusTracker = focusTracker,
                                     onReplayTour = { tour.onIntent(TourIntent.Start) },
                                 )
                             }

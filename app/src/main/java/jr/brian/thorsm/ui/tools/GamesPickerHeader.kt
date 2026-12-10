@@ -192,7 +192,7 @@ fun GamesNotes(view: GamesPickerView, showUnchosen: Boolean, onIntent: (ToolsInt
         val empty = view.empty.takeIf { !games.loading }
         empty?.let { emptyText(it, view)?.let { text -> Text(text.resolve(), style = body, color = colors.textSecondary) } }
         val retry = !games.loading && (games.error != null || empty == GamesEmpty.NO_LIST || empty == GamesEmpty.NO_FOLDER)
-        if (retry) ThorButton(stringResource(R.string.games_try_again), { onIntent(ToolsIntent.RefreshGames) }, Modifier.testTag(ToolsTags.GAMES_TRY_AGAIN))
+        if (retry) ThorButton(stringResource(R.string.action_try_again), { onIntent(ToolsIntent.RefreshGames) }, Modifier.testTag(ToolsTags.GAMES_TRY_AGAIN))
     }
 }
 

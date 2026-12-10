@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.Display
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -60,6 +61,9 @@ class PanelActivity : ComponentActivity() {
         // Starting this activity moved input focus to the bottom display. When the top screen opened it, hand focus
         // back so the gamepad drives the top screen; touching the panel focuses it again.
         if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_RETURN_FOCUS, false)) returnFocusToTop()
+        // B / Back here would close the panel and leave the bottom screen to the launcher until the app comes back to
+        // the front. Hand the gamepad back to the top screen instead; the open scripts list still closes first.
+        onBackPressedDispatcher.addCallback(this) { returnFocusToTop() }
         setContent {
             ThorSmTheme {
                 // Test tags double as resource ids, so adb/uiautomator runs can find controls by tag.

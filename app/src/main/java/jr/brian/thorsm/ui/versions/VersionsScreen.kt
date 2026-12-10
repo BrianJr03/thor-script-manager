@@ -17,6 +17,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import jr.brian.thorsm.R
@@ -73,6 +76,10 @@ fun VersionsScreen(
     var actionsFor by remember { mutableStateOf<String?>(null) }
     val hints = sectionHints(GamepadHint(stringResource(R.string.glyph_x), stringResource(R.string.hint_delete)))
     val profile = state.snapshot.profile
+    // Releases' Refresh sits at the right end of its title row, so the D-pad would pass it by between the full-width
+    // cards above and below: the last installed version and the first release point at it.
+    val refresh = remember { FocusRequester() }
+    val toRefresh = refresh.takeUnless { state.releases.loading }
     SectionPane(onLeaveLeft, hints, modifier) {
         SectionHeader(profile.name, subtitle = stringResource(R.string.versions_subtitle, profile.installDir))
         pageActions()
@@ -83,8 +90,9 @@ fun VersionsScreen(
             appNames = control.appNames,
             onActions = { actionsFor = it },
             onDelete = { onIntent(VersionsIntent.RequestDelete(it)) },
+            downTo = toRefresh,
         )
-        ReleasesList(state, onIntent)
+        ReleasesList(state, onIntent, refresh, upTo = toRefresh)
     }
     val starts = state.snapshot.profile.commandsOf(CommandKind.START)
     val start = starts.firstOrNull()
@@ -110,7 +118,7 @@ private fun MessageCard(text: String, onDismiss: () -> Unit) {
     ControlsCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
             Text(text, style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textPrimary, modifier = Modifier.weight(1f))
-            ThorButton(stringResource(R.string.action_dismiss), onDismiss)
+            ThorButton(stringResource(R.string.action_dismiss), onDismiss, Modifier.testTag(VersionsTags.DISMISS_MESSAGE))
         }
     }
 }
@@ -121,19 +129,24 @@ private fun InstalledList(
     appNames: Map<String, String>,
     onActions: (String) -> Unit,
     onDelete: (String) -> Unit,
+    downTo: FocusRequester?,
 ) {
     Text(stringResource(R.string.versions_installed_title), style = ThorSmTheme.type.title, color = ThorSmTheme.colors.textPrimary)
     if (snapshot.versions.isEmpty()) {
         Text(stringResource(R.string.versions_installed_empty), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
     }
-    snapshot.versions.forEach { version ->
+    snapshot.versions.forEachIndexed { index, version ->
+        val last = index == snapshot.versions.lastIndex
         InstalledVersionCard(
             version = version,
             isActive = version.folderName == snapshot.active.activeFolder,
             isLastRan = version.folderName == snapshot.active.lastRanFolder,
             running = snapshot.active.running == true && version.folderName == snapshot.active.activeFolder,
             onActivate = { onActions(version.folderName) },
-            modifier = Modifier.gamepadActions(onX = { onDelete(version.folderName) }),
+            modifier = Modifier
+                .testTag(VersionsTags.installed(version.folderName))
+                .focusProperties { if (last) downTo?.let { down = it } }
+                .gamepadActions(onX = { onDelete(version.folderName) }),
             legacy = version.folderName == snapshot.profile.legacyFolder,
             appNames = appNames,
         )
@@ -185,11 +198,17 @@ fun InstalledVersionCard(
 }
 
 @Composable
-private fun ReleasesList(state: VersionsUiState, onIntent: (VersionsIntent) -> Unit) {
+private fun ReleasesList(state: VersionsUiState, onIntent: (VersionsIntent) -> Unit, refresh: FocusRequester, upTo: FocusRequester?) {
     val releases = state.releases
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.versions_releases_title), style = ThorSmTheme.type.title, color = ThorSmTheme.colors.textPrimary, modifier = Modifier.weight(1f))
-        ThorButton(stringResource(R.string.action_refresh), { onIntent(VersionsIntent.LoadReleases(force = true)) }, enabled = !releases.loading)
+        ThorButton(
+            stringResource(R.string.action_refresh),
+            { onIntent(VersionsIntent.LoadReleases(force = true)) },
+            Modifier.testTag(VersionsTags.REFRESH),
+            enabled = !releases.loading,
+            focusRequester = refresh,
+        )
     }
     when {
         releases.loading -> Text(stringResource(R.string.versions_releases_loading), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
@@ -202,6 +221,9 @@ private fun ReleasesList(state: VersionsUiState, onIntent: (VersionsIntent) -> U
             latest = index == 0,
             installedPackages = release.assets.keys.filter { InstalledVersion.folderName(release.tag, it) in installed }.map { stringResource(it.labelRes) },
             onActivate = { onIntent(VersionsIntent.OpenInstall(release)) },
+            modifier = Modifier
+                .testTag(VersionsTags.release(release.tag))
+                .focusProperties { if (index == 0) upTo?.let { up = it } },
         )
     }
 }

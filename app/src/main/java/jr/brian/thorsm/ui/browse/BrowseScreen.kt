@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,6 +57,8 @@ import jr.brian.thorsm.ui.profileViewModel
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.tools.focusOrLog
+import jr.brian.thorsm.ui.tools.focusWhenShown
 import jr.brian.thorsm.ui.top.SectionPane
 import jr.brian.thorsm.ui.versions.VersionsScreen
 import jr.brian.thorsm.ui.versions.VersionsViewModel
@@ -129,7 +132,7 @@ private fun BrowseList(
     LaunchedEffect(nav.returnTo) {
         val closed = nav.returnTo?.let(cardFocus::get)
         when {
-            closed != null && nav.focusCard -> runCatching { closed.requestFocus() }
+            closed != null && nav.focusCard -> closed.focusWhenShown(TAG)
             // B on the rail closed the page: Right goes back to its card.
             closed != null -> tracker?.lastInPane = closed
             // Right from the rail starts on the active script's card.
@@ -146,6 +149,7 @@ private fun BrowseList(
                     card = card,
                     onOpen = { onIntent(BrowseIntent.Open(card.profileId)) },
                     modifier = Modifier
+                        .testTag(BrowseTags.script(card.profileId))
                         .focusRequester(cardFocus.getValue(card.profileId))
                         .gamepadActions(onX = { onIntent(BrowseIntent.Refresh(card.profileId)) }),
                 )
@@ -178,7 +182,7 @@ private fun BrowseHeader(onRefresh: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md),
     ) {
         SectionHeader(stringResource(R.string.browse_title), Modifier.weight(1f), subtitle = stringResource(R.string.browse_subtitle))
-        ThorButton(stringResource(R.string.action_refresh), onRefresh, icon = Icons.Filled.Refresh)
+        ThorButton(stringResource(R.string.action_refresh), onRefresh, Modifier.testTag(BrowseTags.REFRESH), icon = Icons.Filled.Refresh)
     }
 }
 
@@ -258,14 +262,14 @@ private fun ScriptPage(
             onBack = { onIntent(BrowseIntent.Close(focusCard = true)) },
             onMakeActive = {
                 // Make active goes away once it's done: hand focus to the way back first.
-                runCatching { back.requestFocus() }
+                back.focusOrLog(TAG)
                 onIntent(BrowseIntent.MakeActive(card.profileId))
             },
         )
     }
     LaunchedEffect(nav.focusPage) {
         if (nav.focusPage) {
-            runCatching { back.requestFocus() }
+            back.focusWhenShown(TAG)
             onIntent(BrowseIntent.FocusHandled)
         }
     }
@@ -290,19 +294,22 @@ private fun PageActions(
         ThorButton(
             stringResource(R.string.browse_all_scripts),
             onBack,
+            Modifier.testTag(BrowseTags.ALL_SCRIPTS),
             icon = Icons.AutoMirrored.Filled.ArrowBack,
             focusRequester = backFocus,
         )
         if (card.active) {
             StatusPill(stringResource(R.string.pill_active), colors.accent)
         } else {
-            ThorButton(stringResource(R.string.browse_make_active), onMakeActive, kind = ButtonKind.Primary)
+            ThorButton(stringResource(R.string.browse_make_active), onMakeActive, Modifier.testTag(BrowseTags.MAKE_ACTIVE), kind = ButtonKind.Primary)
         }
     }
     if (madeActive) {
         Text(stringResource(R.string.browse_made_active, card.name), style = ThorSmTheme.type.body, color = colors.success)
     }
 }
+
+private const val TAG = "BrowseScreen"
 
 private val PREVIEW_RELEASE = Release("8.6", "8.6", Instant.parse("2026-12-01T10:00:00Z"), "", prerelease = false, assets = emptyMap())
 private val PREVIEW_SAVE_RELEASE = Release("v0.1.0", "v0.1.0", Instant.parse("2026-12-08T10:00:00Z"), "", prerelease = false, assets = emptyMap())

@@ -40,6 +40,7 @@
     <!-- Common -->
     <string name="action_cancel">Cancel</string>
     <string name="action_close">Close</string>
+    <string name="action_try_again">Try again</string>
     <string name="action_delete">Delete</string>
     <string name="action_dismiss">Dismiss</string>
     <string name="action_hide">Hide</string>
@@ -322,6 +323,9 @@
     <string name="apps_restart">Restart now</string>
     <string name="apps_loading">Getting the app list…</string>
     <string name="apps_empty">No apps found.</string>
+    <string name="apps_list_failed">Couldn\'t get the app list. %1$s</string>
+    <string name="apps_list_canceled">Couldn\'t get the app list: the run was canceled before the script made it.</string>
+    <string name="apps_list_timeout">Couldn\'t get the app list: the script didn\'t answer in time.</string>
     <plurals name="apps_not_installed">
         <item quantity="one">Not installed, so it\'s left out: %1$s. Save to remove it from dropcache.conf.</item>
         <item quantity="other">Not installed, so they\'re left out: %1$s. Save to remove them from dropcache.conf.</item>
@@ -391,7 +395,6 @@
     <string name="games_refreshing">Updating the list…</string>
     <string name="games_unchosen_note">Nothing of %1$s is backed up until you save a choice.</string>
     <string name="games_pick_one">Tick at least one game to save.</string>
-    <string name="games_try_again">Try again</string>
     <string name="games_no_list">No games list yet.</string>
     <string name="games_not_installed">%1$s isn\'t installed, so it has nothing to back up.</string>
     <string name="games_no_folder">No save folder found for %1$s. Pick one in the emulator, then try again.</string>

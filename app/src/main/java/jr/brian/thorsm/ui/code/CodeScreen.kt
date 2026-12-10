@@ -39,6 +39,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import jr.brian.thorsm.R
@@ -58,6 +59,7 @@ import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.tools.focusWhenShown
 import kotlinx.coroutines.launch
 
 /**
@@ -97,7 +99,19 @@ fun CodeScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
         }
-        if (inlineExplanation) state.focused?.let { CodeExplanation(it, Modifier.fillMaxWidth().heightIn(max = spacing.explanationHeight)) }
+        if (inlineExplanation) {
+            state.focused?.let { focus ->
+                CodeExplanation(
+                    focus,
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = spacing.explanationHeight)
+                        .testTag(CodeTags.EXPLANATION)
+                        // The card stops the D-pad (it can be taller than its space), so Left leaves from it like a line.
+                        .leaveLeftOnDpad(onLeaveLeft),
+                )
+            }
+        }
         GamepadHints(
             sectionHints(GamepadHint(stringResource(R.string.glyph_triggers), stringResource(R.string.hint_jump_lines))),
         )
@@ -112,14 +126,6 @@ private fun CodeNote(text: String) {
 @Composable
 private fun CodePickers(state: CodeUiState, onIntent: (CodeIntent) -> Unit, onLeaveLeft: () -> Unit) {
     val spacing = ThorSmTheme.spacing
-    val leaveLeft = Modifier.onKeyEvent { e ->
-        if (e.key == Key.DirectionLeft && e.type == KeyEventType.KeyDown) {
-            onLeaveLeft()
-            true
-        } else {
-            false
-        }
-    }
     // One row: the version, then the file. Keeps the header short so more of the file fits.
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -131,7 +137,9 @@ private fun CodePickers(state: CodeUiState, onIntent: (CodeIntent) -> Unit, onLe
                 label = folder,
                 selected = folder == state.local.folder,
                 onClick = { onIntent(CodeIntent.SelectVersion(folder)) },
-                modifier = if (i == 0) leaveLeft else Modifier,
+                modifier = Modifier
+                    .testTag(CodeTags.version(folder))
+                    .then(if (i == 0) Modifier.leaveLeftOnDpad(onLeaveLeft) else Modifier),
             )
         }
         Spacer(Modifier.width(spacing.lg))
@@ -140,6 +148,7 @@ private fun CodePickers(state: CodeUiState, onIntent: (CodeIntent) -> Unit, onLe
                 label = file,
                 selected = file == state.local.file,
                 onClick = { onIntent(CodeIntent.SelectFile(file)) },
+                modifier = Modifier.testTag(CodeTags.file(file)),
             )
         }
     }
@@ -157,7 +166,7 @@ private fun CodeLines(lines: List<CodeLine>, onFocus: (CodeLine) -> Unit, onLeav
         scope.launch {
             listState.scrollToItem((target - JUMP_CONTEXT).coerceAtLeast(0))
             withFrameNanos { }
-            runCatching { requesters[target].requestFocus() }
+            requesters[target].focusWhenShown(TAG)
         }
     }
     DisableSelection {
@@ -185,7 +194,9 @@ private fun CodeLines(lines: List<CodeLine>, onFocus: (CodeLine) -> Unit, onLeav
                         onFocus(line)
                     },
                     onLeaveLeft = onLeaveLeft,
-                    modifier = Modifier.focusRequester(requesters[index]),
+                    modifier = Modifier
+                        .testTag(CodeTags.line(line.number))
+                        .focusRequester(requesters[index]),
                 )
             }
         }
@@ -210,14 +221,7 @@ fun CodeLineRow(
             // Lines sit flush at rest so the code reads as one block.
             .thorFocus(focused.value, ThorSmTheme.shapes.control, restingBorder = Color.Transparent)
             .onFocusChanged { if (it.isFocused) onFocused() }
-            .onKeyEvent { e ->
-                if (e.key == Key.DirectionLeft && e.type == KeyEventType.KeyDown) {
-                    onLeaveLeft()
-                    true
-                } else {
-                    false
-                }
-            }
+            .leaveLeftOnDpad(onLeaveLeft)
             .focusControl(focused) {}
             .onTap(onTap = onFocused)
             .padding(horizontal = spacing.md, vertical = spacing.xxs),
@@ -236,6 +240,16 @@ fun CodeLineRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/** D-pad Left goes to the rail via [onLeaveLeft] (the first chip, every line, and the explanation under the list). */
+private fun Modifier.leaveLeftOnDpad(onLeaveLeft: () -> Unit): Modifier = onKeyEvent { e ->
+    if (e.key == Key.DirectionLeft && e.type == KeyEventType.KeyDown) {
+        onLeaveLeft()
+        true
+    } else {
+        false
     }
 }
 
@@ -274,6 +288,7 @@ fun CodePanel(focus: CodeFocus?, modifier: Modifier = Modifier) {
     }
 }
 
+private const val TAG = "CodeScreen"
 private val SPACE_RUNS = Regex(" {3,}")
 private const val JUMP_LINES = 20
 /** Lines kept above the target after a jump, so it doesn't land on the very top edge. */
