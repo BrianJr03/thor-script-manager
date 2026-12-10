@@ -67,6 +67,11 @@ android {
         buildConfig = true
         resValues = true
     }
+
+    // Robolectric focus-order tests (ui/focus/FocusOrderTestKit) need the app's resources and theme.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 kotlin {
@@ -90,6 +95,8 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
     debugImplementation(libs.androidx.ui.tooling)
+    // The empty activity compose-ui-test hosts content in.
+    debugImplementation(libs.androidx.ui.test.manifest)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
@@ -102,4 +109,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     // Real org.json for unit tests (the SDK one is a stub).
     testImplementation(libs.org.json)
+    // D-pad focus-order tests: Compose UI on the JVM.
+    testImplementation(composeBom)
+    testImplementation(libs.androidx.ui.test.junit4)
+    testImplementation(libs.robolectric)
 }

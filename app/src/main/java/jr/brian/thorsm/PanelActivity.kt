@@ -8,10 +8,13 @@ import android.view.Display
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -59,8 +62,11 @@ class PanelActivity : ComponentActivity() {
         if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_RETURN_FOCUS, false)) returnFocusToTop()
         setContent {
             ThorSmTheme {
-                ControlPanelRoute(Modifier.windowInsetsPadding(WindowInsets.safeDrawing), requestInitialFocus = true)
-                TrustPromptRoute()
+                // Test tags double as resource ids, so adb/uiautomator runs can find controls by tag.
+                Box(Modifier.semantics { testTagsAsResourceId = true }) {
+                    ControlPanelRoute(Modifier.windowInsetsPadding(WindowInsets.safeDrawing), requestInitialFocus = true)
+                    TrustPromptRoute()
+                }
             }
         }
     }
