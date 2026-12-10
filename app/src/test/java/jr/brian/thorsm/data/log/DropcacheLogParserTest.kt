@@ -208,6 +208,32 @@ class DropcacheLogParserTest {
     }
 
     @Test
+    fun `a swiped away notification ends the session like stopped`() {
+        // 8.8: the body logs this line, then ends itself with TERM, so no `stopped` follows.
+        val sessions = parser.parse(
+            """
+            12-07 10:00:00 start v8.8 16gb plus=1 zone=normal restore=1 uid=0 pid=4242
+            12-07 10:01:00 hb free 1000kB filecache 2000kB psi_full10 0.00
+            12-07 10:02:00 closed (notification swiped away)
+            12-07 10:05:00 start v8.8 16gb plus=0 zone=normal restore=1 uid=0 pid=4343
+            """.trimIndent(),
+        ).sessions
+        assertEquals(2, sessions.size)
+        assertTrue(sessions[0].stopped)
+        assertEquals(LocalDateTime.of(2026, 12, 7, 10, 2), sessions[0].lastTime)
+        assertNull((sessions[0].events.last() as LogEvent.Stopped).pid)
+        assertFalse(sessions[1].stopped)
+    }
+
+    @Test
+    fun `8_8 menu lines are other lines`() {
+        val events = parser.parseEvents(
+            "12-07 10:00:00 no menu (no answer), starting without it. What the menu said:",
+        )
+        assertTrue(events.single() is LogEvent.Other)
+    }
+
+    @Test
     fun `crlf lines parse`() {
         assertEquals(2, parser.parseEvents("12-07 10:00:00 stopped\r\n12-07 10:01:00 stopped\r\n").size)
     }

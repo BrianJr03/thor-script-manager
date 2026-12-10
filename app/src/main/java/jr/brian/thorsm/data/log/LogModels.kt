@@ -18,7 +18,7 @@ sealed interface LogEvent {
         val pid: Int?,
     ) : LogEvent
 
-    /** `stopped` or `stopped (pid N)`. */
+    /** `stopped`, `stopped (pid N)`, or 8.8's `closed (notification swiped away)`. */
     data class Stopped(override val time: LocalDateTime, val pid: Int?) : LogEvent
 
     /** The once-a-minute `hb ...` line. Fields that older versions don't log are null. */

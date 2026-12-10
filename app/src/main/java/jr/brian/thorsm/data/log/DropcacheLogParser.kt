@@ -85,6 +85,8 @@ class DropcacheLogParser(private val now: LocalDateTime = LocalDateTime.now()) {
         STOPPED.matchEntire(body)?.let { m ->
             return LogEvent.Stopped(time, m.groupValues[1].toIntOrNull())
         }
+        // 8.8: a swipe on the notification ends the script with this line and no `stopped` after it.
+        if (body == SWIPED_AWAY) return LogEvent.Stopped(time, null)
         if (body.startsWith(HB_PREFIX)) parseHeartbeat(time, body)?.let { return it }
         DROP.matchEntire(body)?.let { m ->
             val g = m.groupValues
@@ -232,6 +234,7 @@ class DropcacheLogParser(private val now: LocalDateTime = LocalDateTime.now()) {
         val WHITESPACE = Regex("\\s+")
         val LINE = Regex("""^(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2}) (.*)$""")
         val START = Regex("""^start v(\S+)(?: ([A-Za-z0-9]+)(?= |$))?(.*)$""")
+        const val SWIPED_AWAY = "closed (notification swiped away)"
         val STOPPED = Regex("""^stopped(?: \(pid (\d+)\))?$""")
         val DROP = Regex(
             """^drop\((\w+)\): free (\d+)kB -> (\d+)kB\s+filecache (\d+)kB -> (\d+)kB\s+psi_full10 ([\d.]+)(?: normal_free (\d+)kB)?.*$""",
