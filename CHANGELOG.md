@@ -2,17 +2,12 @@
 
 ## [Unreleased]
 
-### Added
-- AynRamScript 8.8 or later starts without its menu; turn the menu back on in Settings (Start without the menu).
-- Turn AynRamScript's notification on or off in Settings (8.8 or later).
-### Fixed
-- Performance ends a session when AynRamScript is closed from its notification.
-- The bottom panel no longer says the script is running after you stop it from AynRamScript's menu or notification.
-
 ## [1.6.0] - 2026-12-10
 
 ### Added
 - A short tour shows you around ThorSM the first time you open it; replay it any time from Settings.
+- AynRamScript 8.8 or later starts without its menu; turn the menu back on in Settings (Start without the menu).
+- Turn AynRamScript's notification on or off in Settings (8.8 or later).
 
 ### Fixed
 - Pressing down no longer skips options and jumps to the bottom of a page.
@@ -24,6 +19,8 @@
 - Code: Left from the explanation under the lines goes back to the side menu.
 - Closing the update or trust prompt takes you back to where you were.
 - Choose apps no longer hangs on "Getting the app list" when root access is denied or canceled; it says why and lets you try again.
+- Performance ends a session when AynRamScript is closed from its notification.
+- The bottom panel no longer says the script is running after you stop it from AynRamScript's menu or notification.
 
 ### Changed
 - AynRamScript has one Start button; pick Plus or Basic in Settings.
