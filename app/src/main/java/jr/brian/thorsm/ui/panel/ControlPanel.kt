@@ -46,6 +46,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import jr.brian.thorsm.R
+import jr.brian.thorsm.data.Busy
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.StatusWarning
@@ -59,6 +60,7 @@ import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.data.script.StatusFile
 import jr.brian.thorsm.data.settings.StartMode
+import jr.brian.thorsm.domain.CommandEstimate
 import jr.brian.thorsm.ui.CommandButton
 import jr.brian.thorsm.ui.CommandDialogs
 import jr.brian.thorsm.ui.CommandPlacement
@@ -69,6 +71,7 @@ import jr.brian.thorsm.ui.PreviewData
 import jr.brian.thorsm.ui.active.autostartLabel
 import jr.brian.thorsm.ui.active.modeLabel
 import jr.brian.thorsm.ui.code.CodePanel
+import jr.brian.thorsm.ui.commandEstimateText
 import jr.brian.thorsm.ui.commandLabel
 import jr.brian.thorsm.ui.components.InfoCard
 import jr.brian.thorsm.ui.components.Sparkline
@@ -201,7 +204,7 @@ fun ControlPanel(
                                 val columns = if (wide) WIDE_COLUMNS else NARROW_COLUMNS
                                 PanelButtons(folder, snapshot.profile, state.startMode, snapshot.busy != null, onIntent, startFocus, columns)
                             }
-                            PanelOutcome(snapshot.lastOutcome, snapshot.busy?.command, state.appNames)
+                            PanelOutcome(snapshot.lastOutcome, snapshot.busy, state.appNames)
                         }
                     }
                 }
@@ -289,11 +292,11 @@ private fun PanelMetric(label: String, value: String?, color: Color, modifier: M
  * what to do for a warning.
  */
 @Composable
-private fun PanelOutcome(outcome: CommandOutcome?, busy: ScriptCommandSpec?, appNames: Map<String, String>) {
+private fun PanelOutcome(outcome: CommandOutcome?, busy: Busy?, appNames: Map<String, String>) {
     val colors = ThorSmTheme.colors
     val scriptText = outcome?.scriptText?.let { withAppNames(it, appNames) }
     val text = when {
-        busy != null -> stringResource(R.string.panel_busy, commandLabel(busy).resolve())
+        busy != null -> busyText(busy)
         outcome is CommandOutcome.Done && outcome.command.kind == CommandKind.REPORT -> stringResource(R.string.panel_report_ready)
         outcome is CommandOutcome.Done -> scriptText ?: stringResource(R.string.outcome_done, commandLabel(outcome.command).resolve(), outcome.folder)
         outcome is CommandOutcome.Warning -> outcome.warning.advice.resolve()
@@ -314,6 +317,13 @@ private fun PanelOutcome(outcome: CommandOutcome?, busy: ScriptCommandSpec?, app
             .widthIn(max = ThorSmTheme.spacing.panelGraphMaxWidth)
             .padding(top = ThorSmTheme.spacing.md),
     )
+}
+
+@Composable
+private fun busyText(busy: Busy): String {
+    val label = commandLabel(busy.command).resolve()
+    return busy.estimate?.let { stringResource(R.string.panel_busy_estimate, label, commandEstimateText(it)) }
+        ?: stringResource(R.string.panel_busy, label)
 }
 
 /**
@@ -462,6 +472,15 @@ private fun ControlPanelWarningPreview() {
             ScriptSwitcherUiState("savescript", PREVIEW_SCRIPTS),
             {},
         )
+    }
+}
+
+@BottomScreenPreviews
+@Composable
+private fun ControlPanelBusyEstimatePreview() {
+    PreviewSurface {
+        val busy = Busy("v0.1.0", SaveScriptCommands.BACKUP_NOW, CommandEstimate(1, CommandEstimate.Scale.MINUTES))
+        ControlPanel(ControlUiState(PREVIEW_SAVE_SNAPSHOT.copy(busy = busy)), {}, ScriptSwitcherUiState("savescript", PREVIEW_SCRIPTS), {})
     }
 }
 

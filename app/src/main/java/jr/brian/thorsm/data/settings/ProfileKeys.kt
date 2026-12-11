@@ -21,6 +21,9 @@ class ProfileKeys(val profileId: String) {
 
     val releaseSeenUpTo: Preferences.Key<Long> = longPreferencesKey(name(RELEASE_SEEN_UP_TO))
     val runHistory: Preferences.Key<String> = stringPreferencesKey(name(RUN_HISTORY))
+
+    /** How long each command's last few runs took, for the "about how long" estimate (CommandTimingStore). */
+    val commandTimes: Preferences.Key<String> = stringPreferencesKey(name(COMMAND_TIMES))
     val restartIfStopped: Preferences.Key<Boolean> = booleanPreferencesKey(name(RESTART_IF_STOPPED))
 
     /** The mode Start runs in, for a script with more than one ([StartMode]'s name). */
@@ -44,6 +47,7 @@ class ProfileKeys(val profileId: String) {
         const val HIDE_NOT_RUNNING_TAG = "hide_not_running_tag"
         const val RELEASE_SEEN_UP_TO = "script_release_seen_up_to"
         const val RUN_HISTORY = "run_history"
+        const val COMMAND_TIMES = "command_times"
         const val RESTART_IF_STOPPED = "restart_if_stopped"
         const val START_MODE = "start_mode"
         const val START_WITHOUT_MENU = "start_without_menu"
