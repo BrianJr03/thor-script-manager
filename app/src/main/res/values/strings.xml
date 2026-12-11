@@ -431,6 +431,7 @@
     <string name="games_container_local_steam">Local Steam game</string>
     <string name="games_container_local">Local game</string>
     <string name="games_container_steam">Steam game %1$s</string>
+    <string name="games_container_steam_named">Steam game · %1$s</string>
     <string name="games_container_custom">Custom game %1$s</string>
     <string name="games_container_local_named">Local game · %1$s</string>
     <string name="games_container_local_steam_named">Local Steam game · %1$s</string>

@@ -5,6 +5,7 @@ import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.games.PcLocation
 import jr.brian.thorsm.data.games.containerLabel
 import jr.brian.thorsm.data.games.localContainer
+import jr.brian.thorsm.data.games.steamAppId
 
 /**
  * Folders whose name says which engine or publisher made the game, not which game it is (`AppData/Roaming/RenPy`), so
@@ -20,17 +21,41 @@ fun folderName(location: PcLocation): String = location.path.trimEnd(PATH_SEPARA
 /** [location]'s folder is an engine's or a publisher's, so the name ThorSM shows for it is a guess. */
 fun isGuessedFolder(location: PcLocation): Boolean = folderName(location).lowercase() in GUESSED_FOLDERS
 
+/** [name] is one SaveScript found for the game (save-script #76), not [location]'s folder name. */
+fun isRealName(location: PcLocation, name: String?): Boolean = !name.isNullOrBlank() && name != folderName(location)
+
+/** The game shows by a guess: its folder is an engine's or a publisher's and SaveScript had no real name for it. */
+fun isGuessedName(location: PcLocation, name: String?): Boolean = isGuessedFolder(location) && !isRealName(location, name)
+
+/**
+ * How well a row's name says which game it is: 2 for a real name, 1 for a folder named after the game (`Balatro`),
+ * 0 for a guess or a bare number (a Steam app id folder like GSE Saves' `2379780`).
+ */
+private fun nameRank(row: GameRow): Int = when {
+    row.realName -> 2
+    row.guessed || row.label.all { it.isDigit() } -> 0
+    else -> 1
+}
+
+/** The name that best says which game a container holds: the best [nameRank], then the biggest save. */
+private fun bestName(rows: List<GameRow>): String? =
+    rows.filter { nameRank(it) > 0 }.maxWithOrNull(compareBy<GameRow>({ nameRank(it) }, { it.bytes }))?.label
+
 /**
  * What screens call each container in [rows]. Most ids say it ([containerLabel]); a local container's uuid doesn't, so
- * it goes by its most likely game ("Local game · GTA IV"): the biggest save whose name isn't [GameRow.guessed]. With
- * only guessed names it goes by its short id ("Local game 2bb1"), and when two would read the same, both add it.
+ * it goes by its most likely game ("Local game · GTA IV"): a real name first, then the biggest save ([bestName]). With
+ * only guesses it goes by its short id ("Local game 2bb1"), and when two would read the same, both add it. A Steam
+ * container names its game the same way ("Steam game · Balatro"), else its app id as before.
  */
 fun containerNames(rows: List<GameRow>): Map<String, UiText> {
     val byContainer = rows.filter { it.container != null }.groupBy { it.container!! }
-    val games = byContainer.mapValues { (_, inside) -> inside.filter { !it.guessed }.maxByOrNull { it.bytes }?.label }
+    val games = byContainer.mapValues { (_, inside) -> bestName(inside) }
     val repeated = games.filterKeys { localContainer(it) != null }.values.filterNotNull().groupingBy { it }.eachCount()
         .filterValues { it > 1 }.keys
     return byContainer.keys.associateWith { id ->
+        if (steamAppId(id) != null) {
+            return@associateWith games[id]?.let { UiText.Res(R.string.games_container_steam_named, listOf(it)) } ?: containerLabel(id)
+        }
         val local = localContainer(id) ?: return@associateWith containerLabel(id)
         val game = games[id]
         when {
