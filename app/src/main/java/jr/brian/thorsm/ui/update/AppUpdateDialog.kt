@@ -1,13 +1,13 @@
 package jr.brian.thorsm.ui.update
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import jr.brian.thorsm.BuildConfig
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.github.AppRelease
@@ -17,8 +17,10 @@ import jr.brian.thorsm.data.update.UpdateStatus
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.DialogAction
 import jr.brian.thorsm.ui.components.DialogText
+import jr.brian.thorsm.ui.components.ReleaseNotesBody
 import jr.brian.thorsm.ui.components.ThorDialog
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.versions.ReleaseNotesText
 
 /**
  * Whether [AppUpdateDialog] shows anything for this state: an update to offer, its download, the installer step, or a
@@ -43,6 +45,9 @@ fun AppUpdateDialog(state: AppUpdateState, onIntent: (AppUpdateIntent) -> Unit) 
             confirm = DialogAction(stringResource(R.string.update_install, status.release.version), { onIntent(AppUpdateIntent.Update) }, ButtonKind.Primary),
             dismiss = later,
             onDismiss = { onIntent(AppUpdateIntent.Later) },
+            // Wide for the notes, which scroll on their own in the space left, so the buttons stay put.
+            scrollBody = false,
+            wide = true,
         ) {
             UpdateBody(status.release)
         }
@@ -50,6 +55,8 @@ fun AppUpdateDialog(state: AppUpdateState, onIntent: (AppUpdateIntent) -> Unit) 
             title = stringResource(R.string.update_title),
             confirm = DialogAction(stringResource(R.string.update_downloading), {}, ButtonKind.Primary),
             onDismiss = {},
+            scrollBody = false,
+            wide = true,
         ) {
             UpdateBody(status.release)
             DownloadProgress(status.bytes, status.total)
@@ -84,12 +91,12 @@ fun AppUpdateDialog(state: AppUpdateState, onIntent: (AppUpdateIntent) -> Unit) 
     }
 }
 
+/** The versions, then the release's full notes, which scroll (right stick too) when they don't fit. */
 @Composable
-private fun UpdateBody(release: AppRelease) {
+private fun ColumnScope.UpdateBody(release: AppRelease) {
     DialogText(stringResource(R.string.update_body, release.version, BuildConfig.VERSION_NAME))
-    if (release.notes.isNotEmpty()) {
-        Text(release.notes, style = ThorSmTheme.type.caption, color = ThorSmTheme.colors.textSecondary, maxLines = NOTES_LINES, overflow = TextOverflow.Ellipsis)
-    }
+    val notes = remember(release.notes) { ReleaseNotesText.readable(release.notes) }
+    if (notes.isNotEmpty()) ReleaseNotesBody(notes)
 }
 
 @Composable
@@ -101,5 +108,3 @@ private fun DownloadProgress(bytes: Long, total: Long) {
         LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.ram, trackColor = colors.surfaceHigh)
     }
 }
-
-private const val NOTES_LINES = 8

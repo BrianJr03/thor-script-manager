@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- The app update dialog shows the whole release notes, and they scroll (right stick too), like a script update.
+
 ## [1.7.0] - 2026-12-11
 
 ### Added

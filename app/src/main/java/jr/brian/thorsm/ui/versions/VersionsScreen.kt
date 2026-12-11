@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,8 +40,7 @@ import jr.brian.thorsm.ui.components.DialogAction
 import jr.brian.thorsm.ui.components.DialogText
 import jr.brian.thorsm.ui.components.FocusCard
 import jr.brian.thorsm.ui.components.GamepadHint
-import jr.brian.thorsm.ui.components.GamepadHints
-import jr.brian.thorsm.ui.components.ScrollingText
+import jr.brian.thorsm.ui.components.ReleaseNotesBody
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.StatusPill
 import jr.brian.thorsm.ui.components.ThorButton
@@ -320,18 +317,8 @@ private fun InstallDialogView(dialog: InstallDialog, progress: InstallProgress?,
             color = ThorSmTheme.colors.textTertiary,
         )
         val notes = remember(dialog.release.notes) { ReleaseNotesText.readable(dialog.release.notes) }
-        if (notes.isNotEmpty()) ReleaseNotes(notes)
+        if (notes.isNotEmpty()) ReleaseNotesBody(notes)
         progress?.let { InstallProgressBar(it) }
-    }
-}
-
-/** A release's full notes, in the space the dialog has left; the stick hint shows once they don't fit. */
-@Composable
-private fun ColumnScope.ReleaseNotes(notes: String) {
-    val scroll = rememberScrollState()
-    ScrollingText(notes, Modifier.weight(1f, fill = false).heightIn(max = ThorSmTheme.spacing.pickerDialogMaxHeight), scroll)
-    if (scroll.maxValue in 1 until Int.MAX_VALUE) {
-        GamepadHints(listOf(GamepadHint(stringResource(R.string.glyph_right_stick), stringResource(R.string.hint_scroll))))
     }
 }
 
