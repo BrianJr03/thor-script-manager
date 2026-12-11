@@ -114,6 +114,9 @@ sealed interface ToolsIntent {
     data class OpenGames(val emulator: String) : ToolsIntent
     data class ToggleGame(val key: String) : ToolsIntent
 
+    /** A on a container's header: ticks all its games ([keys]), or unticks them when they all are. */
+    data class ToggleContainer(val keys: List<String>) : ToolsIntent
+
     /** Ticks (or, with [tick] false, unticks) every game the filter and search show. */
     data class TickShownGames(val tick: Boolean) : ToolsIntent
     data class FilterGames(val filter: GamesFilter) : ToolsIntent
@@ -308,6 +311,7 @@ class ToolsViewModel @AssistedInject constructor(
             ToolsIntent.RefreshGames -> folder?.let { refreshGames(it) }
             is ToolsIntent.OpenGames -> folder?.let { openGames(it, intent.emulator) }
             is ToolsIntent.ToggleGame -> updatePicker { picker, games -> picker.toggled(intent.key, games) }
+            is ToolsIntent.ToggleContainer -> updatePicker { picker, games -> picker.toggledGroup(intent.keys, games) }
             is ToolsIntent.TickShownGames -> updatePicker { picker, games ->
                 picker.withAll(GamesPickerView(picker, games).rows, intent.tick, games)
             }

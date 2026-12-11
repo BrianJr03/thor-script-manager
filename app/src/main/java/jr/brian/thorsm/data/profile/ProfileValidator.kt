@@ -1,6 +1,7 @@
 package jr.brian.thorsm.data.profile
 
 import jr.brian.thorsm.core.ShellSafe
+import jr.brian.thorsm.data.conf.WatchListParser
 
 /**
  * Checks that a profile's names and paths are safe to put in root shell commands and file paths: names are single
@@ -81,6 +82,7 @@ object ProfileValidator {
         profile.games?.let {
             word("games key prefix", it.keyPrefix, CONFIG_KEY)
             if (it.sharedKey.isEmpty() || GAMES_KEY_SEPARATOR in it.sharedKey) add("${profile.id}: games shared key '${it.sharedKey}' is not a key")
+            it.pcEmulators.forEach { id -> if (!WatchListParser.isValidId(id)) add("${profile.id}: PC emulator '$id' is not an id") }
             if (profile.watchList == null) add("${profile.id}: games without a watch list")
             if (profile.gamesCommand(it) == null) add("${profile.id}: games command '${it.commandId}' is not a list command with an output file")
         }

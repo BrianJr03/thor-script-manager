@@ -191,7 +191,7 @@ fun GamesNotes(view: GamesPickerView, showUnchosen: Boolean, onIntent: (ToolsInt
         }
         val empty = view.empty.takeIf { !games.loading }
         empty?.let { emptyText(it, view)?.let { text -> Text(text.resolve(), style = body, color = colors.textSecondary) } }
-        val retry = !games.loading && (games.error != null || empty == GamesEmpty.NO_LIST || empty == GamesEmpty.NO_FOLDER)
+        val retry = !games.loading && (games.error != null || empty == GamesEmpty.NO_LIST || empty == GamesEmpty.NO_FOLDER || empty == GamesEmpty.NO_CONTAINERS)
         if (retry) ThorButton(stringResource(R.string.action_try_again), { onIntent(ToolsIntent.RefreshGames) }, Modifier.testTag(ToolsTags.GAMES_TRY_AGAIN))
     }
 }
@@ -206,6 +206,7 @@ private fun emptyText(empty: GamesEmpty, view: GamesPickerView): UiText? {
         GamesEmpty.NO_FOLDER -> UiText.Res(R.string.games_no_folder, listOf(name))
         GamesEmpty.DISABLED -> UiText.Res(R.string.games_disabled, listOf(name))
         GamesEmpty.NO_SAVES -> UiText.Res(R.string.games_no_saves)
+        GamesEmpty.NO_CONTAINERS -> UiText.Res(R.string.games_no_containers, listOf(name))
         GamesEmpty.NO_MATCH -> UiText.Res(R.string.games_no_match)
     }
 }

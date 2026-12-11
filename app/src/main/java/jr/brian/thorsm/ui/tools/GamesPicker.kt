@@ -29,8 +29,17 @@ data class GamesPicker(
     }
 
     /** Every row in [rows] ticked, or unticked when [tick] is false (Tick shown, Untick shown). */
-    fun withAll(rows: List<GameRow>, tick: Boolean, games: GamesState): GamesPicker {
-        val keys = rows.map { it.key }
+    fun withAll(rows: List<GameRow>, tick: Boolean, games: GamesState): GamesPicker = withAllKeys(rows.map { it.key }, tick, games)
+
+    /**
+     * Every game of a container's header ([keys]) ticked, or all unticked when they already all are (A on the header).
+     */
+    fun toggledGroup(keys: List<String>, games: GamesState): GamesPicker {
+        val current = selection(games)
+        return withAllKeys(keys, tick = !keys.all { it in current }, games)
+    }
+
+    private fun withAllKeys(keys: List<String>, tick: Boolean, games: GamesState): GamesPicker {
         val current = selection(games)
         return copy(selected = if (tick) current + keys else current - keys.toSet(), pinned = pinned + keys)
     }
@@ -97,8 +106,18 @@ data class GamesPickerView(val picker: GamesPicker, val games: GamesState) {
             games.scan == EmulatorScan.NOT_INSTALLED -> GamesEmpty.NOT_INSTALLED
             games.scan == EmulatorScan.NO_FOLDER -> GamesEmpty.NO_FOLDER
             games.scan == EmulatorScan.DISABLED -> GamesEmpty.DISABLED
+            games.pc -> GamesEmpty.NO_CONTAINERS
             else -> GamesEmpty.NO_SAVES
         }
+
+    /** [rows] as the list shows them: grouped under container headers for a PC emulator with shared containers. */
+    val items: List<PickerItem> = pickerItems(rows, games.rows)
+
+    /** The list has container headers, so L2/R2 jump between them. */
+    val hasHeaders: Boolean get() = items.any { it is PickerItem.Header }
+
+    /** How many of [group]'s games are ticked. */
+    fun tickedCount(group: ContainerGroup): Int = group.keys.count { it in selection }
 
     companion object {
         /** The search box shows from this many games. */
@@ -107,7 +126,7 @@ data class GamesPickerView(val picker: GamesPicker, val games: GamesState) {
 }
 
 /** Why a games list has no rows. */
-enum class GamesEmpty { NO_LIST, NOT_INSTALLED, NO_FOLDER, DISABLED, NO_SAVES, NO_MATCH }
+enum class GamesEmpty { NO_LIST, NOT_INSTALLED, NO_FOLDER, DISABLED, NO_SAVES, NO_CONTAINERS, NO_MATCH }
 
 /** [query] is in the row's name or key, ignoring case; a blank query matches every row. */
 fun GameRow.matches(query: String): Boolean {

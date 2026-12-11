@@ -151,26 +151,32 @@ fun GameDetails(row: GameRow, ticked: Boolean, showNew: Boolean, modifier: Modif
         GamePills(row, showNew)
         InfoRow(stringResource(R.string.games_detail_key), row.key, valueStyle = mono)
         InfoRow(stringResource(R.string.games_detail_kind), stringResource(kindLabel(row.kind)))
-        InfoRow(stringResource(R.string.games_detail_size), formatBytes(row.bytes))
+        row.container?.let { InfoRow(stringResource(R.string.games_detail_container), it, valueStyle = mono) }
+        if (!row.gone) InfoRow(stringResource(R.string.games_detail_size), formatBytes(row.bytes))
         playedDate(row)?.let { InfoRow(stringResource(R.string.games_detail_played), it) }
         InfoRow(
             stringResource(R.string.games_detail_choice),
             stringResource(if (ticked) R.string.games_ticked else R.string.games_unticked),
             valueColor = if (ticked) colors.ram else colors.textSecondary,
         )
-        InfoRow(stringResource(R.string.games_detail_where), row.path, valueStyle = mono, valueColor = colors.textSecondary)
+        if (row.path.isNotEmpty()) {
+            InfoRow(stringResource(R.string.games_detail_where), row.path, valueStyle = mono, valueColor = colors.textSecondary)
+        }
     }
 }
 
-/** The New and Whole card pills a row carries, if any. */
+/** The New, Whole card, Guessed and Gone pills a row carries, if any. */
 @Composable
 fun GamePills(row: GameRow, showNew: Boolean, modifier: Modifier = Modifier) {
     val newPill = showNew && row.new
     val cardPill = row.kind == GameKind.CARD
-    if (!newPill && !cardPill) return
+    if (!newPill && !cardPill && !row.guessed && !row.gone) return
+    val colors = ThorSmTheme.colors
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
-        if (newPill) StatusPill(stringResource(R.string.games_new), ThorSmTheme.colors.warning)
-        if (cardPill) StatusPill(stringResource(R.string.games_whole_card), ThorSmTheme.colors.textSecondary)
+        if (newPill) StatusPill(stringResource(R.string.games_new), colors.warning)
+        if (cardPill) StatusPill(stringResource(R.string.games_whole_card), colors.textSecondary)
+        if (row.guessed) StatusPill(stringResource(R.string.games_guessed), colors.textSecondary)
+        if (row.gone) StatusPill(stringResource(R.string.games_gone), colors.danger)
     }
 }
 
@@ -220,4 +226,10 @@ private fun GamesPanelUnchosenPreview() {
 @Composable
 private fun GameDetailsCardPreview() {
     PreviewSurface { GameDetails(PreviewGames.rows.last(), ticked = false, showNew = true) }
+}
+
+@ThemePreviews
+@Composable
+private fun GameDetailsPcPreview() {
+    PreviewSurface { GameDetails(PreviewGames.pcRows.first(), ticked = true, showNew = true) }
 }
