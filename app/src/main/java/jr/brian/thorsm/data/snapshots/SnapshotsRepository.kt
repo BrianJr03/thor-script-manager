@@ -12,6 +12,7 @@ import jr.brian.thorsm.data.profile.SnapshotsSpec
 import jr.brian.thorsm.data.root.RootCommands
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 
 /** A version folder's snapshots as last listed, with names for the games they hold. */
@@ -27,6 +28,9 @@ data class SnapshotsData(
 /** A copy's dry run or run: SaveScript's answer for the request, or why there's none. */
 data class CopyRead(val plan: CopyPlan?, val error: UiText?)
 
+/** An export's or import's answer from SaveScript, or why there's none. */
+data class TransferRead(val result: TransferResult?, val error: UiText?)
+
 /** A refresh of the list: what could be read, and why the list couldn't be made again (null when it was). */
 data class SnapshotsRead(val data: SnapshotsData, val error: UiText?)
 
@@ -40,6 +44,8 @@ class SnapshotsRepository(
     private val games: GamesRepository?,
     private val root: RootCommands,
     private val io: CoroutineDispatcher,
+    /** Milliseconds since 1970; a test passes its own. */
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val profile = folders.profile
     val spec: SnapshotsSpec = requireNotNull(profile.snapshots) { "${profile.id} has no snapshots" }
@@ -48,6 +54,14 @@ class SnapshotsRepository(
     private val listFile: String = requireNotNull(listCommand.outputFile)
     private val movePlanCommand: ScriptCommandSpec? = profile.movePlanCommand(spec)
     private val moveCommand: ScriptCommandSpec? = profile.moveCommand(spec)
+    private val exportCommand: ScriptCommandSpec? = profile.exportCommand(spec)
+    private val importPlanCommand: ScriptCommandSpec? = profile.importPlanCommand(spec)
+    private val importCommand: ScriptCommandSpec? = profile.importCommand(spec)
+
+    /** The script can export and import snapshots (it may still be a version that doesn't know the commands). */
+    val canTransfer: Boolean
+        get() = exportCommand != null && importPlanCommand != null && importCommand != null &&
+            spec.exportRequestFile != null && spec.importRequestFile != null
 
     /** [folder]'s last list, without making it again, each snapshot with its header's reason and games. */
     suspend fun read(folder: String): SnapshotsData {
@@ -141,6 +155,76 @@ class SnapshotsRepository(
         return CopyRead(null, (outcome as? CommandOutcome.Failed)?.message ?: UiText.Res(R.string.copy_save_no_answer))
     }
 
+    /**
+     * Exports [request] (`export request`) to Download/SaveScript-export through [ScriptRepository.run], like a copy:
+     * busy state and its result on every screen. Then reads what SaveScript wrote.
+     */
+    suspend fun export(folder: String, request: ExportRequest): TransferRead {
+        val text = request.requestText() ?: return TransferRead(null, UiText.Res(R.string.snapshots_transfer_invalid))
+        val read = runTransfer(folder, TransferKind.EXPORT, spec.exportRequestFile, text, exportCommand, plan = false)
+        val result = read.result ?: return read
+        return if (result.isExportOf(request)) read else TransferRead(null, UiText.Res(R.string.snapshots_transfer_no_answer))
+    }
+
+    /** SaveScript's dry run of importing [request] (`import request plan`). Quiet: no result banner, no trust question. */
+    suspend fun planImport(folder: String, request: ImportRequest): TransferRead = runImport(folder, request, importPlanCommand, plan = true)
+
+    /** Imports [request] (`import request`) through [ScriptRepository.run]: it adds a snapshot and never restores. */
+    suspend fun importSnapshot(folder: String, request: ImportRequest): TransferRead = runImport(folder, request, importCommand, plan = false)
+
+    /** The export at [path] (as SaveScript names it) as the app reaches it, to share it; null when it can't. */
+    suspend fun exportedFile(path: String): File? = withContext(io) {
+        if (!folders.hasAccess()) return@withContext null
+        ExportFiles.appFile(path, folders.download, VersionFolders.SHELL_DOWNLOAD)?.takeIf { it.isFile }
+    }
+
+    /** The export files ThorSM can see in Download/SaveScript-export and Download, newest first. */
+    suspend fun importFiles(): List<ImportFile> = withContext(io) {
+        try {
+            ExportFiles.list(folders.download, VersionFolders.SHELL_DOWNLOAD)
+        } catch (e: SecurityException) {
+            AppLog.w(TAG, e) { "cannot list the export files" }
+            emptyList()
+        }
+    }
+
+    private suspend fun runImport(folder: String, request: ImportRequest, command: ScriptCommandSpec?, plan: Boolean): TransferRead {
+        val text = request.requestText() ?: return TransferRead(null, UiText.Res(R.string.snapshots_transfer_invalid))
+        val read = runTransfer(folder, TransferKind.IMPORT, spec.importRequestFile, text, command, plan)
+        val result = read.result ?: return read
+        // Another file's answer (a run that never wrote one) is no answer.
+        return if (result.isImportOf(request)) read else TransferRead(null, UiText.Res(R.string.snapshots_transfer_no_answer))
+    }
+
+    /**
+     * Writes [requestFile], runs [command] (quietly for a [plan]) and reads savescript_transfer.txt. An answer older
+     * than this run, of the other kind, or a plan for a run (or the other way round), is no answer.
+     */
+    private suspend fun runTransfer(
+        folder: String,
+        kind: TransferKind,
+        requestFile: String?,
+        text: String,
+        command: ScriptCommandSpec?,
+        plan: Boolean,
+    ): TransferRead {
+        val outputFile = importPlanCommand?.outputFile
+        if (command == null || requestFile == null || outputFile == null) return TransferRead(null, UiText.Res(R.string.snapshots_transfer_unavailable))
+        if (!root.isAvailable()) return TransferRead(null, UiText.Res(R.string.snapshots_transfer_needs_root))
+        folders.writeUserFile(folder, requestFile, text).onFailure { e ->
+            AppLog.w(TAG, e) { "cannot write $requestFile in $folder" }
+            return TransferRead(null, UiText.Res(R.string.settings_save_failed, listOf(requestFile, e.message.orEmpty())))
+        }
+        val since = clock() / MS_PER_S
+        AppLog.i(TAG) { "${if (plan) "planning" else "running"} ${kind.word} with $folder" }
+        val outcome = if (plan) scripts.runQuietly(folder, command) else scripts.run(folder, command)
+        if (plan && outcome != null && scripts.state.value.lastOutcome == outcome) scripts.clearOutcome()
+        val answer = folders.readFile(folder, outputFile)?.let(TransferResultParser::parse)?.takeIf { it.answers(kind, plan, since) }
+        if (answer != null) return TransferRead(answer, null)
+        AppLog.w(TAG) { "no $outputFile for the ${kind.word} from $folder: $outcome" }
+        return TransferRead(null, (outcome as? CommandOutcome.Failed)?.message ?: UiText.Res(R.string.snapshots_transfer_no_answer))
+    }
+
     /** Names for the games in [folder]'s games list, by emulator and key. Empty without one. */
     private suspend fun gameNames(folder: String): Map<String, Map<String, String>> {
         val games = games ?: return emptyMap()
@@ -158,5 +242,6 @@ class SnapshotsRepository(
     private companion object {
         const val TAG = "SnapshotsRepository"
         const val MAX_LOGGED_LINES = 10
+        const val MS_PER_S = 1_000L
     }
 }

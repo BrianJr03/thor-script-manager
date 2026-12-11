@@ -106,12 +106,29 @@ data class SnapshotsUiState(
     val copyResult: CopyResult? = null,
     /** The selected emulator runs PC games, so X on a snapshot copies a game's save. */
     val selectedIsPc: Boolean = false,
+    /** The script can export and import snapshots. */
+    val transferable: Boolean = false,
+    /** The open Import flow; null while none is. */
+    val import: ImportFlow? = null,
+    /** The emulator whose snapshot is being imported right now. */
+    val importing: String? = null,
+    /** The last import's result, until it's dismissed or another starts. */
+    val importResult: ImportResult? = null,
+    /** The snapshot being exported right now. */
+    val exporting: Snapshot? = null,
+    /** The last export's result, until it's dismissed or another starts. */
+    val exportResult: ExportResult? = null,
+    /** The snapshot row that takes focus once the list shows it (the one just imported). */
+    val focusSnapshot: String? = null,
 ) {
     val step: SnapshotsStep get() = if (selected == null) SnapshotsStep.EMULATORS else SnapshotsStep.SNAPSHOTS
-    val canRestore: Boolean get() = !busy && !rootMissing && restoring == null && !copying
+    val canRestore: Boolean get() = !busy && !rootMissing && restoring == null && !copying && exporting == null && importing == null
 
     /** A copy can run: nothing else runs and there's root. */
     val canCopy: Boolean get() = canRestore
+
+    /** An export or import can run: the script has them, nothing else runs and there's root. */
+    val canTransfer: Boolean get() = transferable && canRestore
     val total: Int get() = emulators.sumOf { it.snapshots.size }
     val newest: Snapshot? get() = emulators.mapNotNull { it.newest }.maxWithOrNull(compareBy<Snapshot> { it.time }.thenBy { it.id })
 }
@@ -125,6 +142,10 @@ data class SnapshotsPanelState(
     val focused: Snapshot?,
     /** The emulator runs PC games, so X copies one of its snapshot's games to another app. */
     val copyable: Boolean = false,
+    /** Import is open: the bottom screen shows its file or note instead. */
+    val import: ImportPanel? = null,
+    /** The script can export, so Select on a snapshot exports it. */
+    val exportable: Boolean = false,
 )
 
 /**
@@ -153,6 +174,16 @@ data class SnapshotsBrowser(
     val copy: CopyFlow? = null,
     val copying: CopyRequest? = null,
     val copyResult: CopyResult? = null,
+    /** The script can export and import snapshots. */
+    val transferable: Boolean = false,
+    val import: ImportFlow? = null,
+    /** The file in Import's list with focus, for the bottom screen. */
+    val importFocused: String? = null,
+    val importing: String? = null,
+    val importResult: ImportResult? = null,
+    val exporting: Snapshot? = null,
+    val exportResult: ExportResult? = null,
+    val focusSnapshot: String? = null,
 ) {
     /** Every emulator with snapshots, by name (then id), each with its snapshots newest first. */
     val emulators: List<SnapshotEmulator> by lazy {
@@ -165,21 +196,26 @@ data class SnapshotsBrowser(
 
     /** The browser for [folder]: this one when it's the same folder, else a fresh one (another version has its own list). */
     fun forFolder(folder: String?): SnapshotsBrowser =
-        if (folder == this.folder) this else SnapshotsBrowser(folder = folder, sharedKey = sharedKey, open = open, shown = shown, pcEmulators = pcEmulators)
+        if (folder == this.folder) this else SnapshotsBrowser(
+            folder = folder, sharedKey = sharedKey, open = open, shown = shown, pcEmulators = pcEmulators, transferable = transferable,
+        )
 
-    fun opened(): SnapshotsBrowser = copy(open = true, selected = null, focused = null, confirm = null, focusBack = null, copy = null)
+    fun opened(): SnapshotsBrowser =
+        copy(open = true, selected = null, focused = null, confirm = null, focusBack = null, copy = null, import = null, focusSnapshot = null)
 
-    fun closed(): SnapshotsBrowser = copy(open = false, selected = null, focused = null, confirm = null, focusBack = null, copy = null)
+    fun closed(): SnapshotsBrowser =
+        copy(open = false, selected = null, focused = null, confirm = null, focusBack = null, copy = null, import = null, focusSnapshot = null)
 
     /** [emulator]'s snapshots, when it has any. */
     fun selecting(emulator: String): SnapshotsBrowser =
         if (emulator(emulator) == null) this else copy(selected = emulator, focusedEmulator = emulator, focused = null, focusBack = null)
 
     /**
-     * B: goes back a step of an open copy, else closes the confirmation, else goes back from the snapshots to the
-     * emulators (focusing that one), else closes.
+     * B: goes back a step of an open import (from its first step, to the Import button) or copy, else closes the
+     * confirmation, else goes back from the snapshots to the emulators (focusing that one), else closes.
      */
     fun back(): SnapshotsBrowser = when {
+        import != null -> import.back()?.let { copy(import = it) } ?: copy(import = null, importFocused = null, focusBack = IMPORT_FOCUS)
         copy != null -> copy(copy = copy.back())
         confirm != null -> copy(confirm = null)
         selected != null -> copy(selected = null, focused = null, focusBack = selected)
@@ -192,6 +228,10 @@ data class SnapshotsBrowser(
         val flow = CopyFlow.start(emulator, id) ?: return this
         return copy(copy = flow, focused = id, copyResult = null)
     }
+
+    /** Opens Import on the emulators, looking for export files. */
+    fun openingImport(): SnapshotsBrowser =
+        copy(import = ImportFlow(), importFocused = null, importResult = null, selected = null, focused = null, confirm = null, copy = null)
 
     /** Opens the confirmation for [id], one of the selected emulator's snapshots. */
     fun asking(id: String): SnapshotsBrowser = if (emulator(selected)?.snapshot(id) == null) this else copy(confirm = id, focused = id)
@@ -233,17 +273,36 @@ data class SnapshotsBrowser(
             copying = copying != null,
             copyResult = copyResult,
             selectedIsPc = selected != null && selected.id in pcEmulators,
+            transferable = transferable,
+            import = import,
+            importing = importing,
+            importResult = importResult,
+            exporting = exporting,
+            exportResult = exportResult,
+            focusSnapshot = focusSnapshot,
         )
     }
 
     /** The bottom screen's view, while the pane is open and on screen; null otherwise. */
     fun panelState(): SnapshotsPanelState? {
         if (!open || !shown) return null
+        import?.let { flow ->
+            val panel = when (flow.step) {
+                ImportStep.FILE -> ImportPanel.FileFocused((flow.files as? ImportFiles.Ready)?.files?.firstOrNull { it.path == importFocused })
+                ImportStep.REVIEW -> ImportPanel.Reviewing
+            }
+            return SnapshotsPanelState(SnapshotsStep.EMULATORS, emulator = null, focused = null, import = panel)
+        }
         val selected = emulator(selected)
         return if (selected != null) {
-            SnapshotsPanelState(SnapshotsStep.SNAPSHOTS, selected, selected.snapshot(focused), copyable = selected.id in pcEmulators)
+            SnapshotsPanelState(
+                SnapshotsStep.SNAPSHOTS, selected, selected.snapshot(focused), copyable = selected.id in pcEmulators, exportable = transferable,
+            )
         } else {
             SnapshotsPanelState(SnapshotsStep.EMULATORS, emulator(focusedEmulator), focused = null)
         }
     }
 }
+
+/** [SnapshotsBrowser.focusBack] for the Import button, after Import closes; emulator ids never hold a NUL. */
+const val IMPORT_FOCUS = "\u0000import"

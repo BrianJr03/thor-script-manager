@@ -35,6 +35,23 @@ object SaveScriptCommands {
     /** The copy itself: closes the target app, takes a pre-move snapshot, copies, and writes savescript_move.txt. */
     val MOVE = ScriptCommandSpec("MOVE", "move request", emptyList(), CommandKind.RESTORE)
 
+    /**
+     * Exports one snapshot to a `.savescript.tar` in Download/SaveScript-export: reads savescript_export_request.txt
+     * and writes savescript_transfer.txt. No launcher ships for it.
+     */
+    val EXPORT = ScriptCommandSpec("EXPORT", "export request", emptyList(), CommandKind.RESTORE)
+
+    /**
+     * The dry run of an import: reads savescript_import_request.txt (the file's path can hold spaces, so it isn't an
+     * argument) and writes savescript_transfer.txt with the snapshot, the apps it can go to and their profiles.
+     */
+    val IMPORT_PLAN = ScriptCommandSpec(
+        "IMPORT_PLAN", "import request plan", emptyList(), CommandKind.LIST, outputFile = "savescript_transfer.txt",
+    )
+
+    /** The import itself: adds the file's snapshot to this device's backups as `<id>-imported`. It never restores. */
+    val IMPORT = ScriptCommandSpec("IMPORT", "import request", emptyList(), CommandKind.RESTORE)
+
     /** [RESTORE] for [emulator]'s snapshot [snapshot]; null when either isn't a safe id (see [ScriptCommandSpec.withValues]). */
     fun restore(emulator: String, snapshot: String): ScriptCommandSpec? = RESTORE.withValues(listOf(emulator, snapshot))
     val AUTOSTART_ON = ScriptCommandSpec(
@@ -72,11 +89,12 @@ val SaveScriptProfile = ScriptProfile(
     ),
     userFiles = listOf(
         "savescript.conf", "savescript_status.txt", "savescript_report.txt", "savescript_list.txt", "savescript_games.txt",
-        "savescript_move_request.txt", "savescript_move.txt",
+        "savescript_move_request.txt", "savescript_move.txt", "savescript_export_request.txt", "savescript_import_request.txt",
+        "savescript_transfer.txt",
     ),
     // `games` writes savescript_games.txt.tmp and renames it. The log lives in /data/local/tmp/savescript; listed in case a
     // version writes it next to its files.
-    writtenFiles = listOf("savescript_games.txt.tmp", "savescript_log.txt", "savescript_move.txt.tmp"),
+    writtenFiles = listOf("savescript_games.txt.tmp", "savescript_log.txt", "savescript_move.txt.tmp", "savescript_transfer.txt.tmp"),
     status = StatusSpec("savescript_status.txt", StatusFormat.AYNRAMSCRIPT),
     config = ConfigSpec("savescript.conf", example = "savescript.conf.example"),
     // `ENABLED=retroarch,ppsspp,...` picks from the `EMU_<id>="<package>|<saves>|<states>"` lines.
@@ -100,6 +118,13 @@ val SaveScriptProfile = ScriptProfile(
         moveRequestFile = "savescript_move_request.txt",
         movePlanCommandId = SaveScriptCommands.MOVE_PLAN.id,
         moveCommandId = SaveScriptCommands.MOVE.id,
+        // Export and import (save-script #78): request files, then `export request` or `import request [plan]`, each
+        // answering in savescript_transfer.txt.
+        exportRequestFile = "savescript_export_request.txt",
+        exportCommandId = SaveScriptCommands.EXPORT.id,
+        importRequestFile = "savescript_import_request.txt",
+        importPlanCommandId = SaveScriptCommands.IMPORT_PLAN.id,
+        importCommandId = SaveScriptCommands.IMPORT.id,
     ),
     // `PC_MAX_MB=50` caps each PC game's saves (bigger ones are listed, not backed up); `PC_STEAM_CLOUD=backup|skip`
     // says whether games with Steam Cloud are backed up. Versions that know them have the lines in the example.
@@ -133,7 +158,8 @@ val SaveScriptProfile = ScriptProfile(
     commands = listOf(
         SaveScriptCommands.START, SaveScriptCommands.STOP, SaveScriptCommands.BACKUP_NOW, SaveScriptCommands.REPORT,
         SaveScriptCommands.LIST, SaveScriptCommands.GAMES, SaveScriptCommands.RESTORE, SaveScriptCommands.MOVE_PLAN,
-        SaveScriptCommands.MOVE, SaveScriptCommands.AUTOSTART_ON,
+        SaveScriptCommands.MOVE, SaveScriptCommands.EXPORT, SaveScriptCommands.IMPORT_PLAN, SaveScriptCommands.IMPORT,
+        SaveScriptCommands.AUTOSTART_ON,
         SaveScriptCommands.AUTOSTART_OFF, SaveScriptCommands.UNINSTALL,
     ),
 )

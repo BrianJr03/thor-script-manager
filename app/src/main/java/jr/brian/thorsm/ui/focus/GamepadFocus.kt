@@ -84,13 +84,18 @@ fun Modifier.focusControl(focused: MutableState<Boolean>, onActivate: () -> Unit
 private val ACTIVATE_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.ButtonA)
 
 /**
- * The contextual face buttons on a focused item: X and Y. Consumes the key only when a handler is set, so the
+ * The contextual buttons on a focused item: X, Y and Select. Consumes the key only when a handler is set, so the
  * system's fallback (B → Back) still works for keys the item doesn't use.
  */
-fun Modifier.gamepadActions(onX: (() -> Unit)? = null, onY: (() -> Unit)? = null): Modifier = onKeyEvent { e ->
+fun Modifier.gamepadActions(
+    onX: (() -> Unit)? = null,
+    onY: (() -> Unit)? = null,
+    onSelect: (() -> Unit)? = null,
+): Modifier = onKeyEvent { e ->
     val handler = when (e.key) {
         Key.ButtonX -> onX
         Key.ButtonY -> onY
+        Key.ButtonSelect -> onSelect
         else -> null
     } ?: return@onKeyEvent false
     if (e.type == KeyEventType.KeyDown) handler()

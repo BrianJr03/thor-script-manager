@@ -153,17 +153,23 @@ fun ReportViewer(
  * Opens the share sheet for the report [file]. False when it can't, which is logged.
  * The link also goes in clipData so the read grant reaches the share sheet itself, which needs it for the preview.
  */
-fun shareReport(context: Context, file: File): Boolean =
+fun shareReport(context: Context, file: File): Boolean = shareFile(context, file, MIME_TEXT, context.getString(R.string.report_share_title))
+
+/**
+ * Opens the share sheet titled [chooserTitle] for [file] (under a FileProvider path) as [mime]. False when it can't,
+ * which is logged. The link also goes in clipData so the read grant reaches the share sheet itself.
+ */
+fun shareFile(context: Context, file: File, mime: String, chooserTitle: String): Boolean =
     runCatching {
-        check(file.isFile) { "no report at $file" }
+        check(file.isFile) { "no file at $file" }
         val uri = FileProvider.getUriForFile(context, context.packageName + FILE_PROVIDER_SUFFIX, file)
         val send = Intent(Intent.ACTION_SEND)
-            .setType(MIME_TEXT)
+            .setType(mime)
             .putExtra(Intent.EXTRA_STREAM, uri)
             .putExtra(Intent.EXTRA_SUBJECT, file.name)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             .apply { clipData = ClipData.newRawUri(file.name, uri) }
-        context.startActivity(Intent.createChooser(send, context.getString(R.string.report_share_title)))
+        context.startActivity(Intent.createChooser(send, chooserTitle))
     }.onFailure { AppLog.w(TAG, it) { "share failed for $file" } }.isSuccess
 
 const val FILE_PROVIDER_SUFFIX = ".files"

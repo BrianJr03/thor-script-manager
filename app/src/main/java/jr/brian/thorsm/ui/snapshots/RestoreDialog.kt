@@ -20,7 +20,8 @@ import jr.brian.thorsm.ui.tools.emulatorName
 /**
  * Asks before [snapshot] of [emulator] is put back: when it's from and the games it holds, that the emulator is closed
  * first, that the current saves are kept in a safety snapshot first, and what is replaced. Focus starts on Cancel, and
- * B cancels, so a stray A doesn't restore.
+ * B cancels, so a stray A doesn't restore. [onExport] adds Export, which changes nothing on the device (touch's way to
+ * export; Select does it from the row).
  */
 @Composable
 fun RestoreDialog(
@@ -29,12 +30,14 @@ fun RestoreDialog(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    onExport: (() -> Unit)? = null,
 ) {
     val name = emulatorName(emulator.emulator)
     ThorDialog(
         title = stringResource(R.string.snapshots_confirm_title, name),
         confirm = DialogAction(stringResource(R.string.snapshots_restore), onConfirm, ButtonKind.Danger),
         dismiss = DialogAction(stringResource(R.string.action_cancel), onCancel),
+        extra = onExport?.let { DialogAction(stringResource(R.string.snapshots_export), it) },
         onDismiss = onCancel,
         focusDismiss = true,
         modifier = modifier,

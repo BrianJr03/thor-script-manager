@@ -88,6 +88,8 @@
     <string name="command_kind_turn_off">Turn off</string>
     <string name="command_kind_toggle">Switch</string>
     <string name="command_backup">Back up</string>
+    <string name="command_export">Export snapshot</string>
+    <string name="command_import">Import snapshot</string>
     <string name="outcome_done">%1$s done for %2$s</string>
     <string name="outcome_failed">%1$s failed for %2$s</string>
     <!-- The command ran but didn't do it all: busy, files still changing, or nothing to back up. The advice below says what to do. -->
@@ -131,6 +133,7 @@
     <string name="glyph_triggers">L2/R2</string>
     <string name="glyph_right_stick">R stick</string>
     <string name="glyph_start">Start</string>
+    <string name="glyph_select">Select</string>
     <string name="hint_jump_lines">Jump 20 lines</string>
     <string name="hint_fullscreen">Full screen</string>
     <string name="hint_exit_fullscreen">Exit full screen</string>

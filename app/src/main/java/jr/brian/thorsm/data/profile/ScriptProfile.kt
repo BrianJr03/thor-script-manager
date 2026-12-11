@@ -118,6 +118,16 @@ data class ScriptProfile(
     /** [spec]'s copy command, when this profile has it as a restore command. */
     fun moveCommand(spec: SnapshotsSpec): ScriptCommandSpec? = spec.moveCommandId?.let(::command)?.takeIf { it.kind == CommandKind.RESTORE }
 
+    /** [spec]'s export command, when this profile has it as a restore command (it runs like one). */
+    fun exportCommand(spec: SnapshotsSpec): ScriptCommandSpec? = spec.exportCommandId?.let(::command)?.takeIf { it.kind == CommandKind.RESTORE }
+
+    /** [spec]'s dry run of an import, when this profile has it as a list command with an output file. */
+    fun importPlanCommand(spec: SnapshotsSpec): ScriptCommandSpec? =
+        spec.importPlanCommandId?.let(::command)?.takeIf { it.kind == CommandKind.LIST && it.outputFile != null }
+
+    /** [spec]'s import command, when this profile has it as a restore command. */
+    fun importCommand(spec: SnapshotsSpec): ScriptCommandSpec? = spec.importCommandId?.let(::command)?.takeIf { it.kind == CommandKind.RESTORE }
+
     /** [spec]'s restore command, when this profile has it as a restore command. */
     fun restoreCommand(spec: SnapshotsSpec): ScriptCommandSpec? = command(spec.restoreCommandId)?.takeIf { it.kind == CommandKind.RESTORE }
 
@@ -203,6 +213,16 @@ data class SnapshotsSpec(
     val moveRequestFile: String? = null,
     val movePlanCommandId: String? = null,
     val moveCommandId: String? = null,
+    /**
+     * Exporting a snapshot to a file and importing one from another device: ThorSM writes [exportRequestFile] and runs
+     * [exportCommandId], or writes [importRequestFile] and runs [importPlanCommandId] (a list command whose output file
+     * is the answer for both) then [importCommandId]. Null when the script can't.
+     */
+    val exportRequestFile: String? = null,
+    val exportCommandId: String? = null,
+    val importRequestFile: String? = null,
+    val importPlanCommandId: String? = null,
+    val importCommandId: String? = null,
 )
 
 /** A `KEY=value` line in one of the script's files, e.g. `VERSION=` in dropcache_body.sh. */

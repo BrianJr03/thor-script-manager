@@ -1,5 +1,6 @@
 package jr.brian.thorsm.ui.snapshots
 
+import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.Busy
 import jr.brian.thorsm.data.CommandOutcome
@@ -7,6 +8,15 @@ import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.profile.SaveScriptCommands
 import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.snapshots.CopyRequest
+import jr.brian.thorsm.data.snapshots.ImportFile
+import jr.brian.thorsm.data.snapshots.ImportRequest
+import jr.brian.thorsm.data.snapshots.ImportSource
+import jr.brian.thorsm.data.snapshots.ImportTarget
+import jr.brian.thorsm.data.snapshots.ImportTargetState
+import jr.brian.thorsm.data.snapshots.TransferError
+import jr.brian.thorsm.data.snapshots.TransferKind
+import jr.brian.thorsm.data.snapshots.TransferResult
+import jr.brian.thorsm.data.snapshots.TransferState
 import jr.brian.thorsm.data.snapshots.Snapshot
 import jr.brian.thorsm.data.snapshots.SnapshotGames
 import jr.brian.thorsm.data.snapshots.SnapshotReason
@@ -83,7 +93,7 @@ class SnapshotsControllerTest {
         assertEquals(SnapshotsStep.SNAPSHOTS, state.step)
         assertEquals(listOf(dolphinNew, dolphinOld), state.selected?.snapshots)
         controller.onIntent(SnapshotsIntent.FocusSnapshot(dolphinOld.id))
-        assertEquals(SnapshotsPanelState(SnapshotsStep.SNAPSHOTS, state.selected, dolphinOld), focus.panel.value)
+        assertEquals(SnapshotsPanelState(SnapshotsStep.SNAPSHOTS, state.selected, dolphinOld, exportable = true), focus.panel.value)
         assertEquals(dolphinOld, controller.state.value.focused)
         // Another section: the bottom screen goes back to the panel.
         controller.onIntent(SnapshotsIntent.PaneShown(false))
@@ -211,6 +221,149 @@ class SnapshotsControllerTest {
         assertNull(focus.panel.value)
     }
 
+    @Test
+    fun `Select exports the snapshot, closing the restore question, and shows the file`() = withController { controller, source, _ ->
+        controller.onIntent(SnapshotsIntent.Open)
+        controller.onIntent(SnapshotsIntent.SelectEmulator("dolphin"))
+        controller.onIntent(SnapshotsIntent.AskRestore(dolphinNew.id))
+        controller.onIntent(SnapshotsIntent.Export(dolphinNew.id))
+        assertEquals(listOf(dolphinNew), source.exports)
+        val state = controller.state.value
+        assertNull(state.confirm)
+        assertNull(state.exporting)
+        assertEquals(source.exportResult, state.exportResult)
+        controller.onIntent(SnapshotsIntent.DismissExport)
+        assertNull(controller.state.value.exportResult)
+    }
+
+    @Test
+    fun `export and import wait without root, or when the script can't`() = withController { controller, source, _ ->
+        source.scripts.update { it.copy(rootAvailable = false) }
+        controller.onIntent(SnapshotsIntent.Open)
+        controller.onIntent(SnapshotsIntent.SelectEmulator("dolphin"))
+        controller.onIntent(SnapshotsIntent.Export(dolphinNew.id))
+        controller.onIntent(SnapshotsIntent.Back)
+        controller.onIntent(SnapshotsIntent.OpenImport)
+        assertTrue(source.exports.isEmpty())
+        assertNull(controller.state.value.import)
+    }
+
+    @Test
+    fun `import finds the files, plans the picked one, and opens the new snapshot focused`() = withController { controller, source, _ ->
+        val file = ImportFile("dolphin_2026-12-01_120000.savescript.tar", "/sdcard/Download/dolphin_2026-12-01_120000.savescript.tar", 9, 1, false)
+        source.files = listOf(file)
+        source.importPlans = { ImportPlanState.Ready(importPlan) }
+        controller.onIntent(SnapshotsIntent.Open)
+        controller.onIntent(SnapshotsIntent.OpenImport)
+        assertEquals(ImportFiles.Ready(listOf(file)), controller.state.value.import?.files)
+        controller.onIntent(SnapshotsIntent.ImportPickFile(file.path))
+        assertEquals(listOf(ImportRequest(file.path)), source.planned)
+        val flow = controller.state.value.import!!
+        assertEquals("dolphin", flow.target)
+        assertTrue(flow.canImport)
+
+        val imported = dolphinOld.copy(id = "2026-12-01_120000-imported", time = 1_796_000_000, reason = SnapshotReason.IMPORTED)
+        source.importRun = ImportRun.Done("dolphin", imported.id)
+        source.data = data.copy(snapshots = data.snapshots + imported)
+        controller.onIntent(SnapshotsIntent.ConfirmImport)
+        assertEquals(listOf(ImportRequest(file.path)), source.imports)
+        val state = controller.state.value
+        assertNull(state.import)
+        assertNull(state.importing)
+        assertEquals(ImportResult.Done("dolphin", imported.id), state.importResult)
+        assertEquals("dolphin", state.selected?.id)
+        assertEquals(imported.id, state.focusSnapshot)
+        assertTrue(state.selected!!.snapshot(imported.id)!!.imported)
+        controller.onIntent(SnapshotsIntent.SnapshotFocusDone)
+        assertNull(controller.state.value.focusSnapshot)
+    }
+
+    @Test
+    fun `a related app the plan picks on its own is planned again with AS, once`() = withController { controller, source, _ ->
+        val path = "/sdcard/Download/eden_2026-12-09_222144.savescript.tar"
+        source.importPlans = { request ->
+            // As save-script #78 answers: without AS needs-as; with it, that app is ok.
+            val eden = importPlan.copy(source = importPlan.source!!.copy(emulator = "eden"))
+            if (request.target == null) {
+                ImportPlanState.Ready(eden.copy(targets = listOf(ImportTarget("eden_nightly", ImportTargetState.NEEDS_AS)), error = TransferError("needs-as", "")))
+            } else {
+                ImportPlanState.Ready(eden.copy(targets = listOf(ImportTarget("eden_nightly", ImportTargetState.OK))))
+            }
+        }
+        controller.onIntent(SnapshotsIntent.Open)
+        controller.onIntent(SnapshotsIntent.OpenImport)
+        controller.onIntent(SnapshotsIntent.ImportPickDocument(pickedUri, path))
+        assertEquals(listOf(ImportRequest(path), ImportRequest(path, target = "eden_nightly")), source.planned)
+        assertTrue(controller.state.value.import!!.canImport)
+    }
+
+    @Test
+    fun `a picked file elsewhere is copied into the export folder first, then planned`() = withController { controller, source, _ ->
+        val copied = ImportFile("dolphin_2026-12-01_120000-2.savescript.tar", "/sdcard/Download/SaveScript-export/dolphin_2026-12-01_120000-2.savescript.tar", 9, 1, true)
+        val gate = CompletableDeferred<Unit>()
+        source.copyGate = gate
+        source.copied = copied
+        source.importPlans = { ImportPlanState.Ready(importPlan) }
+        controller.onIntent(SnapshotsIntent.Open)
+        controller.onIntent(SnapshotsIntent.OpenImport)
+        controller.onIntent(SnapshotsIntent.ImportPickDocument(pickedUri, localPath = null))
+        assertTrue(controller.state.value.import!!.copying)
+        // A second pick while it copies does nothing.
+        controller.onIntent(SnapshotsIntent.ImportPickDocument("content://other", localPath = null))
+        source.files = listOf(copied)
+        gate.complete(Unit)
+        assertEquals(listOf(pickedUri), source.documentCopies)
+        val flow = controller.state.value.import!!
+        assertFalse(flow.copying)
+        assertEquals(copied, flow.file)
+        assertEquals(ImportFiles.Ready(listOf(copied)), flow.files)
+        assertEquals(listOf(ImportRequest(copied.path)), source.planned)
+    }
+
+    @Test
+    fun `a copy that fails says so and plans nothing`() = withController { controller, source, _ ->
+        controller.onIntent(SnapshotsIntent.Open)
+        controller.onIntent(SnapshotsIntent.OpenImport)
+        controller.onIntent(SnapshotsIntent.ImportPickDocument(pickedUri, localPath = null))
+        val flow = controller.state.value.import!!
+        assertFalse(flow.copying)
+        assertEquals(UiText.Res(R.string.snapshots_import_copy_failed), flow.pickError)
+        assertEquals(ImportStep.FILE, flow.step)
+        assertTrue(source.planned.isEmpty())
+        // A local file that isn't an export isn't sent either.
+        controller.onIntent(SnapshotsIntent.ImportPickDocument(pickedUri, "/sdcard/Download/notes.txt"))
+        assertEquals(UiText.Res(R.string.snapshots_transfer_error_bad_file), controller.state.value.import?.pickError)
+        assertTrue(source.planned.isEmpty())
+    }
+
+    @Test
+    fun `a failed import stays on the emulators, and B from the files goes back to Import`() = withController { controller, source, _ ->
+        controller.onIntent(SnapshotsIntent.Open)
+        controller.onIntent(SnapshotsIntent.OpenImport)
+        controller.onIntent(SnapshotsIntent.Back)
+        assertNull(controller.state.value.import)
+        assertEquals(IMPORT_FOCUS, controller.state.value.focusBack)
+
+        val path = "/sdcard/Download/dolphin_2026-12-01_120000.savescript.tar"
+        source.importPlans = { ImportPlanState.Ready(importPlan) }
+        source.importRun = ImportRun.Failed(UiText.Res(R.string.snapshots_transfer_error_no_space))
+        controller.onIntent(SnapshotsIntent.OpenImport)
+        controller.onIntent(SnapshotsIntent.ImportPickDocument(pickedUri, path))
+        controller.onIntent(SnapshotsIntent.ConfirmImport)
+        val state = controller.state.value
+        assertEquals(ImportResult.Failed(UiText.Res(R.string.snapshots_transfer_error_no_space)), state.importResult)
+        assertNull(state.selected)
+        assertEquals(IMPORT_FOCUS, state.focusBack)
+    }
+
+    private val pickedUri = "content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3D2"
+
+    private val importPlan = TransferResult(
+        Long.MAX_VALUE / 2, "0.1.6", TransferKind.IMPORT, TransferState.PLAN,
+        source = ImportSource("dolphin", "org.dolphinemu.dolphinemu", "2026-12-01_120000", 1_796_000_000, "0.1.6"),
+        targets = listOf(ImportTarget("dolphin", ImportTargetState.OK)),
+    )
+
     private fun withController(block: suspend TestScope.(SnapshotsController, FakeSource, SnapshotsFocusStore) -> Unit) =
         runTest(UnconfinedTestDispatcher()) {
             val source = FakeSource(data)
@@ -286,6 +439,42 @@ class SnapshotsControllerTest {
         override suspend fun copy(folder: String, request: CopyRequest): CopyRun {
             copies += request
             return run
+        }
+
+        override var transferable = true
+        var exportResult: ExportResult = ExportResult.Done("/sdcard/Download/SaveScript-export/x.savescript.tar", 1, null)
+        var files: List<ImportFile> = emptyList()
+        var importPlans: (ImportRequest) -> ImportPlanState = { ImportPlanState.Loading }
+        var importRun: ImportRun = ImportRun.Failed(UiText.Raw("not set"))
+        val exports = mutableListOf<Snapshot>()
+        val planned = mutableListOf<ImportRequest>()
+        val imports = mutableListOf<ImportRequest>()
+
+        override suspend fun export(folder: String, snapshot: Snapshot): ExportResult {
+            exports += snapshot
+            return exportResult
+        }
+
+        override suspend fun importFiles(): List<ImportFile> = files
+
+        var copied: ImportFile? = null
+        var copyGate: CompletableDeferred<Unit>? = null
+        val documentCopies = mutableListOf<String>()
+
+        override suspend fun copyDocument(uri: String): ImportFile? {
+            documentCopies += uri
+            copyGate?.await()
+            return copied
+        }
+
+        override suspend fun planImport(folder: String, request: ImportRequest): ImportPlanState {
+            planned += request
+            return importPlans(request)
+        }
+
+        override suspend fun importSnapshot(folder: String, request: ImportRequest): ImportRun {
+            imports += request
+            return importRun
         }
     }
 }

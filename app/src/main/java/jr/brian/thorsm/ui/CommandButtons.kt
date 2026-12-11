@@ -40,6 +40,8 @@ private val COMMAND_LABELS: Map<String, Int> = mapOf(
     AynRamScriptCommands.AUTOSTART_OFF.id to R.string.command_autostart_off,
     AynRamScriptCommands.UNINSTALL.id to R.string.command_uninstall,
     SaveScriptCommands.BACKUP_NOW.id to R.string.command_backup,
+    SaveScriptCommands.EXPORT.id to R.string.command_export,
+    SaveScriptCommands.IMPORT.id to R.string.command_import,
 )
 
 /** Icons for built-in commands whose kind has none, by command id, so other commands of that kind stay as they are. */
