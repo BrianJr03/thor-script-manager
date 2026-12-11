@@ -4,6 +4,7 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.games.PcLocation
 import jr.brian.thorsm.data.games.containerLabel
+import jr.brian.thorsm.data.games.isDroidDeckSteamContainer
 import jr.brian.thorsm.data.games.localContainer
 import jr.brian.thorsm.data.games.shortcutShortId
 import jr.brian.thorsm.data.games.steamAppId
@@ -116,12 +117,13 @@ data class ContainerGroup(val id: String, val keys: List<String>, val label: UiT
 /**
  * The picker's list for the [shown] rows (filtered and searched), grouped by container the way [all] the emulator's
  * rows are. A container with two or more games gets a header over its games, and the one-game containers share an "Own
- * containers" header after them. With no container holding two games, or only one container, it's a flat list with
+ * containers" header after them. DroidDeck's Steam game and Steam data containers keep their own header even with one
+ * game ([isDroidDeckSteamContainer]), so "Steam game · Bad Football" shows. With no container holding two games, or only one container, it's a flat list with
  * no headers. Rows without a container come first. Headers with nothing shown under them are left out.
  */
 fun pickerItems(shown: List<GameRow>, all: List<GameRow>): List<PickerItem> {
     val byContainer = all.filter { it.container != null }.groupBy { it.container!! }
-    val grouped = byContainer.filterValues { it.size > 1 }.keys
+    val grouped = byContainer.filter { (id, rows) -> rows.size > 1 || isDroidDeckSteamContainer(id) }.keys
     if (grouped.isEmpty() || byContainer.size < 2) return shown.map(PickerItem::Game)
     val items = shown.filter { it.container == null }.mapTo(mutableListOf<PickerItem>(), PickerItem::Game)
     grouped.sortedWith(CONTAINER_ORDER).forEach { id ->

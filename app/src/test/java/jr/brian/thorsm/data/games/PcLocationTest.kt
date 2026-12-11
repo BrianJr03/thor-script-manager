@@ -3,7 +3,9 @@ package jr.brian.thorsm.data.games
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PcLocationTest {
@@ -76,6 +78,15 @@ class PcLocationTest {
             PcLocation("steam", "userdata/352814189/4689340"),
             PcLocation.of("steam:userdata/352814189/4689340"),
         )
+    }
+
+    @Test
+    fun `droiddeck steam containers`() {
+        assertTrue(isDroidDeckSteamContainer("compatdata/4689340"))
+        assertTrue(isDroidDeckSteamContainer(STEAM_DATA_CONTAINER))
+        assertFalse(isDroidDeckSteamContainer("compatdata/3961488162"))
+        assertFalse(isDroidDeckSteamContainer("compatdata/0"))
+        assertFalse(isDroidDeckSteamContainer("xuser-STEAM_2379780"))
     }
 
     @Test

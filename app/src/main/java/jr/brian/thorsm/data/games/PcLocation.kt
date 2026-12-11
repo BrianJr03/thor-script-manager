@@ -56,6 +56,13 @@ fun steamAppId(id: String): String? =
 fun shortcutShortId(id: String): String? =
     compatdataId(id)?.takeIf { it >= FIRST_SHORTCUT_ID }?.toString()?.takeLast(SHORT_ID_LENGTH)
 
+/**
+ * [id] is a DroidDeck container that holds one Steam game's saves (`compatdata/<appid>`) or its Steam data (`steam`):
+ * the picker gives it a header even with one game in it, so the game shows as a Steam game.
+ */
+fun isDroidDeckSteamContainer(id: String): Boolean =
+    id == STEAM_DATA_CONTAINER || compatdataId(id)?.let { it < FIRST_SHORTCUT_ID } == true
+
 /** The number of DroidDeck's `compatdata/<n>` container [id], or null. `0` is Proton's default prefix, never a game's. */
 private fun compatdataId(id: String): Long? =
     COMPATDATA.matchEntire(id)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { it > 0 }

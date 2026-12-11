@@ -6,6 +6,7 @@ import jr.brian.thorsm.data.games.GameUnit
 import jr.brian.thorsm.data.games.GamesList
 import jr.brian.thorsm.data.games.GamesSnapshot
 import jr.brian.thorsm.data.games.PcLocation
+import jr.brian.thorsm.data.games.STEAM_DATA_CONTAINER
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -51,6 +52,30 @@ class PcGamesTest {
         assertEquals(listOf("Watch_Dogs 2", "NieR_Automata"), shape(pickerItems(own, own)))
         val one = listOf(hollow, balatro)
         assertEquals(listOf("Hollow Knight", "Balatro"), shape(pickerItems(one, one)))
+    }
+
+    @Test
+    fun `droiddeck steam containers keep their header with one game, shortcuts and gamenative don't`() {
+        val bad = row("compatdata/4689340", "Bad Football")
+        val cloud = row(STEAM_DATA_CONTAINER, "Balatro")
+        val gta4 = row("compatdata/3855761928", "GTA IV")
+        val gta4b = row("compatdata/3855761928", "GTA IV", key = "compatdata/3855761928:y/GTA IV")
+        val lone = row("compatdata/3899302187", "Lone shortcut")
+        val dd = listOf(gta4, gta4b, bad, cloud, lone)
+        assertEquals(
+            listOf(
+                "# compatdata/3855761928", "GTA IV", "GTA IV",
+                "# compatdata/4689340", "Bad Football",
+                "# $STEAM_DATA_CONTAINER", "Balatro",
+                "# ${ContainerGroup.OWN_CONTAINERS}", "Lone shortcut",
+            ),
+            shape(pickerItems(dd, dd)),
+        )
+        // GameNative's one-game Steam containers still make a flat list, as before.
+        val gn = listOf(row("xuser-STEAM_2379780", "Balatro"), row("xuser-CUSTOM_GAME_3", "Watch_Dogs 2"))
+        assertEquals(listOf("Balatro", "Watch_Dogs 2"), shape(pickerItems(gn, gn)))
+        // One DroidDeck Steam game alone is still a flat list.
+        assertEquals(listOf("Bad Football"), shape(pickerItems(listOf(bad), listOf(bad))))
     }
 
     @Test
