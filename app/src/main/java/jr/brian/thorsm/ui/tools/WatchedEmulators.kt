@@ -409,7 +409,7 @@ fun EmulatorRow(
     }
 }
 
-/** Marks an emulator that runs PC games (GameHub Lite, GameNative). */
+/** Marks an emulator that runs PC games (GameHub Lite, GameNative, DroidDeck). */
 @Composable
 private fun PcPill() {
     StatusPill(stringResource(R.string.games_pc), ThorSmTheme.colors.accent)

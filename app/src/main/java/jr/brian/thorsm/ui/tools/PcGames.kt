@@ -4,7 +4,9 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.games.PcLocation
 import jr.brian.thorsm.data.games.containerLabel
+import jr.brian.thorsm.data.games.isSteamContainer
 import jr.brian.thorsm.data.games.localContainer
+import jr.brian.thorsm.data.games.shortcutShortId
 import jr.brian.thorsm.data.games.steamAppId
 
 /**
@@ -45,16 +47,25 @@ private fun bestName(rows: List<GameRow>): String? =
  * What screens call each container in [rows]. Most ids say it ([containerLabel]); a local container's uuid doesn't, so
  * it goes by its most likely game ("Local game · GTA IV"): a real name first, then the biggest save ([bestName]). With
  * only guesses it goes by its short id ("Local game 2bb1"), and when two would read the same, both add it. A Steam
- * container names its game the same way ("Steam game · Balatro"), else its app id as before.
+ * container names its game the same way ("Steam game · Balatro"), else its app id as before. A DroidDeck non-Steam
+ * game goes by its game like a local container ("Non-Steam game · GTA IV", else "Non-Steam game 8162").
  */
 fun containerNames(rows: List<GameRow>): Map<String, UiText> {
     val byContainer = rows.filter { it.container != null }.groupBy { it.container!! }
     val games = byContainer.mapValues { (_, inside) -> bestName(inside) }
-    val repeated = games.filterKeys { localContainer(it) != null }.values.filterNotNull().groupingBy { it }.eachCount()
-        .filterValues { it > 1 }.keys
+    val repeated = games.filterKeys { localContainer(it) != null || shortcutShortId(it) != null }.values.filterNotNull()
+        .groupingBy { it }.eachCount().filterValues { it > 1 }.keys
     return byContainer.keys.associateWith { id ->
         if (steamAppId(id) != null) {
             return@associateWith games[id]?.let { UiText.Res(R.string.games_container_steam_named, listOf(it)) } ?: containerLabel(id)
+        }
+        shortcutShortId(id)?.let { short ->
+            val game = games[id]
+            return@associateWith when {
+                game == null -> UiText.Res(R.string.games_container_shortcut, listOf(short))
+                game in repeated -> UiText.Res(R.string.games_container_shortcut_named_short, listOf(game, short))
+                else -> UiText.Res(R.string.games_container_shortcut_named, listOf(game))
+            }
         }
         val local = localContainer(id) ?: return@associateWith containerLabel(id)
         val game = games[id]
@@ -106,12 +117,13 @@ data class ContainerGroup(val id: String, val keys: List<String>, val label: UiT
 /**
  * The picker's list for the [shown] rows (filtered and searched), grouped by container the way [all] the emulator's
  * rows are. A container with two or more games gets a header over its games, and the one-game containers share an "Own
- * containers" header after them. With no container holding two games, or only one container, it's a flat list with
- * no headers. Rows without a container come first. Headers with nothing shown under them are left out.
+ * containers" header after them. A Steam game's container (GameNative's and DroidDeck's) and DroidDeck's Steam data
+ * keep their own header even with one game ([isSteamContainer]), so "Steam game · Bad Football" shows. With no
+ * container that gets a header, or only one container, it's a flat list with no headers. Rows without a container come first. Headers with nothing shown under them are left out.
  */
 fun pickerItems(shown: List<GameRow>, all: List<GameRow>): List<PickerItem> {
     val byContainer = all.filter { it.container != null }.groupBy { it.container!! }
-    val grouped = byContainer.filterValues { it.size > 1 }.keys
+    val grouped = byContainer.filter { (id, rows) -> rows.size > 1 || isSteamContainer(id) }.keys
     if (grouped.isEmpty() || byContainer.size < 2) return shown.map(PickerItem::Game)
     val items = shown.filter { it.container == null }.mapTo(mutableListOf<PickerItem>(), PickerItem::Game)
     grouped.sortedWith(CONTAINER_ORDER).forEach { id ->

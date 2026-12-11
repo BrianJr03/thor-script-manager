@@ -3,7 +3,9 @@ package jr.brian.thorsm.data.games
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PcLocationTest {
@@ -58,5 +60,45 @@ class PcLocationTest {
         assertEquals(UiText.Raw("components/Gta5_Setting"), containerLabel("components/Gta5_Setting"))
         assertEquals(UiText.Raw("containers/x"), containerLabel("containers/x"))
         assertEquals(UiText.Raw("xuser-STEAM_"), containerLabel("xuser-STEAM_"))
+        // Proton's default prefix and ids that aren't DroidDeck's.
+        assertEquals(UiText.Raw("compatdata/0"), containerLabel("compatdata/0"))
+        assertEquals(UiText.Raw("compatdata/abc"), containerLabel("compatdata/abc"))
+        assertEquals(UiText.Raw("compatdata/12345678901"), containerLabel("compatdata/12345678901"))
+        assertEquals(UiText.Raw("steamy"), containerLabel("steamy"))
+    }
+
+    @Test
+    fun `droiddeck container labels`() {
+        assertEquals(UiText.Res(R.string.games_container_steam, listOf("4689340")), containerLabel("compatdata/4689340"))
+        assertEquals(UiText.Res(R.string.games_container_steam, listOf("2147483647")), containerLabel("compatdata/2147483647"))
+        assertEquals(UiText.Res(R.string.games_container_shortcut, listOf("8162")), containerLabel("compatdata/3961488162"))
+        assertEquals(UiText.Res(R.string.games_container_shortcut, listOf("3648")), containerLabel("compatdata/2147483648"))
+        assertEquals(UiText.Res(R.string.games_container_steam_data), containerLabel(STEAM_DATA_CONTAINER))
+        assertEquals(
+            PcLocation("steam", "userdata/352814189/4689340"),
+            PcLocation.of("steam:userdata/352814189/4689340"),
+        )
+    }
+
+    @Test
+    fun `steam containers`() {
+        assertTrue(isSteamContainer("compatdata/4689340"))
+        assertTrue(isSteamContainer(STEAM_DATA_CONTAINER))
+        assertTrue(isSteamContainer("xuser-STEAM_2379780"))
+        assertFalse(isSteamContainer("compatdata/3961488162"))
+        assertFalse(isSteamContainer("compatdata/0"))
+        assertFalse(isSteamContainer("xuser-CUSTOM_GAME_3"))
+        assertFalse(isSteamContainer("virtual_containers/steam_localdecd724b"))
+    }
+
+    @Test
+    fun `steam app ids and shortcut ids`() {
+        assertEquals("2379780", steamAppId("xuser-STEAM_2379780"))
+        assertEquals("2379780", steamAppId("compatdata/2379780"))
+        assertNull(steamAppId("compatdata/3961488162"))
+        assertNull(steamAppId("compatdata/0"))
+        assertEquals("8162", shortcutShortId("compatdata/3961488162"))
+        assertNull(shortcutShortId("compatdata/2379780"))
+        assertNull(shortcutShortId("xuser-CUSTOM_GAME_3"))
     }
 }
