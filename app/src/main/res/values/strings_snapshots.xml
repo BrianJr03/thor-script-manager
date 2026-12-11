@@ -90,4 +90,48 @@
     <string name="snapshots_confirm_states">It includes save states, which may not load in another version of %1$s (this one was made with %2$s).</string>
     <string name="snapshots_confirm_states_unknown_version">It includes save states, which may not load in another version of %1$s.</string>
     <string name="snapshots_restore">Restore</string>
+
+    <!-- Copy save to… (PC apps) -->
+    <string name="copy_save_action">Copy save to…</string>
+    <string name="copy_save_title">Copy %1$s\'s save</string>
+    <string name="copy_save_step">Step %1$d of %2$d</string>
+    <string name="copy_save_pick_game">Pick the game</string>
+    <string name="copy_save_pick_app">Copy to which app?</string>
+    <string name="copy_save_pick_container">Copy into which container?</string>
+    <string name="copy_save_this_app">Another container of this app</string>
+    <string name="copy_save_has_game">Has this game</string>
+    <string name="copy_save_route">%1$s → %2$s · %3$s</string>
+    <string name="copy_save_new">New</string>
+    <string name="copy_save_overwrite">Overwrite</string>
+    <string name="copy_save_target_newer">Target newer</string>
+    <string name="copy_save_target_newer_note">The target\'s copy is newer</string>
+    <string name="copy_save_warn_cloud">Steam Cloud may undo this copy</string>
+    <string name="copy_save_warn_profile">Profile differs: %1$s → %2$s</string>
+    <string name="copy_save_change_profile">Copy into profile</string>
+    <string name="copy_save_refuse_missing">The target container is gone. Start the game in it once, then try again.</string>
+    <string name="copy_save_refuse_userdata">Steam\'s own save folder (userdata) can\'t be copied.</string>
+    <string name="copy_save_refuse_other">Can\'t copy: %1$s</string>
+    <string name="copy_save_planning">Checking what would change…</string>
+    <string name="copy_save_loading_containers">Reading the containers…</string>
+    <string name="copy_save_no_containers">%1$s has no other containers yet. Start a game in it once, then try again.</string>
+    <string name="copy_save_unavailable">This SaveScript version can\'t copy saves yet.</string>
+    <string name="copy_save_start">Copy</string>
+    <plurals name="copy_save_summary">
+        <item quantity="one">%1$d file · %2$s</item>
+        <item quantity="other">%1$d files · %2$s</item>
+    </plurals>
+    <string name="copy_save_keeps">%1$s · keeps %2$s</string>
+    <string name="copy_save_confirm_title">Copy %1$s\'s save to %2$s?</string>
+    <string name="copy_save_confirm_closes">%1$s is closed first.</string>
+    <string name="copy_save_confirm_safety">Its saves are kept in a safety snapshot first.</string>
+    <string name="copy_save_confirm_merge">Nothing in the target is deleted.</string>
+    <string name="copy_save_copying">Copying the save…</string>
+    <plurals name="copy_save_done">
+        <item quantity="one">Copied %1$d file to %2$s · %3$s. Safety snapshot taken.</item>
+        <item quantity="other">Copied %1$d files to %2$s · %3$s. Safety snapshot taken.</item>
+    </plurals>
+    <string name="copy_save_failed">Copy failed: %1$s. Nothing changed.</string>
+    <string name="copy_save_failed_safety">Copy failed: %1$s. Restore the safety snapshot to undo.</string>
+    <string name="copy_save_details_hint">X copies one game\'s save to another app</string>
+    <string name="hint_copy_save">Copy save</string>
 </resources>

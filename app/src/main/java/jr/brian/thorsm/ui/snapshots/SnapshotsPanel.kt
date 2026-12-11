@@ -48,7 +48,7 @@ fun SnapshotsPanel(state: SnapshotsPanelState, modifier: Modifier = Modifier) {
             state.step == SnapshotsStep.EMULATORS -> EmulatorSummary(emulator, details)
             focused == null -> PanelNote(stringResource(R.string.snapshots_panel_empty))
             else -> {
-                SnapshotDetails(emulator, focused, details)
+                SnapshotDetails(emulator, focused, details, copyable = state.copyable && CopyFlow.start(emulator, focused.id) != null)
                 Text(stringResource(R.string.snapshots_panel_hint), style = ThorSmTheme.type.body, color = colors.textSecondary)
             }
         }
@@ -91,7 +91,7 @@ fun EmulatorSummary(emulator: SnapshotEmulator, modifier: Modifier = Modifier) {
 
 /** One snapshot's details: when and why it was taken, its size, files, the emulator's version, states, games and id. */
 @Composable
-fun SnapshotDetails(emulator: SnapshotEmulator, snapshot: Snapshot, modifier: Modifier = Modifier) {
+fun SnapshotDetails(emulator: SnapshotEmulator, snapshot: Snapshot, modifier: Modifier = Modifier, copyable: Boolean = false) {
     val colors = ThorSmTheme.colors
     InfoCard(modifier) {
         Text(takenAt(snapshot), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
@@ -106,6 +106,7 @@ fun SnapshotDetails(emulator: SnapshotEmulator, snapshot: Snapshot, modifier: Mo
         )
         InfoRow(stringResource(R.string.snapshots_detail_games), contentsText(emulator, snapshot))
         InfoRow(stringResource(R.string.games_detail_key), snapshot.id, valueStyle = ThorSmTheme.type.mono, valueColor = colors.textSecondary)
+        if (copyable) Text(stringResource(R.string.copy_save_details_hint), style = ThorSmTheme.type.caption, color = colors.textSecondary)
     }
 }
 

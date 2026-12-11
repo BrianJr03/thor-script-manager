@@ -100,15 +100,16 @@ fun SnapshotsPane(
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
         val listModifier = Modifier.weight(1f).fillMaxWidth()
-        if (selected == null) {
-            EmulatorsList(state, scriptName, onIntent, onLeaveLeft, listModifier)
-        } else {
+        val copy = state.copy
+        when {
+            selected == null -> EmulatorsList(state, scriptName, onIntent, onLeaveLeft, listModifier)
+            copy != null -> CopySavePane(state, copy, onIntent, onLeaveLeft, listModifier)
             // Its own list per emulator, so it starts at the top with the newest snapshot focused.
-            key(selected.id) {
+            else -> key(selected.id) {
                 SnapshotsList(state, selected, scriptName, onIntent, onLeaveLeft, listModifier)
             }
         }
-        GamepadHints(paneHints(selected != null))
+        if (copy == null) GamepadHints(paneHints(selected != null, copies = state.selectedIsPc))
     }
     val confirm = state.confirm
     if (selected != null && confirm != null) {
@@ -215,6 +216,11 @@ private fun SnapshotsList(
                 modifier = Modifier
                     .testTag(SnapshotsTags.snapshot(snapshot.id))
                     .then(if (snapshot == emulator.snapshots.first()) Modifier.focusRequester(entry.firstRow) else Modifier),
+                onCopy = if (state.selectedIsPc && CopyFlow.start(emulator, snapshot.id) != null) {
+                    { onIntent(SnapshotsIntent.OpenCopy(snapshot.id)) }
+                } else {
+                    null
+                },
             )
         }
         item(key = LIST_END) { Spacer(Modifier.height(ThorSmTheme.spacing.xs)) }
@@ -271,6 +277,7 @@ private fun SnapshotsNotes(state: SnapshotsUiState, scriptName: String, onIntent
     val announced = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     Column(Modifier.fillMaxWidth().padding(bottom = ThorSmTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
         state.restoring?.let { RestoringNote(state, it.emulator, takenAt(it)) }
+        CopyResultNote(state.copying, state.copyResult)
         state.outcome?.let { OutcomeBanner(it, appNames = emptyMap(), onDismiss = { onIntent(SnapshotsIntent.DismissOutcome) }) }
         if (state.loading) {
             val text = if (state.emulators.isEmpty()) R.string.snapshots_loading else R.string.snapshots_refreshing
@@ -296,10 +303,14 @@ private fun RestoringNote(state: SnapshotsUiState, emulatorId: String, taken: St
     }
 }
 
-/** A opens an emulator or asks to restore a snapshot, B goes back, L1/R1 change section, Y is full screen. */
+/**
+ * A opens an emulator or asks to restore a snapshot, X copies a save ([copies]: a PC app's snapshots), B goes back,
+ * L1/R1 change section, Y is full screen.
+ */
 @Composable
-private fun paneHints(snapshots: Boolean): List<GamepadHint> = listOf(
+private fun paneHints(snapshots: Boolean, copies: Boolean): List<GamepadHint> = listOfNotNull(
     GamepadHint(stringResource(R.string.glyph_a), stringResource(if (snapshots) R.string.hint_restore else R.string.hint_select)),
+    if (snapshots && copies) GamepadHint(stringResource(R.string.glyph_x), stringResource(R.string.hint_copy_save)) else null,
     GamepadHint(stringResource(R.string.glyph_b), stringResource(R.string.hint_back)),
     GamepadHint(stringResource(R.string.glyph_shoulders), stringResource(R.string.hint_section)),
     GamepadHint(

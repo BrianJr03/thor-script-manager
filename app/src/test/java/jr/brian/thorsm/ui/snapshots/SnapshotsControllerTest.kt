@@ -6,6 +6,7 @@ import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.profile.SaveScriptCommands
 import jr.brian.thorsm.data.profile.SaveScriptProfile
+import jr.brian.thorsm.data.snapshots.CopyRequest
 import jr.brian.thorsm.data.snapshots.Snapshot
 import jr.brian.thorsm.data.snapshots.SnapshotGames
 import jr.brian.thorsm.data.snapshots.SnapshotReason
@@ -219,7 +220,7 @@ class SnapshotsControllerTest {
         }
 
     /** A script with version v0.1.4 active and root; refreshes and restores wait for their gates when set. */
-    private class FakeSource(var data: SnapshotsData) : SnapshotsSource {
+    internal class FakeSource(var data: SnapshotsData) : SnapshotsSource {
         override val scripts = MutableStateFlow(
             ScriptSnapshot(
                 loaded = true,
@@ -254,10 +255,32 @@ class SnapshotsControllerTest {
             "dolphin" to WatchedEmulator("dolphin", "org.dolphinemu.dolphinemu", "Dolphin"),
             "peanuts" to WatchedEmulator("peanuts", "dev.nxnative.android.peanuts", "Peanuts Native"),
             "ppsspp" to WatchedEmulator("ppsspp", "org.ppsspp.ppsspp", "PPSSPP"),
+            "gamehub_lite" to WatchedEmulator("gamehub_lite", "gamehub.lite", "GameHub Lite"),
+            "gamenative" to WatchedEmulator("gamenative", "app.gamenative", "GameNative"),
+            "winlator" to WatchedEmulator("winlator", "com.winlator", null),
         )
 
         override fun clearOutcome() {
             cleared++
+        }
+
+        override val pcEmulators = setOf("gamehub_lite", "gamenative")
+        var containers: List<CopyContainer> = emptyList()
+        var plan: CopyPlanState = CopyPlanState.Loading
+        var run: CopyRun = CopyRun.Copied(1)
+        val plans = mutableListOf<CopyRequest>()
+        val copies = mutableListOf<CopyRequest>()
+
+        override suspend fun copyContainers(folder: String, emulator: String, game: CopyGame): List<CopyContainer> = containers
+
+        override suspend fun planCopy(folder: String, request: CopyRequest): CopyPlanState {
+            plans += request
+            return plan
+        }
+
+        override suspend fun copy(folder: String, request: CopyRequest): CopyRun {
+            copies += request
+            return run
         }
     }
 }

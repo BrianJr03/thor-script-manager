@@ -6,20 +6,29 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import jr.brian.thorsm.R
+import jr.brian.thorsm.core.AppLog
+import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ProfileServices
 import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.apps.AppLabels
+import jr.brian.thorsm.data.games.PcLocation
+import jr.brian.thorsm.data.games.containerLabel
+import jr.brian.thorsm.data.snapshots.CopyRequest
 import jr.brian.thorsm.data.snapshots.Snapshot
 import jr.brian.thorsm.data.snapshots.SnapshotsData
 import jr.brian.thorsm.data.snapshots.SnapshotsRead
 import jr.brian.thorsm.data.snapshots.SnapshotsRepository
 import jr.brian.thorsm.ui.tools.WatchedEmulator
+import jr.brian.thorsm.ui.tools.containerNames
 import jr.brian.thorsm.ui.tools.named
+import jr.brian.thorsm.ui.tools.states
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -78,6 +87,34 @@ class ServicesSnapshotsSource(
 
     override fun clearOutcome() {
         services.scripts.clearOutcome()
+    }
+
+    override val pcEmulators: Set<String> = services.profile.games?.pcEmulators.orEmpty()
+
+    override suspend fun copyContainers(folder: String, emulator: String, game: CopyGame): List<CopyContainer> {
+        val games = services.games ?: return emptyList()
+        val rows = try {
+            games.read(folder, named = true).states()[emulator]?.rows.orEmpty()
+        } catch (e: IOException) {
+            AppLog.w(TAG, e) { "cannot read the games of $folder" }
+            return emptyList()
+        }
+        val names = containerNames(rows)
+        return rows.mapNotNull { it.container }.distinct().map { id ->
+            val has = rows.any { it.container == id && PcLocation.of(it.key)?.path == game.location.path }
+            CopyContainer(id, names[id] ?: containerLabel(id), has)
+        }.sortedWith(compareBy<CopyContainer> { !it.hasGame }.thenBy { it.id })
+    }
+
+    // Until SaveScript's move command and its plan file land (save-script #73), every version says it can't copy yet.
+    override suspend fun planCopy(folder: String, request: CopyRequest): CopyPlanState =
+        CopyPlanState.Failed(UiText.Res(R.string.copy_save_unavailable))
+
+    override suspend fun copy(folder: String, request: CopyRequest): CopyRun =
+        CopyRun.Failed(UiText.Res(R.string.copy_save_unavailable), safetyTaken = false)
+
+    private companion object {
+        const val TAG = "SnapshotsSource"
     }
 }
 

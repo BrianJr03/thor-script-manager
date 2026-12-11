@@ -3,6 +3,7 @@ package jr.brian.thorsm.ui.snapshots
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.snapshots.Snapshot
+import jr.brian.thorsm.data.snapshots.CopyRequest
 import jr.brian.thorsm.data.snapshots.SnapshotGames
 import jr.brian.thorsm.data.snapshots.SnapshotsData
 import jr.brian.thorsm.data.snapshots.byEmulator
@@ -80,9 +81,22 @@ data class SnapshotsUiState(
     val outcome: CommandOutcome? = null,
     /** The emulator whose row takes focus back now that its snapshots have closed. */
     val focusBack: String? = null,
+    /** The open Copy save to… flow; null while none is. */
+    val copy: CopyFlow? = null,
+    /** The PC apps a save can be copied to, the selected one first. */
+    val copyApps: List<WatchedEmulator> = emptyList(),
+    /** A copy is running. */
+    val copying: Boolean = false,
+    /** The last copy's result, until it's dismissed or another copy starts. */
+    val copyResult: CopyResult? = null,
+    /** The selected emulator runs PC games, so X on a snapshot copies a game's save. */
+    val selectedIsPc: Boolean = false,
 ) {
     val step: SnapshotsStep get() = if (selected == null) SnapshotsStep.EMULATORS else SnapshotsStep.SNAPSHOTS
-    val canRestore: Boolean get() = !busy && !rootMissing && restoring == null
+    val canRestore: Boolean get() = !busy && !rootMissing && restoring == null && !copying
+
+    /** A copy can run: nothing else runs and there's root. */
+    val canCopy: Boolean get() = canRestore
     val total: Int get() = emulators.sumOf { it.snapshots.size }
     val newest: Snapshot? get() = emulators.mapNotNull { it.newest }.maxWithOrNull(compareBy<Snapshot> { it.time }.thenBy { it.id })
 }
@@ -94,6 +108,8 @@ data class SnapshotsPanelState(
     val emulator: SnapshotEmulator?,
     /** The focused snapshot, in the snapshots step. */
     val focused: Snapshot?,
+    /** The emulator runs PC games, so X copies one of its snapshot's games to another app. */
+    val copyable: Boolean = false,
 )
 
 /**
@@ -117,6 +133,11 @@ data class SnapshotsBrowser(
     val focusBack: String? = null,
     /** The pane is on screen (not another section), so the bottom screen follows it. */
     val shown: Boolean = false,
+    /** The emulators that run PC games, whose snapshots can be copied to another app. */
+    val pcEmulators: Set<String> = emptySet(),
+    val copy: CopyFlow? = null,
+    val copying: CopyRequest? = null,
+    val copyResult: CopyResult? = null,
 ) {
     /** Every emulator with snapshots, by name (then id), each with its snapshots newest first. */
     val emulators: List<SnapshotEmulator> by lazy {
@@ -129,21 +150,32 @@ data class SnapshotsBrowser(
 
     /** The browser for [folder]: this one when it's the same folder, else a fresh one (another version has its own list). */
     fun forFolder(folder: String?): SnapshotsBrowser =
-        if (folder == this.folder) this else SnapshotsBrowser(folder = folder, sharedKey = sharedKey, open = open, shown = shown)
+        if (folder == this.folder) this else SnapshotsBrowser(folder = folder, sharedKey = sharedKey, open = open, shown = shown, pcEmulators = pcEmulators)
 
-    fun opened(): SnapshotsBrowser = copy(open = true, selected = null, focused = null, confirm = null, focusBack = null)
+    fun opened(): SnapshotsBrowser = copy(open = true, selected = null, focused = null, confirm = null, focusBack = null, copy = null)
 
-    fun closed(): SnapshotsBrowser = copy(open = false, selected = null, focused = null, confirm = null, focusBack = null)
+    fun closed(): SnapshotsBrowser = copy(open = false, selected = null, focused = null, confirm = null, focusBack = null, copy = null)
 
     /** [emulator]'s snapshots, when it has any. */
     fun selecting(emulator: String): SnapshotsBrowser =
         if (emulator(emulator) == null) this else copy(selected = emulator, focusedEmulator = emulator, focused = null, focusBack = null)
 
-    /** B: closes the confirmation, else goes back from the snapshots to the emulators (focusing that one), else closes. */
+    /**
+     * B: goes back a step of an open copy, else closes the confirmation, else goes back from the snapshots to the
+     * emulators (focusing that one), else closes.
+     */
     fun back(): SnapshotsBrowser = when {
+        copy != null -> copy(copy = copy.back())
         confirm != null -> copy(confirm = null)
         selected != null -> copy(selected = null, focused = null, focusBack = selected)
         else -> closed()
+    }
+
+    /** Opens Copy save to… for [id], one of the selected PC emulator's snapshots that holds PC games. */
+    fun copying(id: String): SnapshotsBrowser {
+        val emulator = emulator(selected)?.takeIf { it.id in pcEmulators } ?: return this
+        val flow = CopyFlow.start(emulator, id) ?: return this
+        return copy(copy = flow, focused = id, copyResult = null)
     }
 
     /** Opens the confirmation for [id], one of the selected emulator's snapshots. */
@@ -157,6 +189,7 @@ data class SnapshotsBrowser(
             selected = selected?.id,
             focused = focused?.takeIf { selected?.snapshot(it) != null },
             confirm = confirm?.takeIf { selected?.snapshot(it) != null },
+            copy = copy?.takeIf { selected?.id == it.source && selected.snapshot(it.snapshot) != null },
             focusBack = if (selected == null && this.selected != null) this.selected else focusBack,
         )
     }
@@ -180,6 +213,11 @@ data class SnapshotsBrowser(
             rootMissing = rootMissing,
             outcome = outcome,
             focusBack = focusBack,
+            copy = copy,
+            copyApps = copy?.let { copyTargets(names, pcEmulators, it.source) }.orEmpty(),
+            copying = copying != null,
+            copyResult = copyResult,
+            selectedIsPc = selected != null && selected.id in pcEmulators,
         )
     }
 
@@ -188,7 +226,7 @@ data class SnapshotsBrowser(
         if (!open || !shown) return null
         val selected = emulator(selected)
         return if (selected != null) {
-            SnapshotsPanelState(SnapshotsStep.SNAPSHOTS, selected, selected.snapshot(focused))
+            SnapshotsPanelState(SnapshotsStep.SNAPSHOTS, selected, selected.snapshot(focused), copyable = selected.id in pcEmulators)
         } else {
             SnapshotsPanelState(SnapshotsStep.EMULATORS, emulator(focusedEmulator), focused = null)
         }

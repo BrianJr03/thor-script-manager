@@ -46,7 +46,10 @@ class SnapshotsFocusOrderTest {
         }
     }
 
+    private val sent = mutableListOf<SnapshotsIntent>()
+
     private fun reduce(intent: SnapshotsIntent) {
+        sent += intent
         state = when (intent) {
             is SnapshotsIntent.SelectEmulator -> state.copy(selected = state.emulators.first { it.id == intent.emulator })
             SnapshotsIntent.Back -> state.selected?.let { state.copy(selected = null, focusBack = it.id) } ?: state.copy(open = false)
@@ -141,6 +144,52 @@ class SnapshotsFocusOrderTest {
 
         assertEquals(null, state.confirm)
         assertEquals(first, kit.focused())
+    }
+
+    // Copy save to…
+
+    @Test
+    fun xOnAPcSnapshotOpensCopySave() {
+        showPane(PreviewCopy.state)
+        rule.waitForIdle()
+        val snapshot = PreviewCopy.state.selected!!.snapshots.first().id
+        assertEquals(SnapshotsTags.snapshot(snapshot), kit.focused())
+
+        kit.press(Key.ButtonX)
+
+        assertEquals(listOf<SnapshotsIntent>(SnapshotsIntent.OpenCopy(snapshot)), sent.filterIsInstance<SnapshotsIntent.OpenCopy>())
+    }
+
+    @Test
+    fun eachCopyStepStartsOnItsFirstRowAndDownVisitsThemAll() {
+        showPane(PreviewCopy.state.copy(copy = PreviewCopy.flow))
+        rule.waitForIdle()
+        val games = PreviewCopy.flow.games.map { SnapshotsTags.copyGame(it.key) }
+        assertEquals(games, kit.walk(Key.DirectionDown))
+
+        state = state.copy(copy = PreviewCopy.flowContainer)
+        rule.waitForIdle()
+        val containers = (PreviewCopy.flowContainer.containers as CopyContainers.Ready).containers.map { SnapshotsTags.copyContainer(it.id) }
+        assertEquals(containers.first(), kit.focused())
+    }
+
+    @Test
+    fun startOnTheReviewAsksToCopy() {
+        showPane(PreviewCopy.state.copy(copy = PreviewCopy.flowReview))
+        rule.waitForIdle()
+        assertTrue(kit.focused()?.startsWith("snapshots.row.copy_file_") == true)
+
+        kit.press(Key.ButtonStart)
+
+        assertTrue(SnapshotsIntent.AskCopy in sent)
+    }
+
+    @Test
+    fun aRefusedReviewStaysOnBack() {
+        showPane(PreviewCopy.state.copy(copy = PreviewCopy.flowRefused))
+        rule.waitForIdle()
+
+        assertEquals(SnapshotsTags.COPY_BACK, kit.focused())
     }
 
     private companion object {
