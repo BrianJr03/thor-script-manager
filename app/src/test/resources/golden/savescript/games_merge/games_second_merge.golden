@@ -1,0 +1,7 @@
+version=0.1.7 time=1797030860
+alpha covers=true scan=scanned at=file-2s units=_shared:shared:10 empty=-
+beta covers=true scan=scanned at=file units=_shared:shared:20 empty=-
+gamma covers=true scan=disabled at=file units=- empty=DISABLED
+delta covers=true scan=disabled at=file units=- empty=DISABLED
+start +5m: Skip
+start +15m: PerEmulator(emulators=[alpha, beta])

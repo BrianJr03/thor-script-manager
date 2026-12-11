@@ -1,0 +1,6 @@
+GAMES	1797030851	0.1.7
+EMU	alpha	scanned	1797030851
+GAME	alpha	_shared	shared	10	1797030849	/data/media/0/Alpha/saves	-
+EMU	beta	scanned	1797030851
+GAME	beta	_shared	shared	20	1797030849	/data/media/0/Beta/saves	-
+EMU	gamma	disabled	1797030851
