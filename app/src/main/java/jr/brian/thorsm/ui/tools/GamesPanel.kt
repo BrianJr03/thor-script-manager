@@ -151,7 +151,7 @@ fun GameDetails(row: GameRow, ticked: Boolean, showNew: Boolean, modifier: Modif
         GamePills(row, showNew)
         InfoRow(stringResource(R.string.games_detail_key), row.key, valueStyle = mono)
         InfoRow(stringResource(R.string.games_detail_kind), stringResource(kindLabel(row.kind)))
-        row.container?.let { InfoRow(stringResource(R.string.games_detail_container), it, valueStyle = mono) }
+        containerText(row)?.let { InfoRow(stringResource(R.string.games_detail_container), it) }
         if (!row.gone) InfoRow(stringResource(R.string.games_detail_size), formatBytes(row.bytes))
         playedDate(row)?.let { InfoRow(stringResource(R.string.games_detail_played), it) }
         InfoRow(

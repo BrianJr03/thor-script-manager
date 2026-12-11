@@ -28,8 +28,24 @@ data class PcLocation(
 
 private val SHARED = Regex("""containers/(\d{1,9})""")
 private val OWN = Regex("""virtual_containers/(\d+)""")
-private val LOCAL_STEAM = Regex("""virtual_containers/steam_local.+""")
-private val LOCAL = Regex("""virtual_containers/local_.+""")
+private val LOCAL_STEAM = Regex("""virtual_containers/steam_local(.+)""")
+private val LOCAL = Regex("""virtual_containers/local_(.+)""")
+private val NOT_HEX = Regex("[^0-9A-Fa-f]")
+private const val SHORT_ID_LENGTH = 4
+
+/**
+ * A GameHub Lite local container, whose id is a uuid that says nothing ([steam]: a local Steam game). [shortId] is the
+ * uuid's first characters (`local_2bb1371d-...` is `2bb1`), enough to tell a few apart.
+ */
+data class LocalContainer(val steam: Boolean, val shortId: String)
+
+/** [id] as a [LocalContainer]; null for every other kind of container. */
+fun localContainer(id: String): LocalContainer? {
+    val steam = LOCAL_STEAM.matchEntire(id)
+    val match = steam ?: LOCAL.matchEntire(id) ?: return null
+    val uuid = match.groupValues[1].replace(NOT_HEX, "").ifEmpty { match.groupValues[1] }
+    return LocalContainer(steam = steam != null, shortId = uuid.take(SHORT_ID_LENGTH))
+}
 private val STEAM = Regex("""xuser-STEAM_(\d+)""")
 private val CUSTOM = Regex("""xuser-CUSTOM_GAME_(\d+)""")
 

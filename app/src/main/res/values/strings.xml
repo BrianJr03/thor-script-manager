@@ -432,6 +432,12 @@
     <string name="games_container_local">Local game</string>
     <string name="games_container_steam">Steam game %1$s</string>
     <string name="games_container_custom">Custom game %1$s</string>
+    <string name="games_container_local_named">Local game · %1$s</string>
+    <string name="games_container_local_steam_named">Local Steam game · %1$s</string>
+    <string name="games_container_local_short">Local game %1$s</string>
+    <string name="games_container_local_steam_short">Local Steam game %1$s</string>
+    <string name="games_container_local_named_short">Local game · %1$s (%2$s)</string>
+    <string name="games_container_local_steam_named_short">Local Steam game · %1$s (%2$s)</string>
     <string name="games_container_own">Own containers</string>
     <string name="games_container_header">%1$s · %2$d of %3$d ticked</string>
     <string name="games_pc">PC</string>

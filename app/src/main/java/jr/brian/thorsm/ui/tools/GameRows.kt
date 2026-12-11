@@ -153,7 +153,7 @@ fun ContainerHeader(
 /** What a container header says: its short name, or Own containers for the group of one-game containers. */
 @Composable
 fun containerHeaderLabel(group: ContainerGroup): String =
-    if (group.own) stringResource(R.string.games_container_own) else containerLabel(group.id).resolve()
+    if (group.own) stringResource(R.string.games_container_own) else (group.label ?: containerLabel(group.id)).resolve()
 
 /** The row's title: Shared system data, the game's name, or its id in monospace when it has no name. */
 @Composable
@@ -174,7 +174,7 @@ fun gameTitle(row: GameRow): String = if (row.shared) stringResource(R.string.ga
  */
 @Composable
 private fun secondLine(row: GameRow): String? {
-    val container = row.container?.let { containerLabel(it).resolve() }
+    val container = containerText(row)
     val played = playedDate(row) ?: return container
     if (container != null) return stringResource(R.string.games_played_with_container, played, container)
     return if (row.name != null && !row.shared) {
@@ -183,6 +183,10 @@ private fun secondLine(row: GameRow): String? {
         stringResource(R.string.games_played, played)
     }
 }
+
+/** What a PC game's container is called ([GameRow.containerName], else from its id); null for every other kind. */
+@Composable
+fun containerText(row: GameRow): String? = row.container?.let { (row.containerName ?: containerLabel(it)).resolve() }
 
 /** When the game was last played, as a date; null when the list has no time for it. */
 fun playedDate(row: GameRow): String? = row.playedAtMillis.takeIf { it > 0 }?.let { formatDate(Instant.ofEpochMilli(it)) }
