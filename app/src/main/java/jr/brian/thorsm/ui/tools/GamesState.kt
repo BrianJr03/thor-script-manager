@@ -28,6 +28,8 @@ data class GameRow(
     val guessed: Boolean = false,
     /** In the saved games line but no longer in the list: its container (or save folder) is gone for now. */
     val gone: Boolean = false,
+    /** What screens call [container] ([containerNames]); null for every other kind, or before it's worked out. */
+    val containerName: UiText? = null,
 ) {
     val label: String get() = name ?: key
 
@@ -98,7 +100,7 @@ fun GamesSnapshot.states(): Map<String, GamesState> = chosen.mapValues { (emulat
     GamesState(
         emulator = emulator,
         pc = pc,
-        rows = rows.sortedWith(ROW_ORDER) + gone,
+        rows = withContainerNames(rows.sortedWith(ROW_ORDER) + gone),
         noChoiceYet = keys == null,
         listed = list != null,
         listedAtMillis = list?.time?.times(MILLIS_PER_SECOND),
@@ -128,4 +130,11 @@ private fun goneRow(key: String): GameRow? {
         guessed = isGuessedFolder(location),
         gone = true,
     )
+}
+
+/** [rows] with each PC game's [GameRow.containerName], worked out from all of them together. */
+private fun withContainerNames(rows: List<GameRow>): List<GameRow> {
+    if (rows.none { it.container != null }) return rows
+    val names = containerNames(rows)
+    return rows.map { row -> row.container?.let { row.copy(containerName = names[it]) } ?: row }
 }

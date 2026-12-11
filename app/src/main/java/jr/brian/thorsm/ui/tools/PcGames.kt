@@ -1,6 +1,10 @@
 package jr.brian.thorsm.ui.tools
 
+import jr.brian.thorsm.R
+import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.games.PcLocation
+import jr.brian.thorsm.data.games.containerLabel
+import jr.brian.thorsm.data.games.localContainer
 
 /**
  * Folders whose name says which engine or publisher made the game, not which game it is (`AppData/Roaming/RenPy`), so
@@ -15,6 +19,36 @@ fun folderName(location: PcLocation): String = location.path.trimEnd(PATH_SEPARA
 
 /** [location]'s folder is an engine's or a publisher's, so the name ThorSM shows for it is a guess. */
 fun isGuessedFolder(location: PcLocation): Boolean = folderName(location).lowercase() in GUESSED_FOLDERS
+
+/**
+ * What screens call each container in [rows]. Most ids say it ([containerLabel]); a local container's uuid doesn't, so
+ * it goes by its most likely game ("Local game · GTA IV"): the biggest save whose name isn't [GameRow.guessed]. With
+ * only guessed names it goes by its short id ("Local game 2bb1"), and when two would read the same, both add it.
+ */
+fun containerNames(rows: List<GameRow>): Map<String, UiText> {
+    val byContainer = rows.filter { it.container != null }.groupBy { it.container!! }
+    val games = byContainer.mapValues { (_, inside) -> inside.filter { !it.guessed }.maxByOrNull { it.bytes }?.label }
+    val repeated = games.filterKeys { localContainer(it) != null }.values.filterNotNull().groupingBy { it }.eachCount()
+        .filterValues { it > 1 }.keys
+    return byContainer.keys.associateWith { id ->
+        val local = localContainer(id) ?: return@associateWith containerLabel(id)
+        val game = games[id]
+        when {
+            game == null -> UiText.Res(
+                if (local.steam) R.string.games_container_local_steam_short else R.string.games_container_local_short,
+                listOf(local.shortId),
+            )
+            game in repeated -> UiText.Res(
+                if (local.steam) R.string.games_container_local_steam_named_short else R.string.games_container_local_named_short,
+                listOf(game, local.shortId),
+            )
+            else -> UiText.Res(
+                if (local.steam) R.string.games_container_local_steam_named else R.string.games_container_local_named,
+                listOf(game),
+            )
+        }
+    }
+}
 
 /** One line of the games picker's list: a container's header, or a game. */
 sealed interface PickerItem {
@@ -32,9 +66,10 @@ sealed interface PickerItem {
 
 /**
  * The games of one container with two or more of them ([id] is the container), or of every one-game container
- * together ([own]). [keys] are all of its games, shown or not: A on the header ticks or unticks them all.
+ * together ([own]). [keys] are all of its games, shown or not: A on the header ticks or unticks them all. [label] is
+ * the container's name ([containerNames]) when the rows carry one.
  */
-data class ContainerGroup(val id: String, val keys: List<String>) {
+data class ContainerGroup(val id: String, val keys: List<String>, val label: UiText? = null) {
     val own: Boolean get() = id == OWN_CONTAINERS
 
     companion object {
@@ -57,7 +92,8 @@ fun pickerItems(shown: List<GameRow>, all: List<GameRow>): List<PickerItem> {
     grouped.sortedWith(CONTAINER_ORDER).forEach { id ->
         val rows = shown.filter { it.container == id }
         if (rows.isNotEmpty()) {
-            items += PickerItem.Header(ContainerGroup(id, byContainer.getValue(id).map { it.key }))
+            val inside = byContainer.getValue(id)
+            items += PickerItem.Header(ContainerGroup(id, inside.map { it.key }, inside.firstNotNullOfOrNull { it.containerName }))
             rows.mapTo(items, PickerItem::Game)
         }
     }
