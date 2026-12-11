@@ -81,12 +81,14 @@ class PcLocationTest {
     }
 
     @Test
-    fun `droiddeck steam containers`() {
-        assertTrue(isDroidDeckSteamContainer("compatdata/4689340"))
-        assertTrue(isDroidDeckSteamContainer(STEAM_DATA_CONTAINER))
-        assertFalse(isDroidDeckSteamContainer("compatdata/3961488162"))
-        assertFalse(isDroidDeckSteamContainer("compatdata/0"))
-        assertFalse(isDroidDeckSteamContainer("xuser-STEAM_2379780"))
+    fun `steam containers`() {
+        assertTrue(isSteamContainer("compatdata/4689340"))
+        assertTrue(isSteamContainer(STEAM_DATA_CONTAINER))
+        assertTrue(isSteamContainer("xuser-STEAM_2379780"))
+        assertFalse(isSteamContainer("compatdata/3961488162"))
+        assertFalse(isSteamContainer("compatdata/0"))
+        assertFalse(isSteamContainer("xuser-CUSTOM_GAME_3"))
+        assertFalse(isSteamContainer("virtual_containers/steam_localdecd724b"))
     }
 
     @Test

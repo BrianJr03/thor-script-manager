@@ -55,7 +55,7 @@ class PcGamesTest {
     }
 
     @Test
-    fun `droiddeck steam containers keep their header with one game, shortcuts and gamenative don't`() {
+    fun `steam game containers keep their header with one game in both apps, shortcuts and custom games don't`() {
         val bad = row("compatdata/4689340", "Bad Football")
         val cloud = row(STEAM_DATA_CONTAINER, "Balatro")
         val gta4 = row("compatdata/3855761928", "GTA IV")
@@ -72,11 +72,19 @@ class PcGamesTest {
             ),
             shape(pickerItems(dd, dd)),
         )
-        // GameNative's one-game Steam containers still make a flat list, as before.
+        // GameNative: a one-game Steam container gets its header too; a custom game shares Own containers.
         val gn = listOf(row("xuser-STEAM_2379780", "Balatro"), row("xuser-CUSTOM_GAME_3", "Watch_Dogs 2"))
-        assertEquals(listOf("Balatro", "Watch_Dogs 2"), shape(pickerItems(gn, gn)))
-        // One DroidDeck Steam game alone is still a flat list.
+        assertEquals(
+            listOf("# xuser-STEAM_2379780", "Balatro", "# ${ContainerGroup.OWN_CONTAINERS}", "Watch_Dogs 2"),
+            shape(pickerItems(gn, gn)),
+        )
+        // Only custom games: flat, as before.
+        val custom = listOf(row("xuser-CUSTOM_GAME_3", "Watch_Dogs 2"), row("xuser-CUSTOM_GAME_4", "Celeste"))
+        assertEquals(listOf("Watch_Dogs 2", "Celeste"), shape(pickerItems(custom, custom)))
+        // One container in all is still a flat list, in either app.
         assertEquals(listOf("Bad Football"), shape(pickerItems(listOf(bad), listOf(bad))))
+        val oneGn = listOf(row("xuser-STEAM_2379780", "Balatro"))
+        assertEquals(listOf("Balatro"), shape(pickerItems(oneGn, oneGn)))
     }
 
     @Test

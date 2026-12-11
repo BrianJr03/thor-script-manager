@@ -268,12 +268,21 @@ class ToolsFocusOrderTest {
     }
 
     @Test
-    fun gameNativeHasNoContainerHeaders() {
+    fun gameNativeSteamGameGetsItsOwnHeader() {
         kit.setContent {
             GamesPickerPane(GamesPickerView(GamesPicker(PreviewGames.gameNativeEmulator), PreviewGames.gameNativeState), onIntent = {}, onLeaveLeft = {})
         }
 
-        assertEquals(PreviewGames.gameNativeState.rows.map { ToolsTags.game(it.key) }, kit.walk(Key.DirectionDown))
+        val (balatro, dogs) = PreviewGames.gameNativeState.rows
+        assertEquals(
+            listOf(
+                ToolsTags.container(balatro.container!!),
+                ToolsTags.game(balatro.key),
+                ToolsTags.container(ContainerGroup.OWN_CONTAINERS),
+                ToolsTags.game(dogs.key),
+            ),
+            kit.walk(Key.DirectionDown),
+        )
     }
 
     // Report viewer

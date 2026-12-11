@@ -255,7 +255,7 @@ internal object PreviewGames {
     val pcState = GamesState("gamehub_lite", pc = true, rows = pcRows, noChoiceYet = false, listed = true, listedAtMillis = NOW_MS)
     val pcEmulator = WatchedEmulator("gamehub_lite", "gamehub.lite", "GameHub Lite")
 
-    /** GameNative: every game has a container of its own, so the list is flat. */
+    /** GameNative: every game has a container of its own. Its Steam game keeps a header; the custom game is under Own. */
     val gameNativeState = GamesState(
         "gamenative",
         pc = true,
