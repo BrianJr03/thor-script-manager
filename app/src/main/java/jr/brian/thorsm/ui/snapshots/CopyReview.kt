@@ -47,7 +47,13 @@ import java.time.Instant
  * The review step: while the plan is made, a note; when it couldn't be or SaveScript refuses, one red note in place of
  * the files; else the warnings (Steam Cloud, a profile to pick), one focusable row per file, and the sum-up.
  */
-internal fun LazyListScope.reviewItems(flow: CopyFlow, entry: ListEntryFocus, onIntent: (SnapshotsIntent) -> Unit, onLeaveLeft: () -> Unit) {
+internal fun LazyListScope.reviewItems(
+    state: SnapshotsUiState,
+    flow: CopyFlow,
+    entry: ListEntryFocus,
+    onIntent: (SnapshotsIntent) -> Unit,
+    onLeaveLeft: () -> Unit,
+) {
     when (val plan = flow.plan) {
         null, CopyPlanState.Loading -> item(key = NOTE) { CopyNote(stringResource(R.string.copy_save_planning), ThorSmTheme.colors.accent) }
         is CopyPlanState.Failed -> item(key = NOTE) { CopyNote(plan.reason.resolve(), ThorSmTheme.colors.danger) }
@@ -57,7 +63,7 @@ internal fun LazyListScope.reviewItems(flow: CopyFlow, entry: ListEntryFocus, on
                 item(key = NOTE) { CopyNote(refusalText(refusal), ThorSmTheme.colors.danger) }
                 return
             }
-            item(key = NOTE) { CopyWarnings(plan.plan, flow.profile, onIntent) }
+            item(key = NOTE) { CopyWarnings(plan.plan, flow.profile, emulatorTitle(state, flow.app.orEmpty()), onIntent) }
             itemsIndexed(plan.plan.files, key = { _, file -> file.path }) { index, file ->
                 CopyFileRow(file, onLeaveLeft, Modifier.testTag(SnapshotsTags.copyFile(file.path)).firstRow(index, entry))
             }
@@ -74,10 +80,13 @@ private fun refusalText(refusal: CopyRefusal): String = when (refusal.code) {
     else -> stringResource(R.string.copy_save_refuse_other, refusal.message)
 }
 
-/** The gold warnings over the files: Steam Cloud, and a profile that differs with a chooser for the target's. */
+/**
+ * The gold warnings over the files: Steam Cloud, the target app ([appName]) running, and a profile that differs with a
+ * chooser for the target's.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CopyWarnings(plan: CopyPlan, profile: String?, onIntent: (SnapshotsIntent) -> Unit) {
+private fun CopyWarnings(plan: CopyPlan, profile: String?, appName: String, onIntent: (SnapshotsIntent) -> Unit) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
     if (plan.warnings.isEmpty()) return
@@ -85,7 +94,7 @@ private fun CopyWarnings(plan: CopyPlan, profile: String?, onIntent: (SnapshotsI
         plan.warnings.forEach { warning ->
             when (warning) {
                 CopyWarning.SteamCloud -> Text(stringResource(R.string.copy_save_warn_cloud), style = ThorSmTheme.type.body, color = colors.warning)
-                is CopyWarning.AppRunning -> Text(stringResource(R.string.copy_save_warn_running, warning.names), style = ThorSmTheme.type.body, color = colors.warning)
+                is CopyWarning.AppRunning -> Text(runningNote(appName, warning.names).resolve(), style = ThorSmTheme.type.body, color = colors.warning)
                 is CopyWarning.ProfileMismatch -> {
                     val target = profile ?: warning.targets.firstOrNull().orEmpty()
                     Text(stringResource(R.string.copy_save_warn_profile, warning.source, target), style = ThorSmTheme.type.body, color = colors.warning)
@@ -112,7 +121,7 @@ fun CopyFileRow(file: CopyFile, onLeaveLeft: () -> Unit, modifier: Modifier = Mo
     BrowserRow(onActivate = {}, onFocused = {}, onLeaveLeft = onLeaveLeft, tall = targetNewer, modifier = modifier) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xxs)) {
             Text(file.path, style = ThorSmTheme.type.subtitle, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (targetNewer) Text(stringResource(R.string.copy_save_target_newer_note), style = ThorSmTheme.type.caption, color = colors.danger)
+            if (targetNewer) Text(targetNewerNote(file), style = ThorSmTheme.type.caption, color = colors.danger)
         }
         when {
             file.action == CopyFileAction.SAME -> StatusPill(stringResource(R.string.copy_save_same), colors.textSecondary)
@@ -123,6 +132,14 @@ fun CopyFileRow(file: CopyFile, onLeaveLeft: () -> Unit, modifier: Modifier = Mo
         Text(formatBytes(file.bytes), style = ThorSmTheme.type.label, color = colors.textSecondary)
         if (file.mtime > 0) Text(formatDate(Instant.ofEpochSecond(file.mtime)), style = ThorSmTheme.type.label, color = colors.textSecondary)
     }
+}
+
+/** "The target's copy is newer: Dec 10, 2026", the date left out when SaveScript didn't give one. */
+@Composable
+private fun targetNewerNote(file: CopyFile): String {
+    val date = file.targetMtime?.takeIf { it > 0 }?.let { formatDate(Instant.ofEpochSecond(it)) }
+        ?: return stringResource(R.string.copy_save_target_newer_note)
+    return stringResource(R.string.copy_save_target_newer_date, date)
 }
 
 /** "6 files · 1.5 MB · 4 already the same", with what the copy leaves alone in the target after it. */
@@ -224,13 +241,16 @@ internal object PreviewCopy {
         files = listOf(
             CopyFile("0F74F4C4/SGTA401", CopyFileAction.NEW, 524_288, NOW_S - 24 * DAY_S),
             CopyFile("0F74F4C4/SGTA402", CopyFileAction.OVERWRITE, 524_288, NOW_S - 24 * DAY_S),
-            CopyFile("0F74F4C4/SGTA403", CopyFileAction.OVERWRITE, 509_952, NOW_S - 8 * DAY_S, targetNewer = true),
+            CopyFile(
+                "0F74F4C4/SGTA403", CopyFileAction.OVERWRITE, 509_952, NOW_S - 8 * DAY_S, targetNewer = true,
+                targetBytes = 509_952, targetMtime = NOW_S - DAY_S,
+            ),
             CopyFile("0F74F4C4/SGTA412", CopyFileAction.SAME, 1_982_878, NOW_S - 30 * DAY_S),
         ),
         warnings = listOf(
             CopyWarning.ProfileMismatch("0F74F4C4", listOf("638303EC", "C8D2A1F0")),
             CopyWarning.SteamCloud,
-            CopyWarning.AppRunning("GameNative"),
+            CopyWarning.AppRunning("app.gamenative, logcat, wineserver, C:/windows/system32/services.exe, start.exe, Balatro.exe"),
         ),
         kept = listOf(KeptFile("638303EC/ControlMap.dat", 11, NOW_S)),
     )

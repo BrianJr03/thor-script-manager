@@ -1,5 +1,6 @@
 package jr.brian.thorsm.ui.snapshots
 
+import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.games.PcLocation
 import jr.brian.thorsm.data.snapshots.CopyPlan
@@ -153,4 +154,28 @@ sealed interface CopyRun {
     data class Copied(val files: Int) : CopyRun
 
     data class Failed(val reason: UiText, val safetyTaken: Boolean) : CopyRun
+}
+
+/** Windows and launcher processes that never are the game: their names, lowercase. */
+private val SYSTEM_EXES = setOf("start.exe", "winhandler.exe", "explorer.exe")
+private const val WINDOWS_DIR = "c:/windows/"
+private const val STEAM_LOADER = "steamclient_loader"
+private const val EXE = ".exe"
+private const val NAMES_SEPARATOR = ","
+
+/**
+ * The game among the processes SaveScript lists for a running app ([CopyWarning.AppRunning]'s names, ", " between):
+ * the first `.exe` that isn't Windows' own or a launcher's (`C:/windows/...`, `start.exe`, `steamclient_loader...`).
+ * Null when there's none.
+ */
+fun runningGame(names: String): String? = names.split(NAMES_SEPARATOR).map { it.trim() }.firstOrNull { name ->
+    val path = name.replace('\\', '/').lowercase()
+    val file = path.substringAfterLast('/')
+    file.endsWith(EXE) && !path.startsWith(WINDOWS_DIR) && !file.startsWith(STEAM_LOADER) && file !in SYSTEM_EXES
+}?.replace('\\', '/')?.substringAfterLast('/')
+
+/** "GameNative is running (Balatro.exe). It's closed before the copy.", without the game when none is known. */
+fun runningNote(appName: String, names: String): UiText = when (val game = runningGame(names)) {
+    null -> UiText.Res(R.string.copy_save_warn_running, listOf(appName))
+    else -> UiText.Res(R.string.copy_save_warn_running_game, listOf(appName, game))
 }

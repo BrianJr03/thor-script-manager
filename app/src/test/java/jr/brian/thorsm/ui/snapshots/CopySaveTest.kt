@@ -1,5 +1,6 @@
 package jr.brian.thorsm.ui.snapshots
 
+import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.snapshots.CopyFile
 import jr.brian.thorsm.data.snapshots.CopyFileAction
@@ -169,6 +170,21 @@ class CopySaveTest {
         assertTrue(Snapshot("gamenative", "x", 1, 1, 1, null, false, SnapshotReason.PREMOVE).preMove)
         assertTrue(Snapshot("gamenative", "2026-12-10_203825-premove", 1, 1, 1, null, false).preMove)
         assertFalse(Snapshot("gamenative", "2026-12-10_203825", 1, 1, 1, null, false, SnapshotReason.CLOSE).preMove)
+    }
+
+    @Test
+    fun `the running note names the app and the game, never the other processes`() {
+        // As SaveScript lists them on the Thor with Balatro open in GameNative.
+        val thor = "app.gamenative, logcat, libpulseaudio.so, start.exe, wineserver, C:/windows/system32/services.exe, " +
+            "C:/windows/system32/winedevice.exe, C:/windows/system32/plugplay.exe, winhandler.exe, explorer.exe, " +
+            "steamclient_loader_x64.exe, Balatro.exe"
+        assertEquals("Balatro.exe", runningGame(thor))
+        assertEquals(UiText.Res(R.string.copy_save_warn_running_game, listOf("GameNative", "Balatro.exe")), runningNote("GameNative", thor))
+        // Only Windows' and the launchers' own: no game in parentheses.
+        val system = "app.gamenative, wineserver, start.exe, C:\\windows\\system32\\services.exe, explorer.exe, steamclient_loader.exe"
+        assertNull(runningGame(system))
+        assertEquals(UiText.Res(R.string.copy_save_warn_running, listOf("GameNative")), runningNote("GameNative", system))
+        assertEquals("GTAIV.exe", runningGame("gamehub.lite, Z:/games/GTA IV/GTAIV.exe"))
     }
 
     private fun reachReview(c: SnapshotsController) {

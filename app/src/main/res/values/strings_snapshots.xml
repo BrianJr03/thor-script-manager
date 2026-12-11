@@ -107,6 +107,7 @@
     <string name="copy_save_overwrite">Overwrite</string>
     <string name="copy_save_target_newer">Target newer</string>
     <string name="copy_save_target_newer_note">The target\'s copy is newer</string>
+    <string name="copy_save_target_newer_date">The target\'s copy is newer: %1$s</string>
     <string name="copy_save_warn_cloud">Steam Cloud may undo this copy</string>
     <string name="copy_save_warn_profile">Profile differs: %1$s → %2$s</string>
     <string name="copy_save_change_profile">Copy into profile</string>
@@ -121,6 +122,7 @@
     <string name="copy_save_invalid">This game\'s name can\'t be passed to SaveScript.</string>
     <string name="copy_save_needs_root">Copying a save needs root.</string>
     <string name="copy_save_warn_running">%1$s is running. It\'s closed before the copy.</string>
+    <string name="copy_save_warn_running_game">%1$s is running (%2$s). It\'s closed before the copy.</string>
     <string name="copy_save_same">Same</string>
     <string name="copy_save_start">Copy</string>
     <plurals name="copy_save_summary">

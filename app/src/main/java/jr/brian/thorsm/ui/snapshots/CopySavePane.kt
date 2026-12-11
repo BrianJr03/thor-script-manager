@@ -92,7 +92,7 @@ private fun CopyStepList(
             CopyStep.GAME -> gameRows(flow, entry, onIntent, onLeaveLeft)
             CopyStep.APP -> appRows(state.copyApps, flow, entry, onIntent, onLeaveLeft)
             CopyStep.CONTAINER -> containerRows(flow, state, entry, onIntent, onLeaveLeft)
-            CopyStep.REVIEW -> reviewItems(flow, entry, onIntent, onLeaveLeft)
+            CopyStep.REVIEW -> reviewItems(state, flow, entry, onIntent, onLeaveLeft)
         }
         item(key = LIST_END) { Spacer(Modifier.height(ThorSmTheme.spacing.xs)) }
     }
