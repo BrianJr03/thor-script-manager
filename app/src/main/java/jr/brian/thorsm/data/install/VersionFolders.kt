@@ -56,6 +56,9 @@ class VersionFolders(
 
     fun hasAccess(): Boolean = Environment.isExternalStorageManager()
 
+    /** Shared storage's Download folder, as the app reaches it ([SHELL_DOWNLOAD] to the root shell). */
+    val download: File get() = downloadDir()
+
     /** The version folder [name]. Names come from [scan] or an install, so one that fails [ShellSafe.isSafeName] is a bug. */
     fun folder(name: String): File = if (name == legacyFolder) root else File(root, requireSafe(name))
 
@@ -326,7 +329,8 @@ class VersionFolders(
         /** Name used for a manual install at Download/AYNRAMSCRIPT. */
         val LEGACY_FOLDER: String = requireNotNull(AynRamScriptProfile.legacyFolder)
         private const val DOWNLOAD_DIR = "Download"
-        private const val SHELL_DOWNLOAD = "/sdcard/Download"
+        /** Shared storage's Download folder as the root shell names it. */
+        const val SHELL_DOWNLOAD = "/sdcard/Download"
 
         /**
          * The install root's name on disk: an existing folder in Download that matches [installDir] in any case (a

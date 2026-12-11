@@ -1,9 +1,14 @@
 package jr.brian.thorsm.ui.snapshots
 
+import jr.brian.thorsm.R
+import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.games.containerLabel
 import jr.brian.thorsm.data.snapshots.CopyRequest
+import jr.brian.thorsm.data.snapshots.EXPORT_SUFFIX
+import jr.brian.thorsm.data.snapshots.ImportFile
+import jr.brian.thorsm.data.snapshots.ImportRequest
 import jr.brian.thorsm.data.snapshots.Snapshot
 import jr.brian.thorsm.data.snapshots.SnapshotsData
 import jr.brian.thorsm.data.snapshots.SnapshotsRead
@@ -61,6 +66,32 @@ sealed interface SnapshotsIntent {
     /** Runs the confirmed copy, then makes the list again (the copy added a safety snapshot). */
     data object ConfirmCopy : SnapshotsIntent
     data object DismissCopyResult : SnapshotsIntent
+
+    /** Select on a snapshot, or Export in the restore dialog: exports it to Download/SaveScript-export. */
+    data class Export(val id: String) : SnapshotsIntent
+    data object DismissExport : SnapshotsIntent
+
+    /** Import in the emulators' header: opens Import and looks for export files. */
+    data object OpenImport : SnapshotsIntent
+    data class ImportFocusFile(val path: String) : SnapshotsIntent
+
+    /** A file from Import's list: SaveScript's dry run for it. */
+    data class ImportPickFile(val path: String) : SnapshotsIntent
+
+    /**
+     * A document from the system picker: [localPath] as the root shell names it when it's in this device's storage;
+     * null (Drive, an SD card) copies [uri] into Download/SaveScript-export first.
+     */
+    data class ImportPickDocument(val uri: String, val localPath: String?) : SnapshotsIntent
+    data class ImportPickTarget(val emulator: String) : SnapshotsIntent
+    data class ImportPickProfile(val profile: String) : SnapshotsIntent
+
+    /** Import (or Start) on the review: adds the snapshot, then opens its emulator with it focused. */
+    data object ConfirmImport : SnapshotsIntent
+    data object DismissImportResult : SnapshotsIntent
+
+    /** The snapshot row [SnapshotsUiState.focusSnapshot] names has focus. */
+    data object SnapshotFocusDone : SnapshotsIntent
 }
 
 /** What the snapshot browser needs from a script ([ServicesSnapshotsSource] in the app); a test passes its own. */
@@ -93,6 +124,24 @@ interface SnapshotsSource {
 
     /** Runs [request]: SaveScript closes the target app, takes a safety snapshot and copies. */
     suspend fun copy(folder: String, request: CopyRequest): CopyRun
+
+    /** The script can export and import snapshots. */
+    val transferable: Boolean
+
+    /** Exports [snapshot] to Download/SaveScript-export. */
+    suspend fun export(folder: String, snapshot: Snapshot): ExportResult
+
+    /** The export files in Download/SaveScript-export and Download, newest first. */
+    suspend fun importFiles(): List<ImportFile>
+
+    /** Copies the picked document [uri] into Download/SaveScript-export; null when it couldn't be copied. */
+    suspend fun copyDocument(uri: String): ImportFile?
+
+    /** SaveScript's dry run of [request]: the snapshot, the apps it can go to and their profiles, or why it won't. */
+    suspend fun planImport(folder: String, request: ImportRequest): ImportPlanState
+
+    /** Runs [request]: SaveScript adds the snapshot to this device's backups. */
+    suspend fun importSnapshot(folder: String, request: ImportRequest): ImportRun
 }
 
 /**
@@ -106,7 +155,9 @@ class SnapshotsController(
     private val scope: CoroutineScope,
     started: SharingStarted = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
 ) {
-    private val browser = MutableStateFlow(SnapshotsBrowser(sharedKey = source.sharedKey, pcEmulators = source.pcEmulators))
+    private val browser = MutableStateFlow(
+        SnapshotsBrowser(sharedKey = source.sharedKey, pcEmulators = source.pcEmulators, transferable = source.transferable),
+    )
 
     val state: StateFlow<SnapshotsUiState> = combine(source.scripts, browser, ::uiState)
         .stateIn(scope, started, uiState(source.scripts.value, browser.value))
@@ -150,6 +201,139 @@ class SnapshotsController(
             SnapshotsIntent.CancelCopy -> updateCopy { it.copy(confirm = false) }
             SnapshotsIntent.ConfirmCopy -> confirmCopy()
             SnapshotsIntent.DismissCopyResult -> browser.update { it.copy(copyResult = null) }
+            else -> onTransferIntent(intent)
+        }
+    }
+
+    private fun onTransferIntent(intent: SnapshotsIntent) {
+        when (intent) {
+            is SnapshotsIntent.Export -> export(intent.id)
+            SnapshotsIntent.DismissExport -> browser.update { it.copy(exportResult = null) }
+            SnapshotsIntent.OpenImport -> openImport()
+            is SnapshotsIntent.ImportFocusFile -> browser.update { it.copy(importFocused = intent.path) }
+            is SnapshotsIntent.ImportPickFile -> if (browser.value.import?.copying == false) {
+                val files = (browser.value.import?.files as? ImportFiles.Ready)?.files.orEmpty()
+                files.firstOrNull { it.path == intent.path }?.let(::pickFile)
+            }
+            is SnapshotsIntent.ImportPickDocument -> pickDocument(intent.uri, intent.localPath)
+            is SnapshotsIntent.ImportPickTarget -> {
+                updateImport { it.pickingTarget(intent.emulator) }
+                if (browser.value.import?.plan == ImportPlanState.Loading) planImport()
+            }
+            is SnapshotsIntent.ImportPickProfile -> updateImport { it.pickingProfile(intent.profile) }
+            SnapshotsIntent.ConfirmImport -> confirmImport()
+            SnapshotsIntent.DismissImportResult -> browser.update { it.copy(importResult = null) }
+            SnapshotsIntent.SnapshotFocusDone -> browser.update { it.copy(focusSnapshot = null) }
+            else -> Unit
+        }
+    }
+
+    private fun updateImport(change: (ImportFlow) -> ImportFlow) {
+        browser.update { b -> b.import?.let { b.copy(import = change(it)) } ?: b }
+    }
+
+    /** Exports one of the selected emulator's snapshots; the restore confirmation closes. Ignored while something runs. */
+    private fun export(id: String) {
+        val asked = browser.value
+        val folder = asked.folder ?: return
+        val snapshot = asked.emulator(asked.selected)?.snapshot(id) ?: return
+        if (!current().canTransfer) return
+        browser.update { it.copy(confirm = null, exporting = snapshot, exportResult = null) }
+        scope.launch {
+            val result = try {
+                source.export(folder, snapshot)
+            } finally {
+                browser.update { it.copy(exporting = null) }
+            }
+            browser.update { it.copy(exportResult = result) }
+        }
+    }
+
+    private fun openImport() {
+        if (!current().canTransfer) return
+        browser.update { it.openingImport() }
+        scope.launch {
+            val files = source.importFiles()
+            updateImport { it.withFiles(files) }
+        }
+    }
+
+    private fun pickFile(file: ImportFile) {
+        updateImport { it.pickingFile(file) }
+        planImport()
+    }
+
+    /**
+     * A document from the system picker: in this device's storage, its dry run; elsewhere (Drive, an SD card), copied
+     * into Download/SaveScript-export first. Ignored while a copy runs.
+     */
+    private fun pickDocument(uri: String, localPath: String?) {
+        if (browser.value.import?.copying != false) return
+        if (localPath != null) {
+            if (localPath.endsWith(EXPORT_SUFFIX)) {
+                pickFile(ImportFile(localPath.substringAfterLast('/'), localPath, bytes = 0, modifiedMs = 0, inExportFolder = false))
+            } else {
+                updateImport { it.withPickError(UiText.Res(R.string.snapshots_transfer_error_bad_file)) }
+            }
+            return
+        }
+        updateImport { it.copyingDocument() }
+        scope.launch {
+            val copied = source.copyDocument(uri)
+            if (copied == null) {
+                updateImport { it.withPickError(UiText.Res(R.string.snapshots_import_copy_failed)) }
+                return@launch
+            }
+            // The copy is in the export folder now: list it with the others, then plan it.
+            val files = source.importFiles()
+            updateImport { it.withFiles(files).copy(copying = false) }
+            pickFile(copied)
+        }
+    }
+
+    /**
+     * Asks SaveScript what importing the picked file would do. When the answer picks a related app on its own (the
+     * only one it can go to), it's asked again for that app, once.
+     */
+    private fun planImport(again: Boolean = true) {
+        val folder = browser.value.folder ?: return
+        val request = browser.value.import?.planRequest() ?: return
+        scope.launch {
+            val plan = source.planImport(folder, request)
+            updateImport { it.withPlan(request, plan) }
+            if (again && browser.value.import?.needsReplan == true) {
+                updateImport { it.copy(plan = ImportPlanState.Loading) }
+                planImport(again = false)
+            }
+        }
+    }
+
+    /** Runs the import, back on the emulators; once it's in, its emulator opens with it focused. */
+    private fun confirmImport() {
+        val asked = browser.value
+        val folder = asked.folder ?: return
+        val flow = asked.import ?: return
+        val request = flow.request() ?: return
+        if (!flow.canImport || !current().canTransfer) return
+        val from = flow.result?.source?.emulator ?: flow.target.orEmpty()
+        browser.update { it.copy(import = null, importFocused = null, importing = from, importResult = null, focusBack = IMPORT_FOCUS) }
+        scope.launch {
+            val run = try {
+                source.importSnapshot(folder, request)
+            } finally {
+                browser.update { it.copy(importing = null) }
+            }
+            when (run) {
+                is ImportRun.Failed -> browser.update { it.copy(importResult = ImportResult.Failed(run.reason)) }
+                is ImportRun.Done -> {
+                    browser.update { it.copy(importResult = ImportResult.Done(run.emulator, run.snapshot)) }
+                    remake(folder, quiet = true)
+                    browser.update { b ->
+                        val opened = b.selecting(run.emulator)
+                        if (opened.emulator(run.emulator)?.snapshot(run.snapshot) == null) opened else opened.copy(focusSnapshot = run.snapshot)
+                    }
+                }
+            }
         }
     }
 
@@ -238,12 +422,15 @@ class SnapshotsController(
     private fun refresh(quiet: Boolean) {
         val folder = browser.value.folder ?: return
         if (browser.value.loading) return
+        scope.launch { remake(folder, quiet) }
+    }
+
+    /** Makes [folder]'s list again and reads it, waiting for it. */
+    private suspend fun remake(folder: String, quiet: Boolean) {
         browser.update { it.copy(loading = true, error = null) }
-        scope.launch {
-            val names = source.emulators(folder)
-            val read = source.refresh(folder, quiet)
-            browser.update { b -> if (b.folder == folder) b.copy(names = names).withData(read.data, read.error) else b }
-        }
+        val names = source.emulators(folder)
+        val read = source.refresh(folder, quiet)
+        browser.update { b -> if (b.folder == folder) b.copy(names = names).withData(read.data, read.error) else b.copy(loading = false) }
     }
 
     private fun confirmRestore() {

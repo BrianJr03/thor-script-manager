@@ -7,6 +7,9 @@ GAMES|games all|[]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.s
 RESTORE|restore|[]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' restore|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' restore > /dev/null 2>&1 &
 MOVE_PLAN|move request plan|[]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' move request plan|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' move request plan > /dev/null 2>&1 &
 MOVE|move request|[]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' move request|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' move request > /dev/null 2>&1 &
+EXPORT|export request|[]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' export request|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' export request > /dev/null 2>&1 &
+IMPORT_PLAN|import request plan|[]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' import request plan|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' import request plan > /dev/null 2>&1 &
+IMPORT|import request|[]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' import request|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' import request > /dev/null 2>&1 &
 AUTOSTART_ON|autostart on|[savescript_autostart_on.sh]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' autostart on|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' autostart on > /dev/null 2>&1 &
 AUTOSTART_OFF|autostart off|[savescript_autostart_off.sh]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' autostart off|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' autostart off > /dev/null 2>&1 &
 UNINSTALL|uninstall|[savescript_uninstall.sh]|false|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' uninstall|sh '/sdcard/Download/SaveScript/v0.1.0/savescript_ctl.sh' uninstall > /dev/null 2>&1 &

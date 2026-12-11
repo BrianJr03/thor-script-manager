@@ -32,4 +32,19 @@ object SnapshotsTags {
     fun copyFile(path: String): String = "$ROW.copy_file_$path"
 
     fun copyProfile(name: String): String = "$PREFIX.chip.copy_profile_$name"
+
+    const val IMPORT = "$BUTTON.import"
+    const val IMPORT_BACK = "$BUTTON.import_back"
+    const val IMPORT_BROWSE = "$BUTTON.import_browse"
+    const val IMPORT_START = "$BUTTON.import_start"
+    const val EXPORT_SHARE = "$BUTTON.export_share"
+
+    /** Import: a file in its list, a target app chip, a profile chip, and a game of the review. */
+    fun importFile(path: String): String = "$ROW.import_file_$path"
+
+    fun importTarget(id: String): String = "$PREFIX.chip.import_target_$id"
+
+    fun importProfile(id: String): String = "$PREFIX.chip.import_profile_$id"
+
+    fun importGame(key: String): String = "$ROW.import_game_$key"
 }

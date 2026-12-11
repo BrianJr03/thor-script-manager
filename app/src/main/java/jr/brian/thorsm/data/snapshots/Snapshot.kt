@@ -17,7 +17,10 @@ enum class SnapshotReason(val word: String) {
     PRERESTORE("prerestore"),
 
     /** The safety snapshot a copy (move) of another app's save takes of the target app first. */
-    PREMOVE("premove");
+    PREMOVE("premove"),
+
+    /** Brought in from another device's export; the original reason stays with the other device. */
+    IMPORTED("imported");
 
     companion object {
         fun of(word: String): SnapshotReason? = entries.firstOrNull { it.word == word }
@@ -57,6 +60,9 @@ data class Snapshot(
     /** The safety snapshot of a copy into this app: by its header, or by its id when the header couldn't be read. */
     val preMove: Boolean
         get() = reason == SnapshotReason.PREMOVE || (reason == null && id.endsWith(PREMOVE_SUFFIX))
+
+    /** Brought in from another device's export: by its header, or by its id (`-imported`, `-imported2`...) without one. */
+    val imported: Boolean get() = reason == SnapshotReason.IMPORTED || (reason == null && isImportedId(id))
 
     companion object {
         /** SaveScript ends a pre-restore snapshot's id with this. */

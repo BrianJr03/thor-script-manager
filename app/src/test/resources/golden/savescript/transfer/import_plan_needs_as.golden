@@ -1,0 +1,7 @@
+kind=import state=plan version=0.1.6
+file /sdcard/Download/eden_2026-12-11_070940.savescript.tar 0
+source ImportSource(emulator=eden, packageName=dev.eden.eden_emulator, snapshot=2026-12-11_070940, time=1796990980, savescriptVersion=0.1.6)
+target eden_nightly needs-as
+game 0100F2C0115B6000 null
+error needs-as (NEEDS_AS): eden isn't set up here: pick the app to add it to
+succeeded=false candidates=[eden_nightly]

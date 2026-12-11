@@ -147,4 +147,89 @@
     <string name="copy_save_failed_safety">Copy failed: %1$s. Restore the safety snapshot to undo.</string>
     <string name="copy_save_details_hint">X copies one game\'s save to another app</string>
     <string name="hint_copy_save">Copy save</string>
+
+    <!-- Export and import -->
+    <string name="hint_export">Export</string>
+    <string name="snapshots_export">Export</string>
+    <string name="snapshots_export_details_hint">Select exports it to share with another device</string>
+    <string name="snapshots_exporting">Exporting the %1$s snapshot from %2$s…</string>
+    <string name="snapshots_export_done_title">Snapshot exported</string>
+    <string name="snapshots_export_done_where">Saved in %1$s</string>
+    <string name="snapshots_export_done_next">To move it, copy it to the other device\'s Download folder, then import it there from Snapshots.</string>
+    <string name="snapshots_export_share_title">Share snapshot</string>
+    <string name="snapshots_export_share_failed">Couldn\'t share it. The file is still in %1$s.</string>
+    <string name="snapshots_export_failed">Export failed: %1$s. Nothing changed.</string>
+    <string name="snapshots_export_folder" translatable="false">Download/SaveScript-export</string>
+
+    <string name="snapshots_import">Import</string>
+    <string name="snapshots_import_title">Import a snapshot</string>
+    <string name="snapshots_import_pick_file">Pick an exported snapshot (.savescript.tar)</string>
+    <string name="snapshots_import_browse">Browse files…</string>
+    <string name="snapshots_import_scanning">Looking for exported snapshots…</string>
+    <string name="snapshots_import_no_files">No exported snapshots in Download or Download/SaveScript-export. Copy a .savescript.tar file there, or browse for one.</string>
+    <string name="snapshots_import_file_detail">%1$s · %2$s · %3$s</string>
+    <string name="snapshots_import_folder_export" translatable="false">SaveScript-export</string>
+    <string name="snapshots_import_folder_download">Download</string>
+    <string name="snapshots_import_copying">Copying the file to Download/SaveScript-export…</string>
+    <string name="snapshots_import_copy_failed">Couldn\'t copy that file to this device. Copy it to Download, then try again.</string>
+    <string name="snapshots_import_reading">Reading the file…</string>
+    <string name="snapshots_import_route">%1$s → %2$s</string>
+    <string name="snapshots_import_from">From</string>
+    <string name="snapshots_import_taken">Taken</string>
+    <string name="snapshots_import_exported_with">Exported with</string>
+    <string name="snapshots_import_savescript_version">SaveScript %1$s</string>
+    <plurals name="snapshots_import_games">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
+    <string name="snapshots_import_all_saves">All saves</string>
+    <string name="snapshots_import_into">Import into</string>
+    <string name="snapshots_import_pick_target">Pick the app it goes to.</string>
+    <string name="snapshots_import_into_profile">Into profile</string>
+    <string name="snapshots_import_pick_profile">Pick the Eden profile the saves go to.</string>
+    <string name="snapshots_import_no_target">No app on this device can take this snapshot. Install %1$s, then try again.</string>
+    <string name="snapshots_import_note">Importing adds this snapshot to the list. Your saves don\'t change until you restore it.</string>
+    <string name="snapshots_import_start">Import</string>
+    <string name="snapshots_import_panel_review">Press Start on the top screen to import.</string>
+    <string name="snapshots_import_panel_pick">Move to a file to see it here.</string>
+    <string name="snapshots_import_detail_file">File</string>
+    <string name="snapshots_import_detail_folder">Folder</string>
+    <string name="snapshots_import_detail_modified">Modified</string>
+    <string name="snapshots_import_detail_emulator">Emulator</string>
+    <string name="snapshots_importing">Importing the %1$s snapshot…</string>
+    <string name="snapshots_import_done">Imported into %1$s. Press A on it to restore it.</string>
+    <string name="snapshots_import_failed">Import failed: %1$s. Nothing changed.</string>
+
+    <string name="snapshots_badge_imported">Imported</string>
+    <string name="snapshots_reason_imported">Imported from another device</string>
+    <string name="snapshots_restore_pc_imported">This save belongs in a container on the other device. Use Copy save (X) to put it in one here.</string>
+
+    <string name="snapshots_transfer_unavailable">This SaveScript version can\'t export or import snapshots yet.</string>
+    <string name="snapshots_transfer_no_answer">SaveScript didn\'t answer. Update SaveScript, then try again.</string>
+    <string name="snapshots_transfer_needs_root">Exporting or importing a snapshot needs root access.</string>
+    <string name="snapshots_transfer_invalid">That snapshot or file name can\'t be passed to SaveScript.</string>
+    <string name="snapshots_transfer_refused">Can\'t import: %1$s</string>
+    <!-- ERROR codes of savescript_transfer.sh. Lowercase: they fill the reason in snapshots_export_failed and snapshots_import_failed. -->
+    <string name="snapshots_transfer_error_bad_args">SaveScript couldn\'t read the request, so update ThorSM and SaveScript</string>
+    <string name="snapshots_transfer_error_busy">SaveScript is busy with a backup, restore or copy, so try again in a moment</string>
+    <string name="snapshots_transfer_error_not_found">the snapshot or file isn\'t there anymore</string>
+    <string name="snapshots_transfer_error_bad_snapshot">this snapshot is a folder, not an archive, so it can\'t be exported</string>
+    <string name="snapshots_transfer_error_no_tar">this device is missing tar or gzip</string>
+    <string name="snapshots_transfer_error_no_space">there isn\'t enough free space</string>
+    <string name="snapshots_transfer_error_write_failed">the file couldn\'t be written, so check the free space and try again</string>
+    <string name="snapshots_transfer_error_bad_file">that file isn\'t a SaveScript export, or it was cut short</string>
+    <string name="snapshots_transfer_error_bad_header">that file\'s header can\'t be read, so export it again</string>
+    <string name="snapshots_transfer_error_newer_format">it was made by a newer SaveScript, so update SaveScript first</string>
+    <string name="snapshots_transfer_error_damaged">the snapshot in that file is damaged, so export it again</string>
+    <string name="snapshots_transfer_error_no_target">no emulator on this device can take it, so set up the same emulator first</string>
+    <string name="snapshots_transfer_error_needs_as">pick the app it goes to</string>
+    <string name="snapshots_transfer_error_app_mismatch">that snapshot can\'t go into this app</string>
+    <string name="snapshots_transfer_error_paths_differ">its saves aren\'t in this emulator\'s save folders on this device, so check its settings in Tools</string>
+    <string name="snapshots_transfer_error_needs_profile">pick the Eden profile first</string>
+    <string name="snapshots_transfer_error_no_profile">that emulator has no profile yet, so open it once and make one</string>
+    <string name="snapshots_transfer_error_bad_profile">that profile isn\'t on this device anymore, so pick another</string>
+    <string name="snapshots_transfer_error_profile_clash">two profiles in the snapshot have the same file</string>
+    <string name="snapshots_transfer_error_exists">that snapshot is already imported</string>
+    <!-- SaveScript's own message, for a code ThorSM doesn't know yet. -->
+    <string name="snapshots_transfer_error_other">%1$s</string>
 </resources>
