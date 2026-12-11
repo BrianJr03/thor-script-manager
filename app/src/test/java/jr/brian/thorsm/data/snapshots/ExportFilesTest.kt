@@ -2,6 +2,7 @@ package jr.brian.thorsm.data.snapshots
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -62,11 +63,17 @@ class ExportFilesTest {
             "dolphin_2026-12-09_222144-3.savescript.tar",
             ExportFiles.copyName(name, setOf(name, "dolphin_2026-12-09_222144-2.savescript.tar")),
         )
-        // Not an export by name: kept, so SaveScript says why; a taken one gets the number at the end.
-        assertEquals("save.tar-2", ExportFiles.copyName("save.tar", setOf("save.tar")))
+        // Renamed on the way (Drive, a chat app): it always ends in the suffix, so it's listed and can be imported.
+        assertEquals("save.savescript.tar", ExportFiles.copyName("save.tar", emptySet()))
+        assertEquals("save.savescript.tar", ExportFiles.copyName("save.TAR", emptySet()))
+        assertEquals("save-2.savescript.tar", ExportFiles.copyName("save.tar", setOf("save.savescript.tar")))
+        assertEquals("dolphin_x.savescript (1).savescript.tar", ExportFiles.copyName("dolphin_x.savescript (1).tar", emptySet()))
+        assertEquals("backup.savescript.tar", ExportFiles.copyName("backup", emptySet()))
+        assertEquals("notes.txt.savescript.tar", ExportFiles.copyName("notes.txt", emptySet()))
         assertEquals("evilname.savescript.tar", ExportFiles.copyName("../evil/name.savescript.tar", emptySet()))
-        assertEquals("a b.savescript.tar", ExportFiles.copyName("a\tb.savescript.tar".replace("\t", " "), emptySet()))
+        assertEquals("ab.savescript.tar", ExportFiles.copyName("a\tb.savescript.tar", emptySet()))
         assertEquals("ab.savescript.tar", ExportFiles.copyName("a\nb.savescript.tar", emptySet()))
+        listOf("save.tar", "x", "a.savescript.tar", null).forEach { assertTrue(ExportFiles.copyName(it, emptySet()).endsWith(EXPORT_SUFFIX)) }
         assertEquals("imported.savescript.tar", ExportFiles.copyName(null, emptySet()))
         assertEquals("imported.savescript.tar", ExportFiles.copyName("  ", emptySet()))
     }

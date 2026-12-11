@@ -52,19 +52,25 @@ object ExportFiles {
     }
 
     /**
-     * A file name for a copy of [displayName] (a picked document's name) among [existing] names: the name itself with
-     * `/` and control characters left out, or with `-2`, `-3`... before `.savescript.tar` (or at the end) when taken.
+     * A file name for a copy of [displayName] (a picked document's name) among [existing] names: the name with `/` and
+     * control characters left out, always ending in `.savescript.tar` (a renamed `.tar` gets it in place of `.tar`;
+     * SaveScript checks the header anyway, and only such names are listed and imported), with `-2`, `-3`... before
+     * the suffix when it's taken.
      */
     fun copyName(displayName: String?, existing: Set<String>): String {
         val clean = displayName.orEmpty().filterNot { it == '/' || it.isISOControl() }.trim().trimStart('.')
-        val name = clean.ifEmpty { "$FALLBACK_NAME$EXPORT_SUFFIX" }
-        if (name !in existing) return name
-        val stem = name.removeSuffix(EXPORT_SUFFIX)
-        val suffix = if (stem != name) EXPORT_SUFFIX else ""
-        return generateSequence(2) { it + 1 }.map { "$stem-$it$suffix" }.first { it !in existing }
+        val stem = when {
+            clean.endsWith(EXPORT_SUFFIX) -> clean.removeSuffix(EXPORT_SUFFIX)
+            clean.endsWith(TAR_SUFFIX, ignoreCase = true) -> clean.dropLast(TAR_SUFFIX.length)
+            else -> clean
+        }.trim().ifEmpty { FALLBACK_NAME }
+        return generateSequence(1) { it + 1 }
+            .map { n -> if (n == 1) "$stem$EXPORT_SUFFIX" else "$stem-$n$EXPORT_SUFFIX" }
+            .first { it !in existing }
     }
 
     private const val FALLBACK_NAME = "imported"
+    private const val TAR_SUFFIX = ".tar"
 
     /** Download as the shell, the app and root's view of internal storage name it. */
     private fun downloadPrefixes(shellDownload: String): List<String> =

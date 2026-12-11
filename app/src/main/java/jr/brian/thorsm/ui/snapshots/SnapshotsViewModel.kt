@@ -138,7 +138,7 @@ class ServicesSnapshotsSource(
 
     override suspend fun importFiles(): List<ImportFile> = repository.importFiles()
 
-    override suspend fun copyDocument(uri: String): ImportFile? = copier.copy(uri).getOrNull()
+    override suspend fun copyDocument(uri: String): ImportFile? = copier.copy(uri, services.folders.download).getOrNull()
 
     override suspend fun planImport(folder: String, request: ImportRequest): ImportPlanState {
         val read = repository.planImport(folder, request)

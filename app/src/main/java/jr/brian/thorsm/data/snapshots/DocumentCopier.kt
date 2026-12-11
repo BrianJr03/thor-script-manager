@@ -2,7 +2,6 @@ package jr.brian.thorsm.data.snapshots
 
 import android.content.Context
 import android.net.Uri
-import android.os.Environment
 import android.provider.OpenableColumns
 import dagger.hilt.android.qualifiers.ApplicationContext
 import jr.brian.thorsm.core.AppLog
@@ -25,11 +24,10 @@ class DocumentCopier @Inject constructor(
     @param:ApplicationContext private val context: Context,
     @param:IoDispatcher private val io: CoroutineDispatcher,
 ) {
-    /** The copy of [uri], or why it failed. */
-    suspend fun copy(uri: String): Result<ImportFile> = withContext(io) {
+    /** The copy of [uri] in [download] (the app's view of Download, [VersionFolders.download]), or why it failed. */
+    suspend fun copy(uri: String, download: File): Result<ImportFile> = withContext(io) {
         runCatching {
             val source = Uri.parse(uri)
-            val download = File(Environment.getExternalStorageDirectory(), DOWNLOAD_DIR)
             val dir = File(download, ExportFiles.FOLDER)
             if (!dir.isDirectory && !dir.mkdirs()) throw IOException("cannot make $dir")
             val name = ExportFiles.copyName(displayName(source), dir.list().orEmpty().toSet())
@@ -55,7 +53,6 @@ class DocumentCopier @Inject constructor(
 
     private companion object {
         const val TAG = "DocumentCopier"
-        const val DOWNLOAD_DIR = "Download"
         const val TEMP_SUFFIX = ".tmp"
     }
 }
