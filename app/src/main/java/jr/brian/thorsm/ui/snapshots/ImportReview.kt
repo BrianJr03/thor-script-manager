@@ -64,7 +64,7 @@ internal fun LazyListScope.importReviewItems(
             item(key = CHOICES) { ImportChoices(state, flow, entry, entryControl, onIntent) }
             itemsIndexed(result.games, key = { _, game -> game.key }) { index, game ->
                 val first = index == 0 && entryControl == ImportEntry.GAME
-                ImportGameRow(game, onLeaveLeft, Modifier.testTag(SnapshotsTags.importGame(game.key)).then(if (first) Modifier.focusRequester(entry.firstRow) else Modifier))
+                ImportGameRow(game, importGameName(state, flow, game), onLeaveLeft, Modifier.testTag(SnapshotsTags.importGame(game.key)).then(if (first) Modifier.focusRequester(entry.firstRow) else Modifier))
             }
             item(key = FOOTER) {
                 Text(stringResource(R.string.snapshots_import_note), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
@@ -138,13 +138,25 @@ private fun ImportChoices(
 /** A profile's name, or the first characters of its user id when it has none. */
 private fun profileLabel(profile: ImportProfile): String = profile.name ?: profile.id.take(PROFILE_ID_SHOWN)
 
-/** One game the snapshot holds, focusable so the D-pad can scroll a long list. */
+/**
+ * A game's name: the file's, else the one this device's games list gives the key (for the target app, then the one it
+ * came from), "Shared system data" for the shared key; null when none is known (the key shows).
+ */
 @Composable
-private fun ImportGameRow(game: ImportGame, onLeaveLeft: () -> Unit, modifier: Modifier = Modifier) {
+private fun importGameName(state: SnapshotsUiState, flow: ImportFlow, game: ImportGame): String? {
+    game.name?.let { return it }
+    val apps = listOfNotNull(flow.target, flow.source).mapNotNull { id -> state.emulators.firstOrNull { it.id == id } }
+    if (apps.any { it.sharedKey == game.key }) return stringResource(R.string.games_shared)
+    return apps.firstNotNullOfOrNull { it.gameNames[game.key] }
+}
+
+/** One game the snapshot holds, by [name] (its key when null), focusable so the D-pad can scroll a long list. */
+@Composable
+private fun ImportGameRow(game: ImportGame, name: String?, onLeaveLeft: () -> Unit, modifier: Modifier = Modifier) {
     BrowserRow(onActivate = {}, onFocused = {}, onLeaveLeft = onLeaveLeft, tall = false, modifier = modifier) {
         Text(
-            game.name ?: game.key,
-            style = if (game.name == null) ThorSmTheme.type.mono else ThorSmTheme.type.subtitle,
+            name ?: game.key,
+            style = if (name == null) ThorSmTheme.type.mono else ThorSmTheme.type.subtitle,
             color = ThorSmTheme.colors.textPrimary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

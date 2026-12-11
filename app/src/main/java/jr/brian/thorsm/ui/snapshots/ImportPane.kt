@@ -96,7 +96,7 @@ private fun ImportStepList(
     LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xs)) {
         item(key = HEADER) { ImportHeader(state, flow, entry, entryControl == ImportEntry.START, onIntent) }
         when (flow.step) {
-            ImportStep.FILE -> fileItems(flow, entry, onIntent, onLeaveLeft)
+            ImportStep.FILE -> fileItems(state, flow, entry, onIntent, onLeaveLeft)
             ImportStep.REVIEW -> importReviewItems(state, flow, entry, entryControl, onIntent, onLeaveLeft)
         }
         item(key = LIST_END) { Spacer(Modifier.height(ThorSmTheme.spacing.xs)) }
@@ -187,7 +187,13 @@ private fun importPrompt(state: SnapshotsUiState, flow: ImportFlow): String {
 }
 
 /** The files step: looking, none found, why a picked file can't be used, then one row per file. */
-private fun LazyListScope.fileItems(flow: ImportFlow, entry: ListEntryFocus, onIntent: (SnapshotsIntent) -> Unit, onLeaveLeft: () -> Unit) {
+private fun LazyListScope.fileItems(
+    state: SnapshotsUiState,
+    flow: ImportFlow,
+    entry: ListEntryFocus,
+    onIntent: (SnapshotsIntent) -> Unit,
+    onLeaveLeft: () -> Unit,
+) {
     if (flow.copying) item(key = COPYING) { CopyNote(stringResource(R.string.snapshots_import_copying), ThorSmTheme.colors.accent) }
     flow.pickError?.let { error -> item(key = PICK_ERROR) { CopyNote(error.resolve(), ThorSmTheme.colors.danger) } }
     when (val files = flow.files) {
@@ -197,6 +203,8 @@ private fun LazyListScope.fileItems(flow: ImportFlow, entry: ListEntryFocus, onI
             itemsIndexed(files.files, key = { _, file -> file.path }) { index, file ->
                 ImportFileRow(
                     file = file,
+                    // The app the name starts with, when this device has it (its icon needs the package).
+                    app = exportFileEmulator(file.name)?.let { id -> (state.emulators.map { it.emulator } + state.copyApps).firstOrNull { it.id == id } },
                     onPick = { onIntent(SnapshotsIntent.ImportPickFile(file.path)) },
                     onFocused = { onIntent(SnapshotsIntent.ImportFocusFile(file.path)) },
                     onLeaveLeft = onLeaveLeft,
@@ -212,11 +220,18 @@ private fun LazyListScope.fileItems(flow: ImportFlow, entry: ListEntryFocus, onI
  * Without a bottom screen a second line says where it is and when it was changed.
  */
 @Composable
-fun ImportFileRow(file: ImportFile, onPick: () -> Unit, onFocused: () -> Unit, onLeaveLeft: () -> Unit, modifier: Modifier = Modifier) {
+fun ImportFileRow(
+    file: ImportFile,
+    app: WatchedEmulator?,
+    onPick: () -> Unit,
+    onFocused: () -> Unit,
+    onLeaveLeft: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = ThorSmTheme.colors
     val twoLines = !LocalDetailsOnBottomScreen.current
     BrowserRow(onPick, onFocused, onLeaveLeft, tall = twoLines, modifier = modifier) {
-        exportFileEmulator(file.name)?.let { EmulatorIcon(WatchedEmulator(it, packageName = "", label = null)) }
+        app?.let { EmulatorIcon(it) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xxs)) {
             Text(file.name.removeSuffix(EXPORT_SUFFIX), style = ThorSmTheme.type.subtitle, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (twoLines) {

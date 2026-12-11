@@ -54,6 +54,7 @@ import jr.brian.thorsm.ui.components.GamepadHints
 import jr.brian.thorsm.ui.components.LocalFullscreen
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.ThorButton
+import jr.brian.thorsm.ui.focus.focusWhenShown
 import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -147,13 +148,17 @@ private fun EmulatorsList(
     // Focus starts on Close, and moves to the first emulator once there is one, unless the user moved on or it's
     // going back to one.
     ListEntryFocusEffect(entry, hasRows = emulators.isNotEmpty(), logTag = TAG, active = state.focusBack == null)
-    LaunchedEffect(state.focusBack) {
+    LaunchedEffect(state.focusBack, state.canTransfer) {
         val back = state.focusBack ?: return@LaunchedEffect
         val index = emulators.indexOfFirst { it.id == back }
         if (back == IMPORT_FOCUS) {
             listState.scrollToItem(0)
-            withFrameNanos { }
-            importButton.requestFocusOrLog(TAG) { "the Import button" }
+            // Import waits (disabled) while the import runs: Close holds focus until it's back.
+            if (!state.canTransfer) {
+                entry.waiting.focusWhenShown(TAG) { "Close, while Import waits" }
+                return@LaunchedEffect
+            }
+            importButton.focusWhenShown(TAG) { "the Import button" }
         } else if (index >= 0) {
             listState.scrollToItem((index + ROWS_START - ROW_CONTEXT).coerceAtLeast(0))
             withFrameNanos { }
