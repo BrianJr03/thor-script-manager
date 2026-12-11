@@ -1,5 +1,6 @@
 package jr.brian.thorsm.golden
 
+import jr.brian.thorsm.data.snapshots.CopyFileAction
 import jr.brian.thorsm.data.snapshots.CopyPlan
 import jr.brian.thorsm.data.snapshots.CopyPlanParser
 import jr.brian.thorsm.data.snapshots.CopyRequest
@@ -21,7 +22,7 @@ class SaveScriptMoveGoldenTest {
 
     @Test
     fun `every move file reads the same as last time`() {
-        listOf("plan_gta4", "plan_profile_mismatch", "plan_balatro_cloud", "containers", "refused", "done", "failed").forEach { name ->
+        listOf("plan_gta4", "plan_profile_mismatch", "plan_balatro_cloud", "containers", "refused", "done", "failed", "plan_same").forEach { name ->
             Golden.check("$DIR/$name.golden", describe(parse(name)))
         }
     }
@@ -37,6 +38,17 @@ class SaveScriptMoveGoldenTest {
         assertEquals(4135L, plan.bytes)
         assertEquals(listOf("0F74F4C4/ControlMap.dat"), plan.kept.map { it.path })
         assertEquals(1, plan.containers.count { it.hasGame })
+    }
+
+    @Test
+    fun `a same file is never target newer, an overwrite with a newer target is`() {
+        val files = parse("plan_same").files.associateBy { it.path }
+        // From the Thor: same bytes, the target's time newer only because an earlier copy touched it.
+        val same = files.getValue("0F74F4C4/SGTA412")
+        assertEquals(CopyFileAction.SAME, same.action)
+        assertFalse(same.targetNewer)
+        assertTrue(files.getValue("0F74F4C4/SGTA400").targetNewer)
+        assertFalse(files.getValue("0F74F4C4/ProfileSettings").targetNewer)
     }
 
     @Test

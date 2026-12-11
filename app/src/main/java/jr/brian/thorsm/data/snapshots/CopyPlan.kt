@@ -81,7 +81,10 @@ data class CopyFile(
     val action: CopyFileAction,
     val bytes: Long,
     val mtime: Long,
-    /** The target's copy was changed after the one in the snapshot: copying would put an older save over it. */
+    /**
+     * The target's copy was changed after the one in the snapshot, so copying would put an older save over it. Only for
+     * an [CopyFileAction.OVERWRITE]: a [CopyFileAction.SAME] file has the same bytes whatever its time says.
+     */
     val targetNewer: Boolean = false,
     val targetBytes: Long? = null,
     val targetMtime: Long? = null,
@@ -227,7 +230,8 @@ object CopyPlanParser {
                 action = action,
                 bytes = r[3].toLongOrNull() ?: 0,
                 mtime = r[4].toLongOrNull() ?: 0,
-                targetNewer = r[7] == "dst",
+                // A same file has the same bytes; a newer time on the target's copy doesn't matter then.
+                targetNewer = action == CopyFileAction.OVERWRITE && r[7] == "dst",
                 targetBytes = r[5].toLongOrNull(),
                 targetMtime = r[6].toLongOrNull(),
             )

@@ -107,15 +107,17 @@ private fun CopyWarnings(plan: CopyPlan, profile: String?, onIntent: (SnapshotsI
 @Composable
 fun CopyFileRow(file: CopyFile, onLeaveLeft: () -> Unit, modifier: Modifier = Modifier) {
     val colors = ThorSmTheme.colors
-    BrowserRow(onActivate = {}, onFocused = {}, onLeaveLeft = onLeaveLeft, tall = file.targetNewer, modifier = modifier) {
+    // Same bytes in the target: never "Target newer", whatever the times say.
+    val targetNewer = file.targetNewer && file.action == CopyFileAction.OVERWRITE
+    BrowserRow(onActivate = {}, onFocused = {}, onLeaveLeft = onLeaveLeft, tall = targetNewer, modifier = modifier) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xxs)) {
             Text(file.path, style = ThorSmTheme.type.subtitle, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (file.targetNewer) Text(stringResource(R.string.copy_save_target_newer_note), style = ThorSmTheme.type.caption, color = colors.danger)
+            if (targetNewer) Text(stringResource(R.string.copy_save_target_newer_note), style = ThorSmTheme.type.caption, color = colors.danger)
         }
         when {
-            file.targetNewer -> StatusPill(stringResource(R.string.copy_save_target_newer), colors.danger)
-            file.action == CopyFileAction.NEW -> StatusPill(stringResource(R.string.copy_save_new), colors.success)
             file.action == CopyFileAction.SAME -> StatusPill(stringResource(R.string.copy_save_same), colors.textSecondary)
+            file.action == CopyFileAction.NEW -> StatusPill(stringResource(R.string.copy_save_new), colors.success)
+            targetNewer -> StatusPill(stringResource(R.string.copy_save_target_newer), colors.danger)
             else -> StatusPill(stringResource(R.string.copy_save_overwrite), colors.warning)
         }
         Text(formatBytes(file.bytes), style = ThorSmTheme.type.label, color = colors.textSecondary)
@@ -123,11 +125,13 @@ fun CopyFileRow(file: CopyFile, onLeaveLeft: () -> Unit, modifier: Modifier = Mo
     }
 }
 
-/** "3 files · 1.5 MB", with what the copy leaves alone in the target after it. */
+/** "6 files · 1.5 MB · 4 already the same", with what the copy leaves alone in the target after it. */
 @Composable
 private fun CopySummary(plan: CopyPlan) {
     val count = plan.files.size
-    val files = pluralStringResource(R.plurals.copy_save_summary, count, count, formatBytes(plan.bytes))
+    val same = plan.files.count { it.action == CopyFileAction.SAME }
+    val total = pluralStringResource(R.plurals.copy_save_summary, count, count, formatBytes(plan.bytes))
+    val files = if (same == 0) total else pluralStringResource(R.plurals.copy_save_summary_same, same, total, same)
     val kept = plan.kept.map { it.path.substringAfterLast('/') }.distinct()
     val text = if (kept.isEmpty()) files else stringResource(R.string.copy_save_keeps, files, kept.joinToString())
     Text(text, style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
@@ -221,6 +225,7 @@ internal object PreviewCopy {
             CopyFile("0F74F4C4/SGTA401", CopyFileAction.NEW, 524_288, NOW_S - 24 * DAY_S),
             CopyFile("0F74F4C4/SGTA402", CopyFileAction.OVERWRITE, 524_288, NOW_S - 24 * DAY_S),
             CopyFile("0F74F4C4/SGTA403", CopyFileAction.OVERWRITE, 509_952, NOW_S - 8 * DAY_S, targetNewer = true),
+            CopyFile("0F74F4C4/SGTA412", CopyFileAction.SAME, 1_982_878, NOW_S - 30 * DAY_S),
         ),
         warnings = listOf(
             CopyWarning.ProfileMismatch("0F74F4C4", listOf("638303EC", "C8D2A1F0")),

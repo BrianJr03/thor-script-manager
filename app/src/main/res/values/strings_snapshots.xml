@@ -127,6 +127,10 @@
         <item quantity="one">%1$d file · %2$s</item>
         <item quantity="other">%1$d files · %2$s</item>
     </plurals>
+    <plurals name="copy_save_summary_same">
+        <item quantity="one">%1$s · %2$d already the same</item>
+        <item quantity="other">%1$s · %2$d already the same</item>
+    </plurals>
     <string name="copy_save_keeps">%1$s · keeps %2$s</string>
     <string name="copy_save_confirm_title">Copy %1$s\'s save to %2$s?</string>
     <string name="copy_save_confirm_closes">%1$s is closed first.</string>
