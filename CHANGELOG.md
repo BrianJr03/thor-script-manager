@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- SaveScript: export a snapshot to share it, and import one from another device in Snapshots (needs a SaveScript version with export and import).
+- SaveScript: in Snapshots, export a snapshot to a file and import it on another device (needs SaveScript 0.1.6 or later).
 
 ### Fixed
 - The app update dialog shows the whole release notes, and they scroll (right stick too), like a script update.
