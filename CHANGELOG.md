@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-11
+
 ### Added
 - SaveScript: pick which PC games' saves are backed up (GameHub Lite and GameNative), grouped by container (needs SaveScript 0.1.5 or later).
 - SaveScript: PC games show their real names when the apps' own files have them, and GameNative Steam containers say which game they hold.
