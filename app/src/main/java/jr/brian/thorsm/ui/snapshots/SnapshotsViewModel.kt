@@ -17,10 +17,15 @@ import jr.brian.thorsm.data.apps.AppLabels
 import jr.brian.thorsm.data.games.containerLabel
 import jr.brian.thorsm.data.snapshots.CopyRequest
 import jr.brian.thorsm.data.snapshots.CopyState
+import jr.brian.thorsm.data.snapshots.ExportRequest
+import jr.brian.thorsm.data.snapshots.ImportFile
+import jr.brian.thorsm.data.snapshots.ImportRequest
 import jr.brian.thorsm.data.snapshots.Snapshot
 import jr.brian.thorsm.data.snapshots.SnapshotsData
 import jr.brian.thorsm.data.snapshots.SnapshotsRead
 import jr.brian.thorsm.data.snapshots.SnapshotsRepository
+import jr.brian.thorsm.data.snapshots.TransferResult
+import jr.brian.thorsm.data.snapshots.TransferState
 import jr.brian.thorsm.ui.tools.GameRow
 import jr.brian.thorsm.ui.tools.WatchedEmulator
 import jr.brian.thorsm.ui.tools.containerNames
@@ -117,6 +122,37 @@ class ServicesSnapshotsSource(
             CopyRun.Failed(reason, safetyTaken = plan.preSnapshot != null)
         }
     }
+
+    override val transferable: Boolean = repository.canTransfer
+
+    override suspend fun export(folder: String, snapshot: Snapshot): ExportResult {
+        val read = repository.export(folder, ExportRequest(snapshot.emulator, snapshot.id))
+        val result = read.result ?: return ExportResult.Failed(read.error ?: UiText.Res(R.string.snapshots_transfer_no_answer))
+        val file = result.file
+        if (!result.succeeded || file == null) return ExportResult.Failed(failureOf(result))
+        return ExportResult.Done(file.path, file.bytes, repository.exportedFile(file.path))
+    }
+
+    override suspend fun importFiles(): List<ImportFile> = repository.importFiles()
+
+    override suspend fun planImport(folder: String, request: ImportRequest): ImportPlanState {
+        val read = repository.planImport(folder, request)
+        val result = read.result ?: return ImportPlanState.Failed(read.error ?: UiText.Res(R.string.snapshots_transfer_no_answer))
+        // A failure without a reason can't be offered as a plan.
+        if (result.state == TransferState.FAILED && result.error == null) return ImportPlanState.Failed(failureOf(result))
+        return ImportPlanState.Ready(result)
+    }
+
+    override suspend fun importSnapshot(folder: String, request: ImportRequest): ImportRun {
+        val read = repository.importSnapshot(folder, request)
+        val result = read.result ?: return ImportRun.Failed(read.error ?: UiText.Res(R.string.snapshots_transfer_no_answer))
+        val added = result.imported
+        return if (result.succeeded && added != null) ImportRun.Done(added.emulator, added.id) else ImportRun.Failed(failureOf(result))
+    }
+
+    /** Why [result] didn't go through: its error's reason, else that SaveScript didn't say. */
+    private fun failureOf(result: TransferResult): UiText =
+        result.error?.let(::transferReason) ?: UiText.Res(R.string.snapshots_transfer_no_answer)
 
     /** [emulator]'s games in [folder]'s games list, to name its containers the way the games picker does. */
     private suspend fun gameRows(folder: String, emulator: String): List<GameRow> {

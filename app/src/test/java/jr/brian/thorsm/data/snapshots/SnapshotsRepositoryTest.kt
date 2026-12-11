@@ -141,6 +141,35 @@ class SnapshotsRepositoryTest {
         assertNull(scripts.state.value.busy)
     }
 
+    @Test
+    fun `an import's dry run writes the request, runs quietly and reads only a fresh answer`() = withRepository { repository, root, scripts ->
+        root.finishAll()
+        val path = "/sdcard/Download/Sent files/dolphin_2026-12-09_222144.savescript.tar"
+        val answer = "TRANSFER\t%d\t0.1.6\timport\tplan\nSRC\tdolphin\torg.dolphinemu.dolphinemu\t2026-12-09_222144\t1796872904\t0.1.6\nTARGET\tdolphin\tok\n"
+        val now = System.currentTimeMillis() / 1_000
+        File(dir, TRANSFER).writeText(answer.format(now))
+        val read = repository.planImport(VERSION, ImportRequest(path, target = "dolphin_mmj"))
+        assertEquals("FILE\t$path\nAS\tdolphin_mmj\n", File(dir, "savescript_import_request.txt").readText())
+        assertEquals(listOf(line("import request plan")), root.commands)
+        assertNull(read.error)
+        assertEquals("dolphin", read.result?.candidates?.single()?.emulator)
+        assertNull(scripts.state.value.lastOutcome)
+
+        // Left from an earlier run: no answer.
+        File(dir, TRANSFER).writeText(answer.format(now - 3_600))
+        val stale = repository.planImport(VERSION, ImportRequest(path))
+        assertNull(stale.result)
+        assertEquals(UiText.Res(R.string.snapshots_transfer_no_answer), stale.error)
+    }
+
+    @Test
+    fun `a request the files can't carry never reaches the root shell`() = withRepository { repository, root, _ ->
+        assertEquals(UiText.Res(R.string.snapshots_transfer_invalid), repository.planImport(VERSION, ImportRequest("/sdcard/x.zip")).error)
+        assertEquals(UiText.Res(R.string.snapshots_transfer_invalid), repository.export(VERSION, ExportRequest("dolphin", "x'y")).error)
+        assertTrue(root.commands.isEmpty())
+        assertTrue(repository.canTransfer)
+    }
+
     private fun meta(emulator: String, id: String, body: String) {
         File(dest, emulator).mkdirs()
         File(dest, "$emulator/$id.meta").writeText("id=$id\nemu=$emulator\n${body}manifest:\n1\t1\t-\t-\t-\t-\tx\n")
@@ -185,6 +214,7 @@ class SnapshotsRepositoryTest {
     private companion object {
         const val VERSION = "v0.1.4"
         const val LIST = "savescript_list.txt"
+        const val TRANSFER = "savescript_transfer.txt"
         const val RUNS = 3
         const val TIMEOUT_MS = 5_000L
     }

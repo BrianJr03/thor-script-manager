@@ -16,6 +16,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -79,7 +81,7 @@ fun EmulatorSnapshotsRow(
 /**
  * One snapshot: when it was taken, its badges and its size. With [twoLines] (no bottom screen for the details) a
  * second line says how many files, the emulator's version and the games. A or a tap asks to restore it; X copies one
- * of its games' save to another app ([onCopy], PC apps only).
+ * of its games' save to another app ([onCopy], PC apps only); Select exports it ([onExport]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -92,10 +94,13 @@ fun SnapshotRow(
     onLeaveLeft: () -> Unit,
     modifier: Modifier = Modifier,
     onCopy: (() -> Unit)? = null,
+    onExport: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
-    val actions = onCopy?.let { Modifier.gamepadActions(onX = it) } ?: Modifier
+    val actions = (if (onCopy != null || onExport != null) Modifier.gamepadActions(onX = onCopy, onSelect = onExport) else Modifier)
+        .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
     BrowserRow(onRestore, onFocused, onLeaveLeft, tall = twoLines, modifier.then(actions)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             FlowRow(
@@ -157,11 +162,15 @@ internal fun BrowserRow(
     )
 }
 
-/** Pre-restore, Pre-move, Close, Interval and States, the ones that apply. A manual snapshot has no reason badge. */
+/**
+ * Imported, Pre-restore, Pre-move, Close, Interval and States, the ones that apply. A manual snapshot has no reason
+ * badge; an imported one shows Imported in its place (its reason was the other device's).
+ */
 @Composable
 fun SnapshotBadges(snapshot: Snapshot, modifier: Modifier = Modifier) {
     val colors = ThorSmTheme.colors
     val reason = when {
+        snapshot.imported -> R.string.snapshots_badge_imported to colors.accent
         snapshot.preRestore -> R.string.snapshots_badge_prerestore to colors.warning
         snapshot.preMove -> R.string.snapshots_badge_premove to colors.warning
         snapshot.reason == SnapshotReason.CLOSE -> R.string.snapshots_badge_close to colors.textSecondary
@@ -222,6 +231,10 @@ internal object PreviewSnapshots {
         Snapshot("dolphin", "2026-12-08_190210", NOW_S - DAY_S, 2_996_896, 12, "2609b", states = true, SnapshotReason.CLOSE, SnapshotGames.Chosen(listOf("RMCE"))),
         Snapshot("dolphin", "2026-12-07_181502", NOW_S - 2 * DAY_S, 3_046_120, 14, null, states = false, SnapshotReason.INTERVAL, SnapshotGames.Chosen(listOf("SMNE", "W3FE"))),
         Snapshot("dolphin", "2026-12-01_120000", NOW_S - 8 * DAY_S, 2_048, 2, null, states = false),
+        Snapshot(
+            "dolphin", "2026-11-28_201000-imported", NOW_S - 11 * DAY_S, 1_536_000, 6, "2603", states = true, SnapshotReason.IMPORTED,
+            SnapshotGames.Chosen(listOf("RMCE")),
+        ),
     )
 
     val emulator = SnapshotEmulator(

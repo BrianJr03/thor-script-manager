@@ -101,7 +101,9 @@ fun SnapshotsPane(
     ) {
         val listModifier = Modifier.weight(1f).fillMaxWidth()
         val copy = state.copy
+        val import = state.import
         when {
+            import != null -> ImportPane(state, import, onIntent, onLeaveLeft, listModifier)
             selected == null -> EmulatorsList(state, scriptName, onIntent, onLeaveLeft, listModifier)
             copy != null -> CopySavePane(state, copy, onIntent, onLeaveLeft, listModifier)
             // Its own list per emulator, so it starts at the top with the newest snapshot focused.
@@ -109,7 +111,7 @@ fun SnapshotsPane(
                 SnapshotsList(state, selected, scriptName, onIntent, onLeaveLeft, listModifier)
             }
         }
-        if (copy == null) GamepadHints(paneHints(selected != null, copies = state.selectedIsPc))
+        if (copy == null && import == null) GamepadHints(paneHints(selected != null, copies = state.selectedIsPc, exports = state.transferable))
     }
     val confirm = state.confirm
     if (selected != null && confirm != null) {
@@ -117,8 +119,15 @@ fun SnapshotsPane(
             selected, confirm,
             onConfirm = { onIntent(SnapshotsIntent.ConfirmRestore) },
             onCancel = { onIntent(SnapshotsIntent.CancelRestore) },
+            onExport = if (state.transferable) {
+                { onIntent(SnapshotsIntent.Export(confirm.id)) }
+            } else {
+                null
+            },
         )
     }
+    val exported = state.exportResult
+    if (exported is ExportResult.Done) ExportDoneDialog(exported, onClose = { onIntent(SnapshotsIntent.DismissExport) })
 }
 
 /** The emulators step: a header, the notes, then one row per emulator. Focus starts on the first one. */
@@ -133,6 +142,7 @@ private fun EmulatorsList(
     val listState = rememberLazyListState()
     val entry = rememberListEntryFocus()
     val requesters = remember { mutableMapOf<String, FocusRequester>() }
+    val importButton = remember { FocusRequester() }
     val emulators = state.emulators
     // Focus starts on Close, and moves to the first emulator once there is one, unless the user moved on or it's
     // going back to one.
@@ -140,7 +150,11 @@ private fun EmulatorsList(
     LaunchedEffect(state.focusBack) {
         val back = state.focusBack ?: return@LaunchedEffect
         val index = emulators.indexOfFirst { it.id == back }
-        if (index >= 0) {
+        if (back == IMPORT_FOCUS) {
+            listState.scrollToItem(0)
+            withFrameNanos { }
+            importButton.requestFocusOrLog(TAG) { "the Import button" }
+        } else if (index >= 0) {
             listState.scrollToItem((index + ROWS_START - ROW_CONTEXT).coerceAtLeast(0))
             withFrameNanos { }
             requesters.getValue(back).requestFocusOrLog(TAG) { "the emulator row $back" }
@@ -159,6 +173,7 @@ private fun EmulatorsList(
                 onClose = { onIntent(SnapshotsIntent.Close) },
                 closeButton = entry,
                 closeTag = SnapshotsTags.CLOSE,
+                importButton = importButton,
             )
         }
         item(key = NOTES) { SnapshotsNotes(state, scriptName, onIntent) }
@@ -191,7 +206,18 @@ private fun SnapshotsList(
 ) {
     val twoLines = !LocalDetailsOnBottomScreen.current
     val entry = rememberListEntryFocus()
-    ListEntryFocusEffect(entry, hasRows = emulator.snapshots.isNotEmpty(), logTag = TAG)
+    val rowRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    ListEntryFocusEffect(entry, hasRows = emulator.snapshots.isNotEmpty(), logTag = TAG, active = state.focusSnapshot == null)
+    LaunchedEffect(state.focusSnapshot) {
+        val id = state.focusSnapshot ?: return@LaunchedEffect
+        val index = emulator.snapshots.indexOfFirst { it.id == id }
+        if (index >= 0) {
+            listState.scrollToItem((index + ROWS_START - ROW_CONTEXT).coerceAtLeast(0))
+            withFrameNanos { }
+            rowRequesters.getValue(id).requestFocusOrLog(TAG) { "the imported snapshot $id" }
+        }
+        onIntent(SnapshotsIntent.SnapshotFocusDone)
+    }
     LazyColumn(state = listState, modifier = modifier, verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xs)) {
         item(key = HEADER) {
             PaneHeader(
@@ -221,6 +247,12 @@ private fun SnapshotsList(
                 } else {
                     null
                 },
+                onExport = if (state.transferable) {
+                    { onIntent(SnapshotsIntent.Export(snapshot.id)) }
+                } else {
+                    null
+                },
+                focusRequester = rowRequesters.getOrPut(snapshot.id) { FocusRequester() },
             )
         }
         item(key = LIST_END) { Spacer(Modifier.height(ThorSmTheme.spacing.xs)) }
@@ -251,6 +283,7 @@ private fun PaneHeader(
     onClose: () -> Unit,
     closeButton: ListEntryFocus,
     closeTag: String,
+    importButton: FocusRequester? = null,
 ) {
     val spacing = ThorSmTheme.spacing
     Column(Modifier.fillMaxWidth().padding(bottom = spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
@@ -262,6 +295,13 @@ private fun PaneHeader(
                 kind = ButtonKind.Primary,
                 enabled = !state.loading && !state.busy && !state.rootMissing,
             )
+            importButton?.let {
+                ThorButton(
+                    stringResource(R.string.snapshots_import), { onIntent(SnapshotsIntent.OpenImport) }, Modifier.testTag(SnapshotsTags.IMPORT),
+                    enabled = state.canTransfer,
+                    focusRequester = it,
+                )
+            }
         }
     }
 }
@@ -277,6 +317,7 @@ private fun SnapshotsNotes(state: SnapshotsUiState, scriptName: String, onIntent
     val announced = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     Column(Modifier.fillMaxWidth().padding(bottom = ThorSmTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
         state.restoring?.let { RestoringNote(state, it.emulator, takenAt(it)) }
+        TransferNote(state, onIntent)
         CopyResultNote(state.copying, state.copyResult)
         state.outcome?.let { OutcomeBanner(it, appNames = emptyMap(), onDismiss = { onIntent(SnapshotsIntent.DismissOutcome) }) }
         if (state.loading) {
@@ -285,6 +326,9 @@ private fun SnapshotsNotes(state: SnapshotsUiState, scriptName: String, onIntent
         }
         state.error?.let { Text(it.resolve(), style = body, color = colors.danger, modifier = announced) }
         if (state.rootMissing) Text(stringResource(R.string.snapshots_restore_needs_root), style = body, color = colors.warning)
+        if (state.available && state.listed && !state.transferable) {
+            Text(stringResource(R.string.snapshots_transfer_unavailable), style = body, color = colors.textSecondary)
+        }
         if (!state.loading && state.emulators.isEmpty() && state.error == null) {
             val empty = if (state.listed) stringResource(R.string.snapshots_empty, scriptName) else stringResource(R.string.snapshots_no_list)
             Text(empty, style = body, color = colors.textSecondary)
@@ -304,13 +348,15 @@ private fun RestoringNote(state: SnapshotsUiState, emulatorId: String, taken: St
 }
 
 /**
- * A opens an emulator or asks to restore a snapshot, X copies a save ([copies]: a PC app's snapshots), B goes back,
+ * A opens an emulator or asks to restore a snapshot, X copies a save ([copies]: a PC app's snapshots), Select exports
+ * one ([exports]), B goes back,
  * L1/R1 change section, Y is full screen.
  */
 @Composable
-private fun paneHints(snapshots: Boolean, copies: Boolean): List<GamepadHint> = listOfNotNull(
+private fun paneHints(snapshots: Boolean, copies: Boolean, exports: Boolean): List<GamepadHint> = listOfNotNull(
     GamepadHint(stringResource(R.string.glyph_a), stringResource(if (snapshots) R.string.hint_restore else R.string.hint_select)),
     if (snapshots && copies) GamepadHint(stringResource(R.string.glyph_x), stringResource(R.string.hint_copy_save)) else null,
+    if (snapshots && exports) GamepadHint(stringResource(R.string.glyph_select), stringResource(R.string.hint_export)) else null,
     GamepadHint(stringResource(R.string.glyph_b), stringResource(R.string.hint_back)),
     GamepadHint(stringResource(R.string.glyph_shoulders), stringResource(R.string.hint_section)),
     GamepadHint(

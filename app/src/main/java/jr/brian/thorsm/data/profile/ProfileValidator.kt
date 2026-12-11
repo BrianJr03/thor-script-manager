@@ -96,6 +96,13 @@ object ProfileValidator {
             if (it.moveRequestFile != null && it.moveRequestFile !in profile.userFiles) add("${profile.id}: move request file is not a user file")
             if (it.movePlanCommandId != null && profile.movePlanCommand(it) == null) add("${profile.id}: move plan command '${it.movePlanCommandId}' is not a list command with an output file")
             if (it.moveCommandId != null && profile.moveCommand(it) == null) add("${profile.id}: move command '${it.moveCommandId}' is not a restore command")
+            listOfNotNull(it.exportRequestFile, it.importRequestFile).forEach { file ->
+                name("transfer request file", file)
+                if (file !in profile.userFiles) add("${profile.id}: transfer request file $file is not a user file")
+            }
+            if (it.exportCommandId != null && profile.exportCommand(it) == null) add("${profile.id}: export command '${it.exportCommandId}' is not a restore command")
+            if (it.importPlanCommandId != null && profile.importPlanCommand(it) == null) add("${profile.id}: import plan command '${it.importPlanCommandId}' is not a list command with an output file")
+            if (it.importCommandId != null && profile.importCommand(it) == null) add("${profile.id}: import command '${it.importCommandId}' is not a restore command")
         }
         profile.variants.forEach { name("variant", it.key) }
         val hasPlaceholder = ScriptProfile.VARIANT_PLACEHOLDER in profile.assetPattern

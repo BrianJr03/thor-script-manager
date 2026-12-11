@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
+import jr.brian.thorsm.data.snapshots.ImportFile
 import jr.brian.thorsm.data.snapshots.Snapshot
 import jr.brian.thorsm.data.snapshots.SnapshotReason
 import jr.brian.thorsm.ui.components.InfoCard
@@ -41,6 +42,12 @@ fun SnapshotsPanel(state: SnapshotsPanelState, modifier: Modifier = Modifier) {
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
+        val import = state.import
+        if (import != null) {
+            Text(stringResource(R.string.snapshots_import_title), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
+            ImportPanelBody(import, details)
+            return@Column
+        }
         PanelTitle(state)
         val focused = state.focused
         when {
@@ -48,7 +55,11 @@ fun SnapshotsPanel(state: SnapshotsPanelState, modifier: Modifier = Modifier) {
             state.step == SnapshotsStep.EMULATORS -> EmulatorSummary(emulator, details)
             focused == null -> PanelNote(stringResource(R.string.snapshots_panel_empty))
             else -> {
-                SnapshotDetails(emulator, focused, details, copyable = state.copyable && CopyFlow.start(emulator, focused.id) != null)
+                SnapshotDetails(
+                    emulator, focused, details,
+                    copyable = state.copyable && CopyFlow.start(emulator, focused.id) != null,
+                    exportable = state.exportable,
+                )
                 Text(stringResource(R.string.snapshots_panel_hint), style = ThorSmTheme.type.body, color = colors.textSecondary)
             }
         }
@@ -91,7 +102,13 @@ fun EmulatorSummary(emulator: SnapshotEmulator, modifier: Modifier = Modifier) {
 
 /** One snapshot's details: when and why it was taken, its size, files, the emulator's version, states, games and id. */
 @Composable
-fun SnapshotDetails(emulator: SnapshotEmulator, snapshot: Snapshot, modifier: Modifier = Modifier, copyable: Boolean = false) {
+fun SnapshotDetails(
+    emulator: SnapshotEmulator,
+    snapshot: Snapshot,
+    modifier: Modifier = Modifier,
+    copyable: Boolean = false,
+    exportable: Boolean = false,
+) {
     val colors = ThorSmTheme.colors
     InfoCard(modifier) {
         Text(takenAt(snapshot), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
@@ -107,6 +124,36 @@ fun SnapshotDetails(emulator: SnapshotEmulator, snapshot: Snapshot, modifier: Mo
         InfoRow(stringResource(R.string.snapshots_detail_games), contentsText(emulator, snapshot))
         InfoRow(stringResource(R.string.games_detail_key), snapshot.id, valueStyle = ThorSmTheme.type.mono, valueColor = colors.textSecondary)
         if (copyable) Text(stringResource(R.string.copy_save_details_hint), style = ThorSmTheme.type.caption, color = colors.textSecondary)
+        if (exportable) Text(stringResource(R.string.snapshots_export_details_hint), style = ThorSmTheme.type.caption, color = colors.textSecondary)
+    }
+}
+
+/** Import on the bottom screen: the focused file's details, or on the review what Import does and how to start it. */
+@Composable
+private fun ImportPanelBody(panel: ImportPanel, modifier: Modifier = Modifier) {
+    when (panel) {
+        ImportPanel.Reviewing -> {
+            PanelNote(stringResource(R.string.snapshots_import_note))
+            PanelNote(stringResource(R.string.snapshots_import_panel_review))
+        }
+        is ImportPanel.FileFocused -> panel.file?.let { ImportFileDetails(it, modifier) } ?: PanelNote(stringResource(R.string.snapshots_import_panel_pick))
+    }
+}
+
+/** An export file's name, folder, size, date and the emulator its name starts with. */
+@Composable
+fun ImportFileDetails(file: ImportFile, modifier: Modifier = Modifier) {
+    val colors = ThorSmTheme.colors
+    InfoCard(modifier, focusable = false) {
+        InfoRow(stringResource(R.string.snapshots_import_detail_file), file.name, valueStyle = ThorSmTheme.type.mono)
+        InfoRow(stringResource(R.string.snapshots_import_detail_folder), importFolderName(file))
+        InfoRow(stringResource(R.string.games_detail_size), formatBytes(file.bytes))
+        InfoRow(stringResource(R.string.snapshots_import_detail_modified), importFileDate(file))
+        InfoRow(
+            stringResource(R.string.snapshots_import_detail_emulator),
+            exportFileEmulator(file.name) ?: stringResource(R.string.value_unknown),
+            valueColor = colors.textSecondary,
+        )
     }
 }
 
@@ -115,6 +162,7 @@ fun SnapshotDetails(emulator: SnapshotEmulator, snapshot: Snapshot, modifier: Mo
 private fun reasonText(emulator: SnapshotEmulator, snapshot: Snapshot): String {
     val name = emulatorName(emulator.emulator)
     return when {
+        snapshot.imported -> stringResource(R.string.snapshots_reason_imported)
         snapshot.preRestore -> stringResource(R.string.snapshots_reason_prerestore)
         snapshot.preMove -> stringResource(R.string.snapshots_reason_premove)
         snapshot.reason == SnapshotReason.MANUAL -> stringResource(R.string.snapshots_reason_manual)
@@ -150,4 +198,26 @@ private fun SnapshotsPanelPickPreview() {
 @Composable
 private fun SnapshotDetailsPreRestorePreview() {
     PreviewSurface { SnapshotDetails(PreviewSnapshots.emulator, PreviewSnapshots.snapshots[0]) }
+}
+
+@BottomScreenPreviews
+@Composable
+private fun SnapshotsPanelImportFilePreview() {
+    PreviewSurface {
+        SnapshotsPanel(
+            SnapshotsPanelState(SnapshotsStep.EMULATORS, emulator = null, focused = null, import = ImportPanel.FileFocused(PreviewImport.files.first())),
+        )
+    }
+}
+
+@BottomScreenPreviews
+@Composable
+private fun SnapshotsPanelImportReviewPreview() {
+    PreviewSurface { SnapshotsPanel(SnapshotsPanelState(SnapshotsStep.EMULATORS, emulator = null, focused = null, import = ImportPanel.Reviewing)) }
+}
+
+@ThemePreviews
+@Composable
+private fun SnapshotDetailsImportedPreview() {
+    PreviewSurface { SnapshotDetails(PreviewSnapshots.emulator, PreviewSnapshots.snapshots.last(), exportable = true) }
 }
