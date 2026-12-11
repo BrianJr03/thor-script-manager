@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.profile.AynRamScriptCommands
@@ -20,6 +21,7 @@ import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.profile.SaveScriptCommands
 import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
+import jr.brian.thorsm.domain.CommandEstimate
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.DialogAction
 import jr.brian.thorsm.ui.components.ThorButton
@@ -69,6 +71,13 @@ private fun kindLabel(command: ScriptCommandSpec): Int = when (command.kind) {
         false -> R.string.command_kind_turn_off
         null -> R.string.command_kind_toggle
     }
+}
+
+/** "About 45 s" or "About 1 min": about how long a command takes ([CommandEstimate]). */
+@Composable
+fun commandEstimateText(estimate: CommandEstimate): String = when (estimate.scale) {
+    CommandEstimate.Scale.SECONDS -> pluralStringResource(R.plurals.command_estimate_seconds, estimate.amount, estimate.amount)
+    CommandEstimate.Scale.MINUTES -> pluralStringResource(R.plurals.command_estimate_minutes, estimate.amount, estimate.amount)
 }
 
 /** Plus starts in the RAM color and stop in the danger color; everything else is a plain button. */

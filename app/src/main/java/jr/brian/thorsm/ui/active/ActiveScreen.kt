@@ -18,18 +18,21 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
+import jr.brian.thorsm.data.Busy
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.data.settings.StartMode
 import jr.brian.thorsm.domain.ActiveSource
 import jr.brian.thorsm.domain.ActiveState
+import jr.brian.thorsm.domain.CommandEstimate
 import jr.brian.thorsm.domain.StartNewVersion
 import jr.brian.thorsm.ui.CommandButton
 import jr.brian.thorsm.ui.CommandDialogs
 import jr.brian.thorsm.ui.CommandPlacement
 import jr.brian.thorsm.ui.ControlIntent
 import jr.brian.thorsm.ui.ControlUiState
+import jr.brian.thorsm.ui.commandEstimateText
 import jr.brian.thorsm.ui.OutcomeBanner
 import jr.brian.thorsm.ui.PreviewData
 import jr.brian.thorsm.ui.components.ButtonKind
@@ -239,10 +242,15 @@ private fun ActiveControls(folder: String, snapshot: ScriptSnapshot, startMode: 
             commands.forEach { CommandButton(it, run, Modifier.testTag(ActiveTags.command(it.id)), enabled = !busy) }
         }
         snapshot.busy?.let {
-            Text(stringResource(R.string.busy_running, it.folder), style = ThorSmTheme.type.caption, color = ThorSmTheme.colors.textSecondary)
+            Text(busyText(it), style = ThorSmTheme.type.caption, color = ThorSmTheme.colors.textSecondary)
         }
     }
 }
+
+@Composable
+private fun busyText(busy: Busy): String =
+    busy.estimate?.let { stringResource(R.string.busy_running_estimate, busy.folder, commandEstimateText(it)) }
+        ?: stringResource(R.string.busy_running, busy.folder)
 
 @Composable
 fun modeLabel(mode: String?): String = when (mode) {
@@ -276,6 +284,25 @@ private fun ActiveScreenPreview() {
             state = ControlUiState(PreviewData.snapshot),
             onIntent = {},
             tools = ToolsUiState(PreviewData.snapshot),
+            onToolsIntent = {},
+            onOpenBrowse = {},
+            onLeaveLeft = {},
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ActiveScreenBusyEstimatePreview() {
+    PreviewSurface {
+        val snapshot = PreviewData.snapshot
+        val folder = snapshot.targetFolder.orEmpty()
+        val command = snapshot.profile.commands.first()
+        val busy = Busy(folder, command, CommandEstimate(45, CommandEstimate.Scale.SECONDS))
+        ActiveScreen(
+            state = ControlUiState(snapshot.copy(busy = busy)),
+            onIntent = {},
+            tools = ToolsUiState(snapshot),
             onToolsIntent = {},
             onOpenBrowse = {},
             onLeaveLeft = {},
