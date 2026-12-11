@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-11
+
 ### Added
 - SaveScript: in Snapshots, export a snapshot to a file and import it on another device (needs SaveScript 0.1.6 or later).
 - SaveScript: DroidDeck shows as a PC app, its games grouped as Steam games, non-Steam games and Steam data (needs SaveScript 0.1.6 or later). In DroidDeck and GameNative, every Steam game now shows under its own Steam game header.
