@@ -90,8 +90,16 @@ data class GamesPickerView(val picker: GamesPicker, val games: GamesState) {
 
     val showSearch: Boolean get() = total >= SEARCH_FROM
 
-    /** Save writes something: at least one game ticked, and not already saving. */
+    /** Save writes something: at least one game ticked, and not already saving. It stays usable while the list updates. */
     val canSave: Boolean get() = selectedCount > 0 && !games.saving
+
+    /** What the picker shows while the list is made again: a bar over the last list, or a centered indicator without one. */
+    val progress: GamesProgress
+        get() = when {
+            !games.loading -> GamesProgress.IDLE
+            games.rows.isNotEmpty() -> GamesProgress.UPDATING
+            else -> GamesProgress.LOADING
+        }
 
     /** The ticks differ from what is saved (or, before a first save, from the default). */
     val changed: Boolean get() = selection != games.startSelection
@@ -123,6 +131,17 @@ data class GamesPickerView(val picker: GamesPicker, val games: GamesState) {
         /** The search box shows from this many games. */
         const val SEARCH_FROM = 10
     }
+}
+
+/** Whether a games picker's list is being made again, and whether it has a last list to show meanwhile. */
+enum class GamesProgress {
+    IDLE,
+
+    /** The last list shows, with a bar and "Updating the list…" above it. */
+    UPDATING,
+
+    /** No list to show yet: a centered indicator with a short note. */
+    LOADING,
 }
 
 /** Why a games list has no rows. */

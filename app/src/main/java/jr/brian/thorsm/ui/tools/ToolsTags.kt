@@ -28,6 +28,12 @@ object ToolsTags {
     const val GAMES_TICK_SHOWN = "$BUTTON.games_tick_shown"
     const val GAMES_TRY_AGAIN = "$BUTTON.games_try_again"
 
+    /** The bar and note over the last games list while it's made again. */
+    const val GAMES_UPDATING = "$CARD.games_updating"
+
+    /** The centered indicator while there's no games list to show yet. */
+    const val GAMES_LOADING = "$CARD.games_loading"
+
     const val REPORT_SHARE = "$BUTTON.report_share"
     const val REPORT_CLOSE = "$BUTTON.report_close"
     const val REPORT_TEXT = "$CARD.report_text"

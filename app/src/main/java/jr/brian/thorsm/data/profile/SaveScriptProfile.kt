@@ -107,6 +107,8 @@ val SaveScriptProfile = ScriptProfile(
         keyPrefix = "GAMES_",
         sharedKey = "_shared",
         pcEmulators = setOf("gamehub_lite", "gamenative", "droiddeck"),
+        // `games <emu>` (0.1.7) makes one emulator's lines and merges them into the file; 0.1.6 and older drop the rest.
+        perEmulator = PerEmulatorGames(args = "games", sinceVersion = "0.1.7"),
     ),
     // `list` writes savescript_list.txt; snapshots live in DEST (default /sdcard/SaveBackups) as <emu>/<id>.tar.gz or a
     // folder, each with <emu>/<id>.meta.

@@ -144,6 +144,9 @@ class VersionFolders(
     suspend fun windowOffInSettings(folder: String): Boolean =
         SkipMenu.offInSettings(profile.windowSkip, config?.let { readFile(folder, it.file) })
 
+    /** The version [folder]'s files say they are (the runtime version line, `VERSION=0.1.7`); null when they don't. */
+    suspend fun scriptVersion(folder: String): String? = withContext(io) { valueOf(folder(folder), runtime.version) }
+
     /** [folder]'s version knows [switch]: the file its `since` line belongs in has that line. */
     suspend fun knows(folder: String, switch: ConfSwitch): Boolean = withContext(io) { valueOf(folder(folder), switch.since) != null }
 

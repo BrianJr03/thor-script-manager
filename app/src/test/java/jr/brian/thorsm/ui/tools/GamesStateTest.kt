@@ -107,6 +107,20 @@ class GamesStateTest {
         assertEquals(listOf("ppsspp", "dolphin", "eden"), snapshot(chosen = chosen).states().keys.toList())
     }
 
+    @Test
+    fun `an emulator a per-emulator list doesn't cover has no list yet, and each one's time is its own scan`() {
+        val merged = list.copy(
+            scans = mapOf("eden" to EmulatorScan.SCANNED, "ppsspp" to EmulatorScan.SCANNED),
+            scanTimes = mapOf("eden" to 1_765_100_000L),
+        )
+        val states = GamesSnapshot(merged, mapOf("eden" to null, "ppsspp" to null, "dolphin" to null), emptyMap()).states()
+        assertEquals(1_765_100_000_000L, states.getValue("eden").listedAtMillis)
+        assertEquals(1_765_200_000_000L, states.getValue("ppsspp").listedAtMillis)
+        assertTrue(states.getValue("eden").listed)
+        assertFalse(states.getValue("dolphin").listed)
+        assertNull(states.getValue("dolphin").listedAtMillis)
+    }
+
     private fun snapshot(chosen: Map<String, List<String>?>, seen: Map<String, Set<String>> = emptyMap()) =
         GamesSnapshot(list, chosen, seen)
 

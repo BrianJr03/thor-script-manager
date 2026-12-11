@@ -75,18 +75,35 @@ data class GamesList(
     val skipped: List<SkippedLine> = emptyList(),
     /** What SaveScript found for each emulator it wrote an `EMU` line for; empty from a version that writes none. */
     val scans: Map<String, EmulatorScan> = emptyMap(),
+    /**
+     * When each emulator's lines were made, in seconds since 1970, from the `EMU` line's 4th field (SaveScript 0.1.7);
+     * only for the lines that have one.
+     */
+    val scanTimes: Map<String, Long> = emptyMap(),
 ) {
     /** The emulators with an `EMU` line or units, in the order they first appear. */
     val emulators: List<String> get() = (scans.keys + units.map { it.emulator }).distinct()
 
     fun unitsOf(emulator: String): List<GameUnit> = units.filter { it.emulator == emulator }
+
+    /**
+     * The list says something about [emulator]: it has its `EMU` line or units, or it comes from a version that writes
+     * no `EMU` lines. A list made one emulator at a time (`games <emu>`) over a missing file holds only that emulator.
+     */
+    fun covers(emulator: String): Boolean = scans.isEmpty() || emulator in scans || units.any { it.emulator == emulator }
+
+    /**
+     * When [emulator]'s lines were made, in seconds since 1970: its own scan time, else the list's [time] (a 3-field
+     * `EMU` line, or a version without them). Null when the list doesn't [cover][covers] it.
+     */
+    fun scannedAt(emulator: String): Long? = scanTimes[emulator] ?: time.takeIf { covers(emulator) }
 }
 
 /**
- * Reads the list `savescript_ctl.sh games all` writes (SaveScript 0.1.5 and older alike). The first line is `GAMES<TAB><unix time><TAB><version>`; each
+ * Reads the list `savescript_ctl.sh games all` (or `games <emu>`) writes, any SaveScript version. The first line is `GAMES<TAB><unix time><TAB><version>`; each
  * unit is `GAME<TAB><emu><TAB><key><TAB><kind><TAB><bytes><TAB><mtime><TAB><path><TAB><name or ->`. The name is last
- * and keeps any tabs in it. An optional `EMU<TAB><emu><TAB><status>` line says what SaveScript found for an emulator
- * ([EmulatorScan]). Lines that don't fit are skipped and returned in [GamesList.skipped]; so are lines of a type this
+ * and keeps any tabs in it. An optional `EMU<TAB><emu><TAB><status>[<TAB><unix time>]` line says what SaveScript found for an
+ * emulator ([EmulatorScan]) and, from SaveScript 0.1.7, when it looked ([GamesList.scanTimes]). Lines that don't fit are skipped and returned in [GamesList.skipped]; so are lines of a type this
  * version doesn't know, so later SaveScript versions can add some.
  *
  * A PC game's line (SaveScript 0.1.5) has the same fields, with kind `pc` and a key
@@ -100,6 +117,7 @@ object GamesListParser {
     private const val GAME = "GAME"
     private const val EMU = "EMU"
     private const val EMU_FIELDS = 3
+    private const val EMU_TIME_FIELD = 3
     private const val TAB = "\t"
     private const val NO_NAME = "-"
     private const val HEADER_FIELDS = 3
@@ -123,15 +141,19 @@ object GamesListParser {
         val skipped = mutableListOf<SkippedLine>()
         val rows = mutableListOf<GameUnit>()
         val scans = LinkedHashMap<String, EmulatorScan>()
+        val scanTimes = HashMap<String, Long>()
         lines.drop(1).forEachIndexed { index, line ->
             if (line.isBlank()) return@forEachIndexed
             when (val row = parseLine(line)) {
                 is Row.Ok -> rows += row.unit
-                is Row.Scan -> scans[row.emulator] = row.scan
+                is Row.Scan -> {
+                    scans[row.emulator] = row.scan
+                    row.time?.let { scanTimes[row.emulator] = it } ?: scanTimes.remove(row.emulator)
+                }
                 is Row.Bad -> skipped += SkippedLine(index + 2, row.reason)
             }
         }
-        return GamesList(time, header[2], group(rows), skipped, scans)
+        return GamesList(time, header[2], group(rows), skipped, scans, scanTimes)
     }
 
     /** Whether SaveScript can hold [key] in a `GAMES_<id>` line. */
@@ -139,7 +161,7 @@ object GamesListParser {
 
     private sealed interface Row {
         data class Ok(val unit: GameUnit) : Row
-        data class Scan(val emulator: String, val scan: EmulatorScan) : Row
+        data class Scan(val emulator: String, val scan: EmulatorScan, val time: Long?) : Row
         data class Bad(val reason: String) : Row
     }
 
@@ -149,7 +171,10 @@ object GamesListParser {
         else -> Row.Bad("not a GAME or EMU line")
     }
 
-    /** `EMU<TAB><emu><TAB><status>`; fields after the status are for later versions. */
+    /**
+     * `EMU<TAB><emu><TAB><status>`, then from SaveScript 0.1.7 the scan time. A time that isn't one is left out (the
+     * line still counts); fields after it are for later versions.
+     */
     private fun parseScan(line: String): Row {
         val fields = line.split(TAB)
         if (fields.size < EMU_FIELDS) return Row.Bad("${fields.size} fields, not $EMU_FIELDS")
@@ -157,7 +182,7 @@ object GamesListParser {
         return when {
             !WatchListParser.isValidId(fields[1]) -> Row.Bad("emulator id '${fields[1]}'")
             scan == null -> Row.Bad("status '${fields[2]}'")
-            else -> Row.Scan(fields[1], scan)
+            else -> Row.Scan(fields[1], scan, fields.getOrNull(EMU_TIME_FIELD)?.toSeconds())
         }
     }
 

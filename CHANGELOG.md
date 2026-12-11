@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+- SaveScript: an emulator's games list loads in seconds instead of almost a minute, so Back up, Restore and Copy save wait far less behind it (needs SaveScript 0.1.7 or later). The list isn't scanned again at app start when it's only a few minutes old.
+- SaveScript: the games list shows a progress bar while it updates, and a loading indicator when there's no list yet. You can save your picks while it updates.
+
 ## [1.8.0] - 2026-12-11
 
 ### Added
