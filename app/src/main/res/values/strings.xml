@@ -99,6 +99,17 @@
     <!-- Between app names the script listed (its watched apps), once they show as names instead of package names. -->
     <string name="app_names_separator">", "</string>
     <string name="busy_running">Running the command for %1$s…</string>
+    <!-- %1$s is the version folder, %2$s about how long the command takes (command_estimate_seconds or _minutes). -->
+    <string name="busy_running_estimate">Running the command for %1$s… %2$s</string>
+    <!-- About how long a command takes, from its last few runs. -->
+    <plurals name="command_estimate_seconds">
+        <item quantity="one">About %1$d s</item>
+        <item quantity="other">About %1$d s</item>
+    </plurals>
+    <plurals name="command_estimate_minutes">
+        <item quantity="one">About %1$d min</item>
+        <item quantity="other">About %1$d min</item>
+    </plurals>
     <string name="error_root_failed">The root shell failed: %1$s</string>
     <string name="error_no_launcher">This version has no file for that in Run script as Root.</string>
     <string name="error_no_launcher_window">This version has no file for that in Run script as Root. Run %1$s instead: its window sets the watched apps and autostart.</string>
@@ -536,6 +547,8 @@
     <string name="panel_need_access">Allow all files access on the top screen.</string>
     <string name="panel_need_install">Install a version on the top screen.</string>
     <string name="panel_busy">%1$s…</string>
+    <!-- %1$s is the command, %2$s about how long it takes (command_estimate_seconds or _minutes). -->
+    <string name="panel_busy_estimate">%1$s… %2$s</string>
     <string name="panel_more">More…</string>
     <string name="panel_more_title">More commands</string>
     <string name="panel_report_ready">Report written. Open Tools on the top screen to read or share it.</string>

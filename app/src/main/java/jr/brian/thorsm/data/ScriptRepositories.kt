@@ -9,6 +9,7 @@ import jr.brian.thorsm.data.alerts.SeenReleases
 import jr.brian.thorsm.data.games.GamesRepository
 import jr.brian.thorsm.data.games.SeenGames
 import jr.brian.thorsm.data.github.GitHubReleasesClient
+import jr.brian.thorsm.data.history.CommandTimingStore
 import jr.brian.thorsm.data.history.RunHistoryStore
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.install.VersionInstaller
@@ -94,7 +95,9 @@ class ScriptRepositories @Inject constructor(
         val installer = VersionInstaller(context, github, folders, hashes, io)
         val releases = ReleasesRepository(profile, github, installer, SeenReleases(store, profile.id))
         val gate = ScriptFileGate(profile, hashes, trust) { folder -> withContext(io) { folders.shellPath(folder) } }
-        val scripts = ScriptRepository(root, folders, history, gate, scope) { settings.startWithoutMenu(profile.id) }
+        val scripts = ScriptRepository(root, folders, history, gate, scope, CommandTimingStore(store, profile.id)) {
+            settings.startWithoutMenu(profile.id)
+        }
         val games = if (profile.capabilities.games) GamesRepository(folders, scripts, SeenGames(store, profile.id), root, io) else null
         val snapshots = if (profile.capabilities.snapshots) SnapshotsRepository(folders, scripts, games, root, io) else null
         ProfileServices(profile, folders, history, releases, scripts, games, snapshots, hashes)

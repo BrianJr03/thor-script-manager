@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.UiText
+import jr.brian.thorsm.data.history.CommandTimingStore
 import jr.brian.thorsm.data.history.RunHistoryStore
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.integrity.GateResult
@@ -19,6 +20,7 @@ import jr.brian.thorsm.data.script.StatusFile
 import jr.brian.thorsm.domain.ActiveResolver
 import jr.brian.thorsm.domain.ActiveSource
 import jr.brian.thorsm.domain.ActiveState
+import jr.brian.thorsm.domain.CommandEstimate
 import jr.brian.thorsm.domain.InstalledVersion
 import jr.brian.thorsm.domain.RunRecord
 import jr.brian.thorsm.domain.SkipMenu
@@ -38,6 +40,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Everything both screens show about the script. One instance, so the top and bottom screens stay in sync. */
@@ -69,7 +72,8 @@ data class ScriptSnapshot(
     }
 }
 
-data class Busy(val folder: String, val command: ScriptCommandSpec)
+/** [command] runs for [folder]; [estimate] is about how long it takes, from its last runs (none before the first). */
+data class Busy(val folder: String, val command: ScriptCommandSpec, val estimate: CommandEstimate? = null)
 
 sealed interface CommandOutcome {
     val folder: String
@@ -220,6 +224,8 @@ class ScriptRepository(
     /** Checks a version's files before each command runs them. */
     private val gate: ScriptFileGate,
     private val scope: CoroutineScope,
+    /** How long commands took, for [Busy.estimate]; none kept when null. */
+    private val timings: CommandTimingStore? = null,
     /** "Start without the menu" from Settings, read at each start. */
     private val startWithoutMenu: suspend () -> Boolean = { false },
 ) {
@@ -312,7 +318,7 @@ class ScriptRepository(
      * the press isn't lost, and runs right after it.
      */
     suspend fun run(folder: String, command: ScriptCommandSpec, interactive: Boolean = true): CommandOutcome? {
-        val waiting = Busy(folder, command).takeIf { quietRuns.get() > 0 }
+        val waiting = if (quietRuns.get() > 0) Busy(folder, command, estimateOf(command)) else null
         waiting?.let { busy -> _state.update { it.copy(busy = busy, lastOutcome = null) } }
         try {
             return runInTurn(folder, command, interactive)
@@ -366,8 +372,9 @@ class ScriptRepository(
             startWindowRun(folder, command)
             return null
         }
-        _state.update { it.copy(busy = Busy(folder, command), lastOutcome = null) }
+        _state.update { it.copy(busy = Busy(folder, command, estimateOf(command)), lastOutcome = null) }
         val shell = folders.shellPath(folder)
+        val startedNs = System.nanoTime()
         val outcome = root.exec(CommandLines.shellLine(profile, command, shell, extraArgs)).fold(
             onSuccess = {
                 history.add(RunRecord(folder, command, System.currentTimeMillis(), viaRoot = true))
@@ -380,9 +387,31 @@ class ScriptRepository(
                 CommandOutcome.Failed(folder, command, UiText.Res(R.string.error_root_failed, listOf(e.message.orEmpty())))
             },
         )
+        if (outcome is CommandOutcome.Done) recordTime(command, (System.nanoTime() - startedNs) / NANOS_PER_MS)
         _state.update { it.copy(busy = null, lastOutcome = outcome) }
         refresh()
         outcome
+    }
+
+    /** About how long [command] takes, from its last runs; null before the first, or when they can't be read. */
+    private suspend fun estimateOf(command: ScriptCommandSpec): CommandEstimate? {
+        val store = timings ?: return null
+        return try {
+            CommandEstimate.of(store.estimateMs(command.id))
+        } catch (e: IOException) {
+            AppLog.w(TAG, e) { "cannot read how long ${command.id} took before" }
+            null
+        }
+    }
+
+    /** Keeps how long a finished [command] took. Only runs that went through: a failure or a warning ends early. */
+    private suspend fun recordTime(command: ScriptCommandSpec, durationMs: Long) {
+        val store = timings ?: return
+        try {
+            store.record(command.id, durationMs)
+        } catch (e: IOException) {
+            AppLog.w(TAG, e) { "cannot keep how long ${command.id} took" }
+        }
     }
 
     /**
@@ -557,5 +586,6 @@ class ScriptRepository(
         const val STATE_POLL_MS = 5_000L
         const val MANUAL_POLL_MS = 2_000L
         const val MANUAL_WATCH_MS = 10 * 60_000L
+        const val NANOS_PER_MS = 1_000_000L
     }
 }
