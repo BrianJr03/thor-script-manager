@@ -1,0 +1,16 @@
+MOVE	1796953102	0.1.4	plan
+SRC	gamehub_lite	2026-12-10_203820	virtual_containers/local_ed496096-b57b-4b7a-bdc6-4fb9733c59a6:AppData/Roaming/Goldberg SocialClub Emu Saves/GTA IV
+DST	gamenative	xuser-CUSTOM_GAME_1926969960	/data/data/app.gamenative/files/imagefs_shared/home/xuser-CUSTOM_GAME_1926969960/.wine/drive_c/users/xuser/AppData/Roaming/Goldberg SocialClub Emu Saves/GTA IV
+CONTAINER	xuser-CUSTOM_GAME_1	0	xuser
+CONTAINER	xuser-CUSTOM_GAME_1926969960	1	xuser
+CONTAINER	xuser-CUSTOM_GAME_532440121	0	xuser
+CONTAINER	xuser-STEAM_2379780	0	xuser
+CHILD	src	0F74F4C4	1
+CHILD	dst	0F74F4C4	1
+FILE	new	0F74F4C4/SGTA412	1031	1796953099	-	-	-
+FILE	new	0F74F4C4/SGTA414	1031	1796953099	-	-	-
+FILE	new	0F74F4C4/SGTA400	1031	1796953099	-	-	-
+FILE	new	0F74F4C4/SGTA401	1031	1796953099	-	-	-
+FILE	overwrite	0F74F4C4/ProfileSettings	11	1796953099	11	1796953099	equal
+KEEP	0F74F4C4/ControlMap.dat	11	1796953099
+END	5	4135

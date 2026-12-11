@@ -1,0 +1,17 @@
+state=plan source=CopySource(emulator=gamehub_lite, snapshot=2026-12-10_203820, key=virtual_containers/local_ed496096-b57b-4b7a-bdc6-4fb9733c59a6:AppData/Roaming/Goldberg SocialClub Emu Saves/GTA IV) target=CopyTarget(emulator=gamenative, container=xuser-CUSTOM_GAME_1926969960, path=/data/data/app.gamenative/files/imagefs_shared/home/xuser-CUSTOM_GAME_1926969960/.wine/drive_c/users/xuser/AppData/Roaming/Goldberg SocialClub Emu Saves/GTA IV)
+container xuser-CUSTOM_GAME_1 hasGame=false user=xuser
+container xuser-CUSTOM_GAME_1926969960 hasGame=true user=xuser
+container xuser-CUSTOM_GAME_532440121 hasGame=false user=xuser
+container xuser-STEAM_2379780 hasGame=false user=xuser
+source folder 0F74F4C4 profile=true
+target folder 638303EC profile=true
+target folder C8D2A1F0 profile=true
+file new 0F74F4C4/SGTA412 1031 1796953099 target=null/null targetNewer=false
+file new 0F74F4C4/SGTA414 1031 1796953099 target=null/null targetNewer=false
+file new 0F74F4C4/SGTA400 1031 1796953099 target=null/null targetNewer=false
+file new 0F74F4C4/SGTA401 1031 1796953099 target=null/null targetNewer=false
+file new 0F74F4C4/ProfileSettings 11 1796953099 target=null/null targetNewer=false
+kept 638303EC/ControlMap.dat 11 1796953099
+warning ProfileMismatch(source=0F74F4C4, targets=[638303EC, C8D2A1F0])
+warning AppRunning(names=GameNative)
+pre=null files=5 bytes=4135 canCopy=true

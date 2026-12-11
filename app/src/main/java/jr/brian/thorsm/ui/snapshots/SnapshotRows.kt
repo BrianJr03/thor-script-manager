@@ -33,6 +33,7 @@ import jr.brian.thorsm.ui.PreviewData
 import jr.brian.thorsm.ui.components.StatusPill
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
+import jr.brian.thorsm.ui.focus.gamepadActions
 import jr.brian.thorsm.ui.focus.onTap
 import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.formatDateTime
@@ -77,7 +78,8 @@ fun EmulatorSnapshotsRow(
 
 /**
  * One snapshot: when it was taken, its badges and its size. With [twoLines] (no bottom screen for the details) a
- * second line says how many files, the emulator's version and the games. A or a tap asks to restore it.
+ * second line says how many files, the emulator's version and the games. A or a tap asks to restore it; X copies one
+ * of its games' save to another app ([onCopy], PC apps only).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -89,10 +91,12 @@ fun SnapshotRow(
     onFocused: () -> Unit,
     onLeaveLeft: () -> Unit,
     modifier: Modifier = Modifier,
+    onCopy: (() -> Unit)? = null,
 ) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
-    BrowserRow(onRestore, onFocused, onLeaveLeft, tall = twoLines, modifier) {
+    val actions = onCopy?.let { Modifier.gamepadActions(onX = it) } ?: Modifier
+    BrowserRow(onRestore, onFocused, onLeaveLeft, tall = twoLines, modifier.then(actions)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
@@ -118,7 +122,7 @@ fun SnapshotRow(
 
 /** A focusable list row with the app's focus ring; [tall] rows have room for a second line. */
 @Composable
-private fun BrowserRow(
+internal fun BrowserRow(
     onActivate: () -> Unit,
     onFocused: () -> Unit,
     onLeaveLeft: () -> Unit,
@@ -153,12 +157,13 @@ private fun BrowserRow(
     )
 }
 
-/** Pre-restore, Close, Interval and States, the ones that apply. A manual snapshot has no reason badge. */
+/** Pre-restore, Pre-move, Close, Interval and States, the ones that apply. A manual snapshot has no reason badge. */
 @Composable
 fun SnapshotBadges(snapshot: Snapshot, modifier: Modifier = Modifier) {
     val colors = ThorSmTheme.colors
     val reason = when {
         snapshot.preRestore -> R.string.snapshots_badge_prerestore to colors.warning
+        snapshot.preMove -> R.string.snapshots_badge_premove to colors.warning
         snapshot.reason == SnapshotReason.CLOSE -> R.string.snapshots_badge_close to colors.textSecondary
         snapshot.reason == SnapshotReason.INTERVAL -> R.string.snapshots_badge_interval to colors.textSecondary
         else -> null

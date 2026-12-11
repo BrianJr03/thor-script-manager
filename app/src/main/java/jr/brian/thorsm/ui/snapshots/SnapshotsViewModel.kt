@@ -6,20 +6,30 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import jr.brian.thorsm.R
+import jr.brian.thorsm.core.AppLog
+import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ProfileServices
 import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.apps.AppLabels
+import jr.brian.thorsm.data.games.containerLabel
+import jr.brian.thorsm.data.snapshots.CopyRequest
+import jr.brian.thorsm.data.snapshots.CopyState
 import jr.brian.thorsm.data.snapshots.Snapshot
 import jr.brian.thorsm.data.snapshots.SnapshotsData
 import jr.brian.thorsm.data.snapshots.SnapshotsRead
 import jr.brian.thorsm.data.snapshots.SnapshotsRepository
+import jr.brian.thorsm.ui.tools.GameRow
 import jr.brian.thorsm.ui.tools.WatchedEmulator
+import jr.brian.thorsm.ui.tools.containerNames
 import jr.brian.thorsm.ui.tools.named
+import jr.brian.thorsm.ui.tools.states
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -78,6 +88,49 @@ class ServicesSnapshotsSource(
 
     override fun clearOutcome() {
         services.scripts.clearOutcome()
+    }
+
+    override val pcEmulators: Set<String> = services.profile.games?.pcEmulators.orEmpty()
+
+    override suspend fun copyContainers(folder: String, request: CopyRequest): CopyContainers {
+        val read = repository.planMove(folder, request)
+        val plan = read.plan ?: return CopyContainers.Failed(read.error ?: UiText.Res(R.string.copy_save_no_answer))
+        plan.refusal?.let { return CopyContainers.Failed(UiText.Raw(it.message)) }
+        val names = containerNames(gameRows(folder, request.targetEmulator))
+        val containers = plan.containers.map { CopyContainer(it.id, names[it.id] ?: containerLabel(it.id), it.hasGame) }
+        return CopyContainers.Ready(containers.sortedWith(compareBy<CopyContainer> { !it.hasGame }.thenBy { it.id }))
+    }
+
+    override suspend fun planCopy(folder: String, request: CopyRequest): CopyPlanState {
+        val read = repository.planMove(folder, request)
+        return read.plan?.let { CopyPlanState.Ready(it) } ?: CopyPlanState.Failed(read.error ?: UiText.Res(R.string.copy_save_no_answer))
+    }
+
+    override suspend fun copy(folder: String, request: CopyRequest): CopyRun {
+        val read = repository.move(folder, request)
+        val plan = read.plan ?: return CopyRun.Failed(read.error ?: UiText.Res(R.string.copy_save_no_answer), safetyTaken = false)
+        val refusal = plan.refusal
+        return if (plan.state == CopyState.DONE && refusal == null) {
+            CopyRun.Copied(plan.totalFiles)
+        } else {
+            val reason = refusal?.message?.takeIf { it.isNotEmpty() }?.let { UiText.Raw(it) } ?: UiText.Res(R.string.copy_save_no_answer)
+            CopyRun.Failed(reason, safetyTaken = plan.preSnapshot != null)
+        }
+    }
+
+    /** [emulator]'s games in [folder]'s games list, to name its containers the way the games picker does. */
+    private suspend fun gameRows(folder: String, emulator: String): List<GameRow> {
+        val games = services.games ?: return emptyList()
+        return try {
+            games.read(folder, named = true).states()[emulator]?.rows.orEmpty()
+        } catch (e: IOException) {
+            AppLog.w(TAG, e) { "cannot read the games of $folder" }
+            emptyList()
+        }
+    }
+
+    private companion object {
+        const val TAG = "SnapshotsSource"
     }
 }
 

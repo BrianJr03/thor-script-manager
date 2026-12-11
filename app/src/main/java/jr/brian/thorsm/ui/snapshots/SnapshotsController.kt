@@ -2,6 +2,8 @@ package jr.brian.thorsm.ui.snapshots
 
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ScriptSnapshot
+import jr.brian.thorsm.data.games.containerLabel
+import jr.brian.thorsm.data.snapshots.CopyRequest
 import jr.brian.thorsm.data.snapshots.Snapshot
 import jr.brian.thorsm.data.snapshots.SnapshotsData
 import jr.brian.thorsm.data.snapshots.SnapshotsRead
@@ -42,6 +44,23 @@ sealed interface SnapshotsIntent {
 
     /** The emulator row that the snapshots closed back to has focus again. */
     data object FocusReturned : SnapshotsIntent
+
+    /** X on a PC emulator's snapshot: opens Copy save to… for it. */
+    data class OpenCopy(val id: String) : SnapshotsIntent
+    data class CopyPickGame(val key: String) : SnapshotsIntent
+    data class CopyPickApp(val emulator: String) : SnapshotsIntent
+    data class CopyPickContainer(val container: String) : SnapshotsIntent
+
+    /** The target's profile folder the files go into, when the plan says the profiles differ. */
+    data class CopyPickProfile(val profile: String) : SnapshotsIntent
+
+    /** Start on the review: opens the confirmation. Ignored until the plan allows it or while something runs. */
+    data object AskCopy : SnapshotsIntent
+    data object CancelCopy : SnapshotsIntent
+
+    /** Runs the confirmed copy, then makes the list again (the copy added a safety snapshot). */
+    data object ConfirmCopy : SnapshotsIntent
+    data object DismissCopyResult : SnapshotsIntent
 }
 
 /** What the snapshot browser needs from a script ([ServicesSnapshotsSource] in the app); a test passes its own. */
@@ -62,6 +81,18 @@ interface SnapshotsSource {
     /** [folder]'s watch list by id, named after the apps installed here. */
     suspend fun emulators(folder: String): Map<String, WatchedEmulator>
     fun clearOutcome()
+
+    /** The emulators that run PC games in Wine containers; empty when the script has none. */
+    val pcEmulators: Set<String>
+
+    /** The target app's containers for [request] (no target container yet), those that already have the game first. */
+    suspend fun copyContainers(folder: String, request: CopyRequest): CopyContainers
+
+    /** SaveScript's dry run of [request]: what it would write, its warnings, or why it won't. */
+    suspend fun planCopy(folder: String, request: CopyRequest): CopyPlanState
+
+    /** Runs [request]: SaveScript closes the target app, takes a safety snapshot and copies. */
+    suspend fun copy(folder: String, request: CopyRequest): CopyRun
 }
 
 /**
@@ -75,7 +106,7 @@ class SnapshotsController(
     private val scope: CoroutineScope,
     started: SharingStarted = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
 ) {
-    private val browser = MutableStateFlow(SnapshotsBrowser(sharedKey = source.sharedKey))
+    private val browser = MutableStateFlow(SnapshotsBrowser(sharedKey = source.sharedKey, pcEmulators = source.pcEmulators))
 
     val state: StateFlow<SnapshotsUiState> = combine(source.scripts, browser, ::uiState)
         .stateIn(scope, started, uiState(source.scripts.value, browser.value))
@@ -110,6 +141,75 @@ class SnapshotsController(
             SnapshotsIntent.DismissOutcome -> source.clearOutcome()
             is SnapshotsIntent.PaneShown -> browser.update { it.copy(shown = intent.shown) }
             SnapshotsIntent.FocusReturned -> browser.update { it.copy(focusBack = null) }
+            is SnapshotsIntent.OpenCopy -> if (current().canCopy) browser.update { it.copying(intent.id) }
+            is SnapshotsIntent.CopyPickGame -> updateCopy { it.pickingGame(intent.key) }
+            is SnapshotsIntent.CopyPickApp -> pickApp(intent.emulator)
+            is SnapshotsIntent.CopyPickContainer -> pickContainer(intent.container)
+            is SnapshotsIntent.CopyPickProfile -> updateCopy { it.copy(profile = intent.profile) }
+            SnapshotsIntent.AskCopy -> if (current().canCopy) updateCopy { if (it.canStart) it.copy(confirm = true) else it }
+            SnapshotsIntent.CancelCopy -> updateCopy { it.copy(confirm = false) }
+            SnapshotsIntent.ConfirmCopy -> confirmCopy()
+            SnapshotsIntent.DismissCopyResult -> browser.update { it.copy(copyResult = null) }
+        }
+    }
+
+    private fun updateCopy(change: (CopyFlow) -> CopyFlow) {
+        browser.update { b -> b.copy?.let { b.copy(copy = change(it)) } ?: b }
+    }
+
+    /** Picks the target app and reads its containers; the game's own container is left out of its own app's. */
+    private fun pickApp(emulator: String) {
+        val folder = browser.value.folder ?: return
+        val flow = browser.value.copy ?: return
+        val game = flow.chosenGame ?: return
+        val request = flow.containersRequest(emulator) ?: return
+        updateCopy { it.pickingApp(emulator) }
+        scope.launch {
+            val containers = when (val read = source.copyContainers(folder, request)) {
+                is CopyContainers.Ready -> CopyContainers.Ready(read.containers.filter { emulator != flow.source || it.id != game.location.container })
+                else -> read
+            }
+            updateCopy { it.withContainers(emulator, containers) }
+        }
+    }
+
+    /** Picks the target container and asks SaveScript what the copy would do. */
+    private fun pickContainer(container: String) {
+        val folder = browser.value.folder ?: return
+        updateCopy { it.pickingContainer(container) }
+        val request = browser.value.copy?.request() ?: return
+        scope.launch {
+            val plan = source.planCopy(folder, request)
+            updateCopy { it.withPlan(request, plan) }
+        }
+    }
+
+    private fun confirmCopy() {
+        val asked = browser.value
+        val folder = asked.folder ?: return
+        val flow = asked.copy ?: return
+        val request = flow.request() ?: return
+        if (!current().canCopy || !flow.canStart) {
+            updateCopy { it.copy(confirm = false) }
+            return
+        }
+        val app = asked.names[request.targetEmulator]
+        browser.update { it.copy(copy = null, copying = request, copyResult = null) }
+        scope.launch {
+            val run = try {
+                source.copy(folder, request)
+            } finally {
+                browser.update { it.copy(copying = null) }
+            }
+            val label = (flow.containers as? CopyContainers.Ready)?.containers?.firstOrNull { it.id == request.targetContainer }?.label
+                ?: containerLabel(request.targetContainer.orEmpty())
+            val result = when (run) {
+                is CopyRun.Copied -> CopyResult.Done(run.files, app?.name ?: request.targetEmulator, label)
+                is CopyRun.Failed -> CopyResult.Failed(run.reason, run.safetyTaken)
+            }
+            browser.update { it.copy(copyResult = result) }
+            // The copy added a safety snapshot of the target: show it.
+            refresh(quiet = true)
         }
     }
 

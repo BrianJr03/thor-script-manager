@@ -1,0 +1,7 @@
+state=plan source=CopySource(emulator=gamehub_lite, snapshot=2026-12-10_203820, key=virtual_containers/local_ed496096-b57b-4b7a-bdc6-4fb9733c59a6:AppData/Roaming/Goldberg SocialClub Emu Saves/GTA IV) target=CopyTarget(emulator=gamenative, container=xuser-NOPE_1, path=null)
+container xuser-CUSTOM_GAME_1 hasGame=false user=xuser
+container xuser-CUSTOM_GAME_1926969960 hasGame=true user=xuser
+container xuser-CUSTOM_GAME_532440121 hasGame=false user=xuser
+container xuser-STEAM_2379780 hasGame=false user=xuser
+refusal no_container: container xuser-NOPE_1 of gamenative is not there
+pre=null files=0 bytes=0 canCopy=false

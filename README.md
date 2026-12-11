@@ -296,10 +296,17 @@ how long they're kept, and restore. Commands:
   folders stay.
 - **Snapshots** (Browse snapshots, in Active or Tools) restores a backup: pick an emulator, then one of its
   snapshots, newest first, with its date, size, files, the emulator's version, the games it holds and badges
-  (Pre-restore, Close, Interval, States). ThorSM has SaveScript write `savescript_list.txt` with `list` (root) and
+  (Pre-restore, Pre-move, Close, Interval, States). ThorSM has SaveScript write `savescript_list.txt` with `list` (root) and
   reads each snapshot's `.meta` header as data. Restore asks first (focus starts on Cancel), then runs
   `restore <emu> <id>`: SaveScript checks the snapshot, closes the emulator, keeps your current files in a
   pre-restore snapshot and copies the snapshot back. On the Thor the bottom screen shows the focused snapshot.
+- **Copy save to…** (X on a GameHub Lite or GameNative snapshot) copies one game's save from that snapshot into
+  another PC app, or another container of the same app. Pick the game, the app and the container (those that already
+  have the game first, marked Has this game), then review: each file is New, Overwrite, Same or Target newer, with the
+  target files it leaves alone, and warnings for Steam Cloud, a running app and a profile folder that differs (pick the
+  target's). ThorSM writes `savescript_move_request.txt` and runs `move request plan` (root) for the review and the
+  container list, then after a confirmation `move request`: SaveScript closes the target app, keeps its saves in a
+  pre-move snapshot and copies, deleting nothing. Both write `savescript_move.txt`, which ThorSM reads as data.
 
 Its settings live in `savescript.conf` in the version folder; without one, the values in `savescript.conf.example`
 apply. The first save in Watched emulators creates `savescript.conf` as a copy of the example, comments and all, with

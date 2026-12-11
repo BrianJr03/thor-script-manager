@@ -1,0 +1,11 @@
+state=plan source=CopySource(emulator=gamehub_lite, snapshot=2026-12-10_203820, key=virtual_containers/7281:AppData/Roaming/Balatro) target=CopyTarget(emulator=gamenative, container=xuser-STEAM_2379780, path=/data/data/app.gamenative/files/imagefs_shared/home/xuser-STEAM_2379780/.wine/drive_c/users/xuser/AppData/Roaming/Balatro)
+container xuser-CUSTOM_GAME_1 hasGame=false user=xuser
+container xuser-CUSTOM_GAME_1926969960 hasGame=false user=xuser
+container xuser-CUSTOM_GAME_532440121 hasGame=false user=xuser
+container xuser-STEAM_2379780 hasGame=true user=xuser
+source folder 1 profile=false
+target folder 1 profile=false
+file new settings.jkr 8 1796953099 target=null/null targetNewer=false
+file overwrite 1/save.jkr 10 1796953099 target=10/1796953099 targetNewer=false
+warning SteamCloud
+pre=null files=2 bytes=18 canCopy=true
