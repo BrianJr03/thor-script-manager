@@ -48,6 +48,17 @@ class TransferResultParserTest {
     }
 
     @Test
+    fun `an import's answer echoes the request's file`() {
+        val path = "/sdcard/Download/SaveScript-export/eden_2026-12-09_222144.savescript.tar"
+        val result = parse(plan + "FILE\t$path\t28650000\n")
+        assertTrue(result.isImportOf(ImportRequest(path)))
+        assertTrue(result.isImportOf(ImportRequest(path, target = "eden_nightly")))
+        assertFalse(result.isImportOf(ImportRequest("/sdcard/Download/other.savescript.tar")))
+        // A version that doesn't echo it is trusted on time and kind alone.
+        assertTrue(parse(plan).isImportOf(ImportRequest("/sdcard/Download/other.savescript.tar")))
+    }
+
+    @Test
     fun `an export names its file and size`() {
         val result = parse("TRANSFER\t1796953105\t0.1.6\texport\tdone\nFILE\t/sdcard/Download/SaveScript-export/dolphin_2026-12-09_222144.savescript.tar\t28650000\n")
         assertEquals(TransferKind.EXPORT, result.kind)

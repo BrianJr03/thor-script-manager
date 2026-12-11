@@ -36,7 +36,7 @@ sealed interface ImportPlanState {
  * An open Import flow: the export [files] found, the [file] picked (from the list or the system picker), SaveScript's
  * dry run and the apps it can go to ([candidates], kept while the run is made again), the [target] app and Eden
  * [profile] picked, and the request the dry run answers ([plannedFor]). [pickError] says why a file from the system
- * picker can't be used. Its changes are pure, so the steps can be tested without a device.
+ * picker can't be used (its copy failed, or it isn't an export). Its changes are pure, so the steps can be tested without a device.
  */
 data class ImportFlow(
     val files: ImportFiles = ImportFiles.Loading,
@@ -47,6 +47,8 @@ data class ImportFlow(
     val profile: String? = null,
     val plannedFor: ImportRequest? = null,
     val pickError: UiText? = null,
+    /** A file from the system picker that SaveScript can't read is being copied into Download/SaveScript-export. */
+    val copying: Boolean = false,
 ) {
     val step: ImportStep get() = if (file == null) ImportStep.FILE else ImportStep.REVIEW
 
@@ -88,7 +90,10 @@ data class ImportFlow(
     fun pickingFile(file: ImportFile): ImportFlow = ImportFlow(files = files, file = file, plan = ImportPlanState.Loading)
 
     /** The system picker gave a file that can't be used, because of [reason]. */
-    fun withPickError(reason: UiText): ImportFlow = copy(pickError = reason)
+    fun withPickError(reason: UiText): ImportFlow = copy(pickError = reason, copying = false)
+
+    /** A picked file is being copied to where SaveScript can read it. */
+    fun copyingDocument(): ImportFlow = copy(copying = true, pickError = null)
 
     fun withFiles(files: List<ImportFile>): ImportFlow = copy(files = ImportFiles.Ready(files))
 

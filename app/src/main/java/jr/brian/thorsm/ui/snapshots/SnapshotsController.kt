@@ -78,8 +78,11 @@ sealed interface SnapshotsIntent {
     /** A file from Import's list: SaveScript's dry run for it. */
     data class ImportPickFile(val path: String) : SnapshotsIntent
 
-    /** A file from the system picker, as the root shell names it; null when it isn't on this device's storage. */
-    data class ImportPickPath(val path: String?) : SnapshotsIntent
+    /**
+     * A document from the system picker: [localPath] as the root shell names it when it's in this device's storage;
+     * null (Drive, an SD card) copies [uri] into Download/SaveScript-export first.
+     */
+    data class ImportPickDocument(val uri: String, val localPath: String?) : SnapshotsIntent
     data class ImportPickTarget(val emulator: String) : SnapshotsIntent
     data class ImportPickProfile(val profile: String) : SnapshotsIntent
 
@@ -130,6 +133,9 @@ interface SnapshotsSource {
 
     /** The export files in Download/SaveScript-export and Download, newest first. */
     suspend fun importFiles(): List<ImportFile>
+
+    /** Copies the picked document [uri] into Download/SaveScript-export; null when it couldn't be copied. */
+    suspend fun copyDocument(uri: String): ImportFile?
 
     /** SaveScript's dry run of [request]: the snapshot, the apps it can go to and their profiles, or why it won't. */
     suspend fun planImport(folder: String, request: ImportRequest): ImportPlanState
@@ -205,11 +211,11 @@ class SnapshotsController(
             SnapshotsIntent.DismissExport -> browser.update { it.copy(exportResult = null) }
             SnapshotsIntent.OpenImport -> openImport()
             is SnapshotsIntent.ImportFocusFile -> browser.update { it.copy(importFocused = intent.path) }
-            is SnapshotsIntent.ImportPickFile -> {
+            is SnapshotsIntent.ImportPickFile -> if (browser.value.import?.copying == false) {
                 val files = (browser.value.import?.files as? ImportFiles.Ready)?.files.orEmpty()
                 files.firstOrNull { it.path == intent.path }?.let(::pickFile)
             }
-            is SnapshotsIntent.ImportPickPath -> pickPath(intent.path)
+            is SnapshotsIntent.ImportPickDocument -> pickDocument(intent.uri, intent.localPath)
             is SnapshotsIntent.ImportPickTarget -> {
                 updateImport { it.pickingTarget(intent.emulator) }
                 if (browser.value.import?.plan == ImportPlanState.Loading) planImport()
@@ -257,14 +263,32 @@ class SnapshotsController(
         planImport()
     }
 
-    /** A file from the system picker: its dry run, or why it can't be used. */
-    private fun pickPath(path: String?) {
-        if (path == null || !path.endsWith(EXPORT_SUFFIX)) {
-            val reason = if (path == null) R.string.snapshots_import_not_local else R.string.snapshots_transfer_error_bad_file
-            updateImport { it.withPickError(UiText.Res(reason)) }
+    /**
+     * A document from the system picker: in this device's storage, its dry run; elsewhere (Drive, an SD card), copied
+     * into Download/SaveScript-export first. Ignored while a copy runs.
+     */
+    private fun pickDocument(uri: String, localPath: String?) {
+        if (browser.value.import?.copying != false) return
+        if (localPath != null) {
+            if (localPath.endsWith(EXPORT_SUFFIX)) {
+                pickFile(ImportFile(localPath.substringAfterLast('/'), localPath, bytes = 0, modifiedMs = 0, inExportFolder = false))
+            } else {
+                updateImport { it.withPickError(UiText.Res(R.string.snapshots_transfer_error_bad_file)) }
+            }
             return
         }
-        pickFile(ImportFile(path.substringAfterLast('/'), path, bytes = 0, modifiedMs = 0, inExportFolder = false))
+        updateImport { it.copyingDocument() }
+        scope.launch {
+            val copied = source.copyDocument(uri)
+            if (copied == null) {
+                updateImport { it.withPickError(UiText.Res(R.string.snapshots_import_copy_failed)) }
+                return@launch
+            }
+            // The copy is in the export folder now: list it with the others, then plan it.
+            val files = source.importFiles()
+            updateImport { it.withFiles(files).copy(copying = false) }
+            pickFile(copied)
+        }
     }
 
     /**

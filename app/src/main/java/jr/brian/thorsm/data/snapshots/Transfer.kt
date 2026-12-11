@@ -122,6 +122,9 @@ data class TransferResult(
     /** An export's answer for [request]: the file it names is that snapshot's. */
     fun isExportOf(request: ExportRequest): Boolean = file == null || file.path.endsWith(request.fileName)
 
+    /** An import's answer for [request]: the `FILE` it echoes is the request's (a version without the line is trusted). */
+    fun isImportOf(request: ImportRequest): Boolean = file == null || file.path == request.file
+
     companion object {
         /** The seconds a request's start and SaveScript's `date +%s` may differ by. */
         const val CLOCK_SLACK_S = 5L

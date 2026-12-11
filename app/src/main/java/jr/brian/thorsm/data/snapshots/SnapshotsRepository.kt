@@ -190,7 +190,10 @@ class SnapshotsRepository(
 
     private suspend fun runImport(folder: String, request: ImportRequest, command: ScriptCommandSpec?, plan: Boolean): TransferRead {
         val text = request.requestText() ?: return TransferRead(null, UiText.Res(R.string.snapshots_transfer_invalid))
-        return runTransfer(folder, TransferKind.IMPORT, spec.importRequestFile, text, command, plan)
+        val read = runTransfer(folder, TransferKind.IMPORT, spec.importRequestFile, text, command, plan)
+        val result = read.result ?: return read
+        // Another file's answer (a run that never wrote one) is no answer.
+        return if (result.isImportOf(request)) read else TransferRead(null, UiText.Res(R.string.snapshots_transfer_no_answer))
     }
 
     /**

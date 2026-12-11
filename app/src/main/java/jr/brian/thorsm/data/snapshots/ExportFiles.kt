@@ -51,6 +51,21 @@ object ExportFiles {
         }?.let { "$shellStorage/$it" }
     }
 
+    /**
+     * A file name for a copy of [displayName] (a picked document's name) among [existing] names: the name itself with
+     * `/` and control characters left out, or with `-2`, `-3`... before `.savescript.tar` (or at the end) when taken.
+     */
+    fun copyName(displayName: String?, existing: Set<String>): String {
+        val clean = displayName.orEmpty().filterNot { it == '/' || it.isISOControl() }.trim().trimStart('.')
+        val name = clean.ifEmpty { "$FALLBACK_NAME$EXPORT_SUFFIX" }
+        if (name !in existing) return name
+        val stem = name.removeSuffix(EXPORT_SUFFIX)
+        val suffix = if (stem != name) EXPORT_SUFFIX else ""
+        return generateSequence(2) { it + 1 }.map { "$stem-$it$suffix" }.first { it !in existing }
+    }
+
+    private const val FALLBACK_NAME = "imported"
+
     /** Download as the shell, the app and root's view of internal storage name it. */
     private fun downloadPrefixes(shellDownload: String): List<String> =
         listOf("$shellDownload/", "$APP_STORAGE$DOWNLOAD/", "$ROOT_STORAGE$DOWNLOAD/")

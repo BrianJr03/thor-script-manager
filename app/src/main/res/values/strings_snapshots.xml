@@ -170,7 +170,8 @@
     <string name="snapshots_import_file_detail">%1$s · %2$s · %3$s</string>
     <string name="snapshots_import_folder_export" translatable="false">SaveScript-export</string>
     <string name="snapshots_import_folder_download">Download</string>
-    <string name="snapshots_import_not_local">That file isn\'t on this device\'s storage. Copy it to Download, then try again.</string>
+    <string name="snapshots_import_copying">Copying the file to Download/SaveScript-export…</string>
+    <string name="snapshots_import_copy_failed">Couldn\'t copy that file to this device. Copy it to Download, then try again.</string>
     <string name="snapshots_import_reading">Reading the file…</string>
     <string name="snapshots_import_route">%1$s → %2$s</string>
     <string name="snapshots_import_from">From</string>

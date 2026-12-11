@@ -17,6 +17,7 @@ import jr.brian.thorsm.data.apps.AppLabels
 import jr.brian.thorsm.data.games.containerLabel
 import jr.brian.thorsm.data.snapshots.CopyRequest
 import jr.brian.thorsm.data.snapshots.CopyState
+import jr.brian.thorsm.data.snapshots.DocumentCopier
 import jr.brian.thorsm.data.snapshots.ExportRequest
 import jr.brian.thorsm.data.snapshots.ImportFile
 import jr.brian.thorsm.data.snapshots.ImportRequest
@@ -48,9 +49,10 @@ class SnapshotsViewModel @AssistedInject constructor(
     repositories: ScriptRepositories,
     labels: AppLabels,
     focus: SnapshotsFocusStore,
+    copier: DocumentCopier,
 ) : ViewModel() {
     private val controller: SnapshotsController? = repositories.get(profileId).let { services ->
-        services.snapshots?.let { SnapshotsController(ServicesSnapshotsSource(services, it, labels), focus, viewModelScope) }
+        services.snapshots?.let { SnapshotsController(ServicesSnapshotsSource(services, it, labels, copier), focus, viewModelScope) }
     }
 
     val state: StateFlow<SnapshotsUiState> = controller?.state ?: MutableStateFlow(SnapshotsUiState()).asStateFlow()
@@ -74,6 +76,7 @@ class ServicesSnapshotsSource(
     private val services: ProfileServices,
     private val repository: SnapshotsRepository,
     private val labels: AppLabels,
+    private val copier: DocumentCopier,
 ) : SnapshotsSource {
     override val scripts: StateFlow<ScriptSnapshot> = services.scripts.state
     override val restoreCommandId: String = repository.spec.restoreCommandId
@@ -134,6 +137,8 @@ class ServicesSnapshotsSource(
     }
 
     override suspend fun importFiles(): List<ImportFile> = repository.importFiles()
+
+    override suspend fun copyDocument(uri: String): ImportFile? = copier.copy(uri).getOrNull()
 
     override suspend fun planImport(folder: String, request: ImportRequest): ImportPlanState {
         val read = repository.planImport(folder, request)

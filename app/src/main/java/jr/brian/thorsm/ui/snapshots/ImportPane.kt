@@ -1,5 +1,7 @@
 package jr.brian.thorsm.ui.snapshots
 
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -128,8 +130,8 @@ private fun ImportHeader(
     onIntent: (SnapshotsIntent) -> Unit,
 ) {
     val spacing = ThorSmTheme.spacing
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { onIntent(SnapshotsIntent.ImportPickPath(pickedPath(it))) }
+    val picker = rememberLauncherForActivityResult(OpenDocumentInDownload()) { uri ->
+        uri?.let { onIntent(SnapshotsIntent.ImportPickDocument(it.toString(), pickedPath(it))) }
     }
     Column(Modifier.fillMaxWidth().padding(bottom = spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
         SectionHeader(
@@ -148,6 +150,7 @@ private fun ImportHeader(
                     stringResource(R.string.snapshots_import_browse),
                     { launchPicker { picker.launch(arrayOf(ANY_TYPE)) } },
                     Modifier.testTag(SnapshotsTags.IMPORT_BROWSE),
+                    enabled = !flow.copying,
                 )
                 ImportStep.REVIEW -> ThorButton(
                     stringResource(R.string.snapshots_import_start), { onIntent(SnapshotsIntent.ConfirmImport) },
@@ -158,6 +161,15 @@ private fun ImportHeader(
             }
         }
     }
+}
+
+/** The system picker, opening in Download (where exports usually are) when the system honors the hint. */
+private class OpenDocumentInDownload : ActivityResultContracts.OpenDocument() {
+    override fun createIntent(context: Context, input: Array<String>): Intent =
+        super.createIntent(context, input).putExtra(
+            DocumentsContract.EXTRA_INITIAL_URI,
+            DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, "$PRIMARY$DOWNLOAD_DIR"),
+        )
 }
 
 /** The picker can be missing on a stripped-down system; that's logged, not a crash. */
@@ -176,6 +188,7 @@ private fun importPrompt(state: SnapshotsUiState, flow: ImportFlow): String {
 
 /** The files step: looking, none found, why a picked file can't be used, then one row per file. */
 private fun LazyListScope.fileItems(flow: ImportFlow, entry: ListEntryFocus, onIntent: (SnapshotsIntent) -> Unit, onLeaveLeft: () -> Unit) {
+    if (flow.copying) item(key = COPYING) { CopyNote(stringResource(R.string.snapshots_import_copying), ThorSmTheme.colors.accent) }
     flow.pickError?.let { error -> item(key = PICK_ERROR) { CopyNote(error.resolve(), ThorSmTheme.colors.danger) } }
     when (val files = flow.files) {
         ImportFiles.Loading -> item(key = NOTE) { CopyNote(stringResource(R.string.snapshots_import_scanning), ThorSmTheme.colors.accent) }
@@ -232,7 +245,7 @@ internal fun importFileDate(file: ImportFile): String =
 
 /**
  * The picked document as the root shell names it, when it's a file in internal storage: the external storage
- * provider's `primary:` ids and the Downloads provider's `raw:` ids. Null for anything else (cloud, SD card).
+ * provider's `primary:` ids and the Downloads provider's `raw:` ids. Null for anything else (cloud, SD card), which is copied first.
  */
 internal fun pickedPath(uri: Uri): String? = runCatching {
     val id = DocumentsContract.getDocumentId(uri)
@@ -262,6 +275,7 @@ private const val DOWNLOAD_DIR = "Download"
 // List keys of the items that aren't rows; paths and keys never hold a NUL, so they can't clash.
 private const val HEADER = "\u0000header"
 private const val PICK_ERROR = "\u0000pick_error"
+private const val COPYING = "\u0000copying"
 private const val LIST_END = "\u0000end"
 
 @CopyPreviews

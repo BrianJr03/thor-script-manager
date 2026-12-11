@@ -155,6 +155,12 @@ class SnapshotsRepositoryTest {
         assertEquals("dolphin", read.result?.candidates?.single()?.emulator)
         assertNull(scripts.state.value.lastOutcome)
 
+        // Another file's answer: no answer.
+        File(dir, TRANSFER).writeText(answer.format(now) + "FILE\t/sdcard/Download/other.savescript.tar\t1\n")
+        assertNull(repository.planImport(VERSION, ImportRequest(path)).result)
+        File(dir, TRANSFER).writeText(answer.format(now) + "FILE\t$path\t1\n")
+        assertEquals(path, repository.planImport(VERSION, ImportRequest(path)).result?.file?.path)
+
         // Left from an earlier run: no answer.
         File(dir, TRANSFER).writeText(answer.format(now - 3_600))
         val stale = repository.planImport(VERSION, ImportRequest(path))
@@ -215,7 +221,7 @@ class SnapshotsRepositoryTest {
         const val VERSION = "v0.1.4"
         const val LIST = "savescript_list.txt"
         const val TRANSFER = "savescript_transfer.txt"
-        const val RUNS = 3
+        const val RUNS = 5
         const val TIMEOUT_MS = 5_000L
     }
 }

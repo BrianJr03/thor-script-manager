@@ -286,18 +286,54 @@ class SnapshotsControllerTest {
         }
         controller.onIntent(SnapshotsIntent.Open)
         controller.onIntent(SnapshotsIntent.OpenImport)
-        controller.onIntent(SnapshotsIntent.ImportPickPath(path))
+        controller.onIntent(SnapshotsIntent.ImportPickDocument(pickedUri, path))
         assertEquals(listOf(ImportRequest(path), ImportRequest(path, target = "eden_nightly")), source.planned)
         assertTrue(controller.state.value.import!!.canImport)
+    }
+
+    @Test
+    fun `a picked file elsewhere is copied into the export folder first, then planned`() = withController { controller, source, _ ->
+        val copied = ImportFile("dolphin_2026-12-01_120000-2.savescript.tar", "/sdcard/Download/SaveScript-export/dolphin_2026-12-01_120000-2.savescript.tar", 9, 1, true)
+        val gate = CompletableDeferred<Unit>()
+        source.copyGate = gate
+        source.copied = copied
+        source.importPlans = { ImportPlanState.Ready(importPlan) }
+        controller.onIntent(SnapshotsIntent.Open)
+        controller.onIntent(SnapshotsIntent.OpenImport)
+        controller.onIntent(SnapshotsIntent.ImportPickDocument(pickedUri, localPath = null))
+        assertTrue(controller.state.value.import!!.copying)
+        // A second pick while it copies does nothing.
+        controller.onIntent(SnapshotsIntent.ImportPickDocument("content://other", localPath = null))
+        source.files = listOf(copied)
+        gate.complete(Unit)
+        assertEquals(listOf(pickedUri), source.documentCopies)
+        val flow = controller.state.value.import!!
+        assertFalse(flow.copying)
+        assertEquals(copied, flow.file)
+        assertEquals(ImportFiles.Ready(listOf(copied)), flow.files)
+        assertEquals(listOf(ImportRequest(copied.path)), source.planned)
+    }
+
+    @Test
+    fun `a copy that fails says so and plans nothing`() = withController { controller, source, _ ->
+        controller.onIntent(SnapshotsIntent.Open)
+        controller.onIntent(SnapshotsIntent.OpenImport)
+        controller.onIntent(SnapshotsIntent.ImportPickDocument(pickedUri, localPath = null))
+        val flow = controller.state.value.import!!
+        assertFalse(flow.copying)
+        assertEquals(UiText.Res(R.string.snapshots_import_copy_failed), flow.pickError)
+        assertEquals(ImportStep.FILE, flow.step)
+        assertTrue(source.planned.isEmpty())
+        // A local file that isn't an export isn't sent either.
+        controller.onIntent(SnapshotsIntent.ImportPickDocument(pickedUri, "/sdcard/Download/notes.txt"))
+        assertEquals(UiText.Res(R.string.snapshots_transfer_error_bad_file), controller.state.value.import?.pickError)
+        assertTrue(source.planned.isEmpty())
     }
 
     @Test
     fun `a failed import stays on the emulators, and B from the files goes back to Import`() = withController { controller, source, _ ->
         controller.onIntent(SnapshotsIntent.Open)
         controller.onIntent(SnapshotsIntent.OpenImport)
-        controller.onIntent(SnapshotsIntent.ImportPickPath(null))
-        assertEquals(UiText.Res(R.string.snapshots_import_not_local), controller.state.value.import?.pickError)
-        assertTrue(source.planned.isEmpty())
         controller.onIntent(SnapshotsIntent.Back)
         assertNull(controller.state.value.import)
         assertEquals(IMPORT_FOCUS, controller.state.value.focusBack)
@@ -306,13 +342,15 @@ class SnapshotsControllerTest {
         source.importPlans = { ImportPlanState.Ready(importPlan) }
         source.importRun = ImportRun.Failed(UiText.Res(R.string.snapshots_transfer_error_no_space))
         controller.onIntent(SnapshotsIntent.OpenImport)
-        controller.onIntent(SnapshotsIntent.ImportPickPath(path))
+        controller.onIntent(SnapshotsIntent.ImportPickDocument(pickedUri, path))
         controller.onIntent(SnapshotsIntent.ConfirmImport)
         val state = controller.state.value
         assertEquals(ImportResult.Failed(UiText.Res(R.string.snapshots_transfer_error_no_space)), state.importResult)
         assertNull(state.selected)
         assertEquals(IMPORT_FOCUS, state.focusBack)
     }
+
+    private val pickedUri = "content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3D2"
 
     private val importPlan = TransferResult(
         Long.MAX_VALUE / 2, "0.1.6", TransferKind.IMPORT, TransferState.PLAN,
@@ -411,6 +449,16 @@ class SnapshotsControllerTest {
         }
 
         override suspend fun importFiles(): List<ImportFile> = files
+
+        var copied: ImportFile? = null
+        var copyGate: CompletableDeferred<Unit>? = null
+        val documentCopies = mutableListOf<String>()
+
+        override suspend fun copyDocument(uri: String): ImportFile? {
+            documentCopies += uri
+            copyGate?.await()
+            return copied
+        }
 
         override suspend fun planImport(folder: String, request: ImportRequest): ImportPlanState {
             planned += request

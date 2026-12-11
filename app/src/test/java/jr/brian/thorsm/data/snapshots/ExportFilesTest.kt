@@ -54,6 +54,24 @@ class ExportFilesTest {
     }
 
     @Test
+    fun `a copied file keeps its name, or gets a unique one before the suffix`() {
+        val name = "dolphin_2026-12-09_222144.savescript.tar"
+        assertEquals(name, ExportFiles.copyName(name, emptySet()))
+        assertEquals("dolphin_2026-12-09_222144-2.savescript.tar", ExportFiles.copyName(name, setOf(name)))
+        assertEquals(
+            "dolphin_2026-12-09_222144-3.savescript.tar",
+            ExportFiles.copyName(name, setOf(name, "dolphin_2026-12-09_222144-2.savescript.tar")),
+        )
+        // Not an export by name: kept, so SaveScript says why; a taken one gets the number at the end.
+        assertEquals("save.tar-2", ExportFiles.copyName("save.tar", setOf("save.tar")))
+        assertEquals("evilname.savescript.tar", ExportFiles.copyName("../evil/name.savescript.tar", emptySet()))
+        assertEquals("a b.savescript.tar", ExportFiles.copyName("a\tb.savescript.tar".replace("\t", " "), emptySet()))
+        assertEquals("ab.savescript.tar", ExportFiles.copyName("a\nb.savescript.tar", emptySet()))
+        assertEquals("imported.savescript.tar", ExportFiles.copyName(null, emptySet()))
+        assertEquals("imported.savescript.tar", ExportFiles.copyName("  ", emptySet()))
+    }
+
+    @Test
     fun `a picked file's path is named as the shell names internal storage`() {
         assertEquals("/sdcard/Download/x.savescript.tar", ExportFiles.shellPath("/storage/emulated/0/Download/x.savescript.tar", "/sdcard/Download"))
         assertEquals("/sdcard/Saves/x.savescript.tar", ExportFiles.shellPath("/sdcard/Saves/x.savescript.tar", "/sdcard/Download"))
