@@ -64,8 +64,9 @@ class PcGamesTest {
         val dd = listOf(gta4, gta4b, bad, cloud, lone)
         assertEquals(
             listOf(
-                "# compatdata/3855761928", "GTA IV", "GTA IV",
+                // By number: the Steam game's appid is smaller than the shortcut's id.
                 "# compatdata/4689340", "Bad Football",
+                "# compatdata/3855761928", "GTA IV", "GTA IV",
                 "# $STEAM_DATA_CONTAINER", "Balatro",
                 "# ${ContainerGroup.OWN_CONTAINERS}", "Lone shortcut",
             ),
