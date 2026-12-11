@@ -2,6 +2,8 @@ package jr.brian.thorsm.ui.snapshots
 
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
+import jr.brian.thorsm.data.games.PcLocation
+import jr.brian.thorsm.data.games.containerLabel
 import jr.brian.thorsm.data.snapshots.Snapshot
 import jr.brian.thorsm.data.snapshots.CopyRequest
 import jr.brian.thorsm.data.snapshots.SnapshotGames
@@ -42,9 +44,22 @@ data class SnapshotEmulator(
     fun contentsOf(snapshot: Snapshot): SnapshotContents = when (val games = snapshot.games) {
         null -> SnapshotContents.Unknown
         SnapshotGames.Everything -> SnapshotContents.Everything
-        is SnapshotGames.Chosen -> SnapshotContents.Games(games.keys.map { SnapshotGame(it, gameNames[it], it == sharedKey) })
+        is SnapshotGames.Chosen -> SnapshotContents.Games(onePerGame(games.keys.map { SnapshotGame(it, gameNames[it], it == sharedKey) }))
     }
 }
+
+/**
+ * [games] with a PC game listed once: its save folders are separate keys (`compatdata/3855761928:AppData/...` twice
+ * for GTA IV), so the ones in the same container with the same name read as one game. Only keys in a known PC container
+ * ([containerLabel] names it) are merged; every other emulator's list stays as it is.
+ */
+fun onePerGame(games: List<SnapshotGame>): List<SnapshotGame> = games.distinctBy { game ->
+    val pc = PcLocation.of(game.key)?.takeIf { game.name != null && containerLabel(it.container) !is UiText.Raw }
+    if (pc == null) game.key else "${pc.container}$PC_GAME_SEPARATOR${game.name}"
+}
+
+/** Between a PC game's container and name in [onePerGame]'s grouping; no container or name holds a NUL. */
+private const val PC_GAME_SEPARATOR = '\u0000'
 
 /** Which list the pane shows: the emulators, or one emulator's snapshots. */
 enum class SnapshotsStep { EMULATORS, SNAPSHOTS }
