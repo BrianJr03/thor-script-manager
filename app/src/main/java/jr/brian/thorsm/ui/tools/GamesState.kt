@@ -26,6 +26,8 @@ data class GameRow(
     val container: String? = null,
     /** Its name is a folder that doesn't say which game it is (an engine's or a publisher's, like RenPy). */
     val guessed: Boolean = false,
+    /** A PC game's name that SaveScript found (a Steam manifest, an engine's game folder), not its save folder's name. */
+    val realName: Boolean = false,
     /** In the saved games line but no longer in the list: its container (or save folder) is gone for now. */
     val gone: Boolean = false,
     /** What screens call [container] ([containerNames]); null for every other kind, or before it's worked out. */
@@ -91,7 +93,8 @@ fun GamesSnapshot.states(): Map<String, GamesState> = chosen.mapValues { (emulat
             new = unit.key !in seenKeys,
             ticked = unit.key in ticked,
             container = location?.container,
-            guessed = location?.let(::isGuessedFolder) == true,
+            guessed = location?.let { isGuessedName(it, unit.name) } == true,
+            realName = location?.let { isRealName(it, unit.name) } == true,
         )
     }
     // A PC game whose container is gone stays in the list, so it can still be unticked.

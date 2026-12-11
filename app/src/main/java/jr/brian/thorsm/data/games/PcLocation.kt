@@ -39,6 +39,9 @@ private const val SHORT_ID_LENGTH = 4
  */
 data class LocalContainer(val steam: Boolean, val shortId: String)
 
+/** The Steam app id of GameNative's per-game container [id] (`xuser-STEAM_2379780` is `2379780`); null for others. */
+fun steamAppId(id: String): String? = STEAM.matchEntire(id)?.groupValues?.get(1)
+
 /** [id] as a [LocalContainer]; null for every other kind of container. */
 fun localContainer(id: String): LocalContainer? {
     val steam = LOCAL_STEAM.matchEntire(id)

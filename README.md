@@ -282,10 +282,12 @@ how long they're kept, and restore. Commands:
   games gets a header (Shared 1 to 5, Container <id>, or for a local container its most likely game, such as Local
   game · GTA IV, else its short id) showing how many are ticked, and one-game containers share an Own containers
   header. GameNative (one game per container) and a list with a single container stay flat. A on a header ticks or
-  unticks its whole container, and L2/R2 jump between headers (20 rows when there are none). Games are named by their
-  save folder; an engine's or publisher's folder (RenPy, Godot, Rockstar Games) gets a Guessed pill. A ticked game
-  that's no longer found (its container or save folder is gone) stays listed with a Gone pill, so it can be unticked.
-  The row's second line and the details name the container the same way; its id is part of the game's ID.
+  unticks its whole container, and L2/R2 jump between headers (20 rows when there are none). Games show their real
+  name when SaveScript finds one, otherwise their save folder's name; an engine's or publisher's folder (RenPy, Godot,
+  Rockstar Games) with no real name gets a Guessed pill. A GameNative Steam container reads Steam game · <name> when
+  one of its games has a name. A ticked game that's no longer found (its container or save folder is gone) stays
+  listed with a Gone pill, so it can be unticked. The row's second line and the details name the container the same
+  way; its id is part of the game's ID.
 - **PC save backups** (in Settings) shows when the target version's `savescript.conf.example` has a `PC_MAX_MB=`
   line. Size limit per game (10 to 200 MB, default 50) writes `PC_MAX_MB=`; games with bigger saves are listed but
   not backed up. A limit set by hand in the settings file shows as its own choice, and `0` shows as No limit. Back

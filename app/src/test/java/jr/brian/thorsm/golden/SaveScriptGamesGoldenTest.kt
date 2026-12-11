@@ -37,16 +37,29 @@ class SaveScriptGamesGoldenTest {
      */
     @Test
     fun `local containers on a Thor are told apart`() {
-        val parsed = GameNames { null }.named(requireNotNull(GamesListParser.parse(File(THOR_INPUT).readText())))
-        val snapshot = GamesSnapshot(parsed, mapOf(GAMEHUB to null), emptyMap(), pcEmulators = setOf(GAMEHUB))
-        val rows = snapshot.states().getValue(GAMEHUB).rows
-        val text = buildString {
+        Golden.check("savescript/games_gamehub_thor.golden", containers(THOR_INPUT, GAMEHUB))
+    }
+
+    /**
+     * Names SaveScript fills in from Steam manifests and engine folders (save-script #76): a real name is never Guessed,
+     * and a Steam container reads "Steam game · <name>" when one of its games has a name, else its app id.
+     */
+    @Test
+    fun `real names from SaveScript`() {
+        Golden.check("savescript/games_pc_names.golden", containers(NAMES_INPUT, GAMEHUB) + containers(NAMES_INPUT, GAMENATIVE))
+    }
+
+    /** One line per container of [emulator] in [input]: its id, its label, and its games (guessed ones marked). */
+    private fun containers(input: String, emulator: String): String {
+        val parsed = GameNames { null }.named(requireNotNull(GamesListParser.parse(File(input).readText())))
+        val snapshot = GamesSnapshot(parsed, mapOf(emulator to null), emptyMap(), pcEmulators = setOf(emulator))
+        val rows = snapshot.states().getValue(emulator).rows
+        return buildString {
             rows.groupBy { it.container }.toSortedMap(compareBy { it }).forEach { (container, inside) ->
                 val label = label(requireNotNull(inside.first().containerName))
                 appendLine("$container | $label | ${inside.joinToString { if (it.guessed) "${it.label} (guessed)" else it.label }}")
             }
         }
-        Golden.check("savescript/games_gamehub_thor.golden", text)
     }
 
     /** A label as its string resource's name and arguments, or the raw text. */
@@ -62,5 +75,7 @@ class SaveScriptGamesGoldenTest {
         const val INPUT = "src/test/resources/golden/savescript/games_pc.txt"
         const val THOR_INPUT = "src/test/resources/golden/savescript/games_gamehub_thor.txt"
         const val GAMEHUB = "gamehub_lite"
+        const val GAMENATIVE = "gamenative"
+        const val NAMES_INPUT = "src/test/resources/golden/savescript/games_pc_names.txt"
     }
 }

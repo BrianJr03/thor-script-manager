@@ -4,10 +4,13 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.games.GameKind
 import jr.brian.thorsm.data.games.LocalContainer
+import jr.brian.thorsm.data.games.PcLocation
 import jr.brian.thorsm.data.games.containerLabel
 import jr.brian.thorsm.data.games.localContainer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Local containers go by their most likely game, or their short id (#125); other containers keep their label. */
@@ -53,7 +56,38 @@ class ContainerNamesTest {
     fun `other containers keep their label`() {
         val names = containerNames(listOf(row("containers/0", "Balatro", 1), row("xuser-STEAM_2379780", "Balatro", 1)))
         assertEquals(containerLabel("containers/0"), names["containers/0"])
-        assertEquals(containerLabel("xuser-STEAM_2379780"), names["xuser-STEAM_2379780"])
+        // A Steam container names its game once one of its saves has a name (save-script #76).
+        assertEquals(UiText.Res(R.string.games_container_steam_named, listOf("Balatro")), names["xuser-STEAM_2379780"])
+    }
+
+    @Test
+    fun `a real name beats a bigger save named by its folder, and a Steam container names its game`() {
+        val steam = "xuser-STEAM_3832490"
+        val names = containerNames(
+            listOf(
+                row(gta4, "Rockstar Games", 65_000_000, guessed = true),
+                row(gta4, "Settings", 9_000_000),
+                row(gta4, "Grand Theft Auto IV", 10).copy(realName = true),
+                row(steam, "3832490", 20_480),
+                row("xuser-STEAM_1145360", "1145360", 4_096),
+            ),
+        )
+        assertEquals(UiText.Res(R.string.games_container_local_named, listOf("Grand Theft Auto IV")), names[gta4])
+        assertEquals(containerLabel("xuser-STEAM_1145360"), names["xuser-STEAM_1145360"])
+        // An app id folder alone isn't a name.
+        assertEquals(containerLabel(steam), names[steam])
+        val named = containerNames(listOf(row(steam, "Antivirus Survivors", 20_480).copy(realName = true)))
+        assertEquals(UiText.Res(R.string.games_container_steam_named, listOf("Antivirus Survivors")), named[steam])
+    }
+
+    @Test
+    fun `a real name is never guessed`() {
+        val renpy = PcLocation("virtual_containers/steam_local28c9", "AppData/Roaming/RenPy")
+        assertTrue(isGuessedName(renpy, null))
+        assertTrue(isGuessedName(renpy, "RenPy"))
+        assertFalse(isGuessedName(renpy, "Doki Doki Literature Club"))
+        assertTrue(isRealName(renpy, "Doki Doki Literature Club"))
+        assertFalse(isRealName(PcLocation("x", "AppData/Roaming/Balatro"), "Balatro"))
     }
 
     @Test

@@ -1,0 +1,13 @@
+GAMES	1796960000	0.1.7
+EMU	gamenative	scanned
+GAME	gamenative	xuser-STEAM_2379780:AppData/Roaming/Balatro	pc	27648	1765300000	/data/data/app.gamenative/files/imagefs_shared/home/xuser-STEAM_2379780/.wine/drive_c/users/xuser/AppData/Roaming/Balatro	Balatro
+GAME	gamenative	xuser-STEAM_2379780:AppData/Roaming/GSE Saves/2379780	pc	11264	1765300000	/data/data/app.gamenative/files/imagefs_shared/home/xuser-STEAM_2379780/.wine/drive_c/users/xuser/AppData/Roaming/GSE Saves/2379780	-
+GAME	gamenative	xuser-STEAM_3832490:AppData/Roaming/GSE Saves/3832490	pc	20480	1796000000	/data/data/app.gamenative/files/imagefs_shared/home/xuser-STEAM_3832490/.wine/drive_c/users/xuser/AppData/Roaming/GSE Saves/3832490	Antivirus Survivors
+GAME	gamenative	xuser-STEAM_1145360:AppData/Roaming/GSE Saves/1145360	pc	4096	1796000000	/data/data/app.gamenative/files/imagefs_shared/home/xuser-STEAM_1145360/.wine/drive_c/users/xuser/AppData/Roaming/GSE Saves/1145360	-
+GAME	gamenative	xuser-CUSTOM_GAME_1926969960:AppData/Roaming/Goldberg SocialClub Emu Saves/GTA IV	pc	7763636	1794881984	/data/data/app.gamenative/files/imagefs_shared/home/xuser-CUSTOM_GAME_1926969960/.wine/drive_c/users/xuser/AppData/Roaming/Goldberg SocialClub Emu Saves/GTA IV	GTA IV
+EMU	gamehub_lite	scanned
+GAME	gamehub_lite	virtual_containers/steam_local28c9a595-1d3b-412b-a32a-2bada20478fe:AppData/Roaming/RenPy	pc	2774700	1766273622	/data/data/gamehub.lite/files/usr/home/virtual_containers/steam_local28c9a595-1d3b-412b-a32a-2bada20478fe/drive_c/users/steamuser/AppData/Roaming/RenPy	Doki Doki Literature Club
+GAME	gamehub_lite	virtual_containers/steam_localea8c6a3f-bbb2-48d3-8649-0d8c0f73d866:AppData/Roaming/RenPy	pc	2648317	1765728895	/data/data/gamehub.lite/files/usr/home/virtual_containers/steam_localea8c6a3f-bbb2-48d3-8649-0d8c0f73d866/drive_c/users/steamuser/AppData/Roaming/RenPy	-
+GAME	gamehub_lite	virtual_containers/local_4cb3268a-e48b-4754-94fd-fe75c1f38d11:AppData/Local/Rockstar Games	pc	787508	1765909898	/data/data/gamehub.lite/files/usr/home/virtual_containers/local_4cb3268a-e48b-4754-94fd-fe75c1f38d11/drive_c/users/steamuser/AppData/Local/Rockstar Games	Grand Theft Auto V
+GAME	gamehub_lite	virtual_containers/local_4cb3268a-e48b-4754-94fd-fe75c1f38d11:Documents/Rockstar Games	pc	349408	1765909908	/data/data/gamehub.lite/files/usr/home/virtual_containers/local_4cb3268a-e48b-4754-94fd-fe75c1f38d11/drive_c/users/steamuser/Documents/Rockstar Games	-
+GAME	gamehub_lite	virtual_containers/10521:AppData/Roaming/PlatinumGames	pc	23	1764693722	/data/data/gamehub.lite/files/usr/home/virtual_containers/10521/drive_c/users/steamuser/AppData/Roaming/PlatinumGames	NieR:Automata
