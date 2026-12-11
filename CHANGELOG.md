@@ -3,9 +3,9 @@
 ## [Unreleased]
 
 ### Added
-- SaveScript: choose the size limit per PC game and whether games with Steam Cloud are backed up, in Settings (PC save backups).
-- SaveScript: pick which PC games' saves are backed up (GameHub Lite and GameNative), grouped by container.
-- SaveScript: PC games show their real names when SaveScript knows them, and Steam containers say which game they hold.
+- SaveScript: pick which PC games' saves are backed up (GameHub Lite and GameNative), grouped by container (needs SaveScript 0.1.5 or later).
+- SaveScript: PC games show their real names when the apps' own files have them, and GameNative Steam containers say which game they hold.
+- SaveScript: in Settings (PC save backups), choose the size limit per PC game and whether games with Steam Cloud are backed up.
 - SaveScript: copy a PC game's save to another app or container, with a preview and a safety snapshot.
 - While a command runs, the controls show about how long it takes, based on its last few runs.
 
