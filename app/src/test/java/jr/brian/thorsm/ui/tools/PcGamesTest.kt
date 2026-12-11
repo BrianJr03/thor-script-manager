@@ -108,6 +108,7 @@ class PcGamesTest {
         assertTrue(isGuessedFolder(PcLocation("containers/0", "AppData/Roaming/RenPy")))
         assertTrue(isGuessedFolder(PcLocation("v/1", "AppData/Local/Rockstar Games/")))
         assertTrue(isGuessedFolder(PcLocation("v/1", "AppData/Roaming/Godot")))
+        assertTrue(isGuessedFolder(PcLocation("virtual_containers/10521", "AppData/Roaming/PlatinumGames")))
         assertFalse(isGuessedFolder(PcLocation("xuser-STEAM_1", "AppData/Roaming/GSE Saves/2379780")))
         assertFalse(isGuessedFolder(PcLocation("v/1", "AppData/Roaming/Goldberg SocialClub Emu Saves/GTA IV")))
         assertFalse(isGuessedFolder(PcLocation("v/1", "AppData/Roaming/Balatro")))

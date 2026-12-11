@@ -10,7 +10,7 @@ import jr.brian.thorsm.data.games.localContainer
  * Folders whose name says which engine or publisher made the game, not which game it is (`AppData/Roaming/RenPy`), so
  * a game named after one gets the Guessed pill. Goldberg and GSE saves are named by the game's own subfolder instead.
  */
-private val GUESSED_FOLDERS = setOf("godot", "renpy", "gse saves", "goldberg socialclub emu saves", "rockstar games")
+private val GUESSED_FOLDERS = setOf("godot", "renpy", "gse saves", "goldberg socialclub emu saves", "rockstar games", "platinumgames")
 
 private const val PATH_SEPARATOR = '/'
 
