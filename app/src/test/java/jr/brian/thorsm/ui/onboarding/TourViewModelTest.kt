@@ -74,6 +74,44 @@ class TourViewModelTest {
     }
 
     @Test
+    fun `a script without device reports gets no device report step, and Next counts the steps shown`() = withVm { vm, _ ->
+        vm.onIntent(TourIntent.ScriptChanged(deviceReport = false))
+        vm.onIntent(TourIntent.Start)
+        val steps = vm.state.value.steps
+        assertEquals(tourSteps(deviceReport = false), steps)
+        assertTrue(steps.none { it.spot == TourSpot.REPORT })
+        repeat(steps.size - 1) { vm.onIntent(TourIntent.Next) }
+        assertEquals(TourSpot.REPLAY_TOUR, vm.state.value.currentStep?.spot)
+        vm.onIntent(TourIntent.Next)
+        assertFalse(vm.state.value.running)
+    }
+
+    @Test
+    fun `a script with device reports gets the device report step after Tools`() = withVm { vm, _ ->
+        vm.onIntent(TourIntent.ScriptChanged(deviceReport = true))
+        assertEquals(tourSteps(deviceReport = true), vm.state.value.steps)
+        vm.onIntent(TourIntent.Start)
+        val steps = vm.state.value.steps
+        assertEquals(tourSteps(deviceReport = false).size + 1, steps.size)
+        val tools = steps.indexOfFirst { it.spot == TourSpot.TOOLS }
+        repeat(tools + 1) { vm.onIntent(TourIntent.Next) }
+        assertEquals(TourSpot.REPORT, vm.state.value.currentStep?.spot)
+        repeat(steps.size - tools - 2) { vm.onIntent(TourIntent.Next) }
+        assertEquals(TourSpot.REPLAY_TOUR, vm.state.value.currentStep?.spot)
+    }
+
+    @Test
+    fun `a script change keeps a running tour's steps until the next start`() = withVm { vm, _ ->
+        vm.onIntent(TourIntent.ScriptChanged(deviceReport = true))
+        vm.onIntent(TourIntent.Start)
+        vm.onIntent(TourIntent.ScriptChanged(deviceReport = false))
+        assertEquals(tourSteps(deviceReport = true), vm.state.value.steps)
+        vm.onIntent(TourIntent.Skip)
+        vm.onIntent(TourIntent.Start)
+        assertEquals(tourSteps(deviceReport = false), vm.state.value.steps)
+    }
+
+    @Test
     fun `skip ends it and marks it seen`() = withVm { vm, store ->
         vm.onIntent(TourIntent.Start)
         vm.onIntent(TourIntent.Skip)

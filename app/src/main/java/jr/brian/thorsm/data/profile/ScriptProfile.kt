@@ -67,6 +67,11 @@ data class ScriptProfile(
     val notification: ConfSwitch? = null,
     /** The size cap and Steam Cloud choice for PC emulator save backups in [config]; null when the script has neither. */
     val pcBackup: PcBackupSpec? = null,
+    /**
+     * The script's new-issue link for a device report (its issue template), which the Report card fills in from
+     * [reportFile]; null when the script asks for none.
+     */
+    val deviceReportUrl: String? = null,
 ) {
     /**
      * The variant an asset name stands for, matched the way ThorSM always has: the name must end with the text after

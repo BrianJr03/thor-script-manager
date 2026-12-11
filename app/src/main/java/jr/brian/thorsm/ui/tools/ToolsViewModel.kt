@@ -59,6 +59,8 @@ data class ToolsLocal(
     val message: UiText? = null,
     /** Shown in the report viewer when Share failed; cleared when the viewer opens or closes. */
     val shareError: UiText? = null,
+    /** What Send device report did (opened, full report on the clipboard, no browser); shown on the Report card. */
+    val deviceReportNote: UiText? = null,
     /** The games picker, over Choose emulators when it was opened from there. */
     val games: GamesPicker? = null,
     /** Ticks kept from games pickers left with B, by emulator. Dropped by Cancel, by Save, and for another version. */
@@ -92,6 +94,7 @@ sealed interface ToolsIntent {
     data object OpenReport : ToolsIntent
     data object CloseReport : ToolsIntent
     data class ShareFailed(val folder: String) : ToolsIntent
+    data class DeviceReportSent(val note: UiText) : ToolsIntent
     data object OpenApps : ToolsIntent
     data class ToggleApp(val app: String) : ToolsIntent
     data object SaveApps : ToolsIntent
@@ -286,6 +289,7 @@ class ToolsViewModel @AssistedInject constructor(
             is ToolsIntent.ShareFailed -> local.update {
                 it.copy(shareError = UiText.Res(R.string.report_share_failed, listOf(intent.folder)))
             }
+            is ToolsIntent.DeviceReportSent -> local.update { it.copy(deviceReportNote = intent.note) }
             ToolsIntent.OpenApps -> folder?.let { openApps(it) }
             is ToolsIntent.ToggleApp -> local.update { l ->
                 val picker = l.apps ?: return@update l

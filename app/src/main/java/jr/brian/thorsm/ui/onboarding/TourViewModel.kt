@@ -22,7 +22,7 @@ import javax.inject.Qualifier
  * back (storage gate, update dialog, trust prompt). [seen] is null until the onboarding store is read.
  */
 data class TourUiState(
-    val steps: List<TourStep> = TOUR_STEPS,
+    val steps: List<TourStep> = tourSteps(deviceReport = false),
     val stepIndex: Int? = null,
     val gate: TourGate = TourGate(),
     val seen: Boolean? = null,
@@ -43,6 +43,12 @@ sealed interface TourIntent {
 
     /** Done on the last step. */
     data object Finish : TourIntent
+
+    /**
+     * The active script changed: [deviceReport] when it asks for device reports, which adds the device report step.
+     * A running tour keeps its steps; the next one picks this up.
+     */
+    data class ScriptChanged(val deviceReport: Boolean) : TourIntent
 
     /** What else is on screen changed (storage gate, update dialog, trust prompt). */
     data class GateChanged(val gate: TourGate) : TourIntent
@@ -78,6 +84,9 @@ class TourViewModel @Inject constructor(
     /** Set once the tour started on its own, so it never does twice in one run (a skip still being saved). */
     private var autoStarted = false
 
+    /** The active script asks for device reports (see [TourIntent.ScriptChanged]). */
+    private var deviceReport = false
+
     init {
         viewModelScope.launch {
             store.tourSeen.collect { seen ->
@@ -93,6 +102,10 @@ class TourViewModel @Inject constructor(
             TourIntent.Next -> next()
             TourIntent.Back -> back()
             TourIntent.Skip, TourIntent.Finish -> end()
+            is TourIntent.ScriptChanged -> {
+                deviceReport = intent.deviceReport
+                if (!_state.value.running) _state.update { it.copy(steps = tourSteps(deviceReport)) }
+            }
             is TourIntent.GateChanged -> {
                 _state.update { it.copy(gate = intent.gate) }
                 maybeAutoStart()
@@ -110,8 +123,10 @@ class TourViewModel @Inject constructor(
     }
 
     private fun start() {
-        if (_state.value.running || _state.value.steps.isEmpty()) return
-        _state.update { it.copy(stepIndex = 0) }
+        if (_state.value.running) return
+        val steps = tourSteps(deviceReport)
+        if (steps.isEmpty()) return
+        _state.update { it.copy(steps = steps, stepIndex = 0) }
     }
 
     private fun next() {

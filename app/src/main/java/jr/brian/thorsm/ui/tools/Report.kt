@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,7 +56,11 @@ import jr.brian.thorsm.ui.theme.ThorSmTheme
 import kotlinx.coroutines.launch
 import java.io.File
 
-/** Run the script's report, which it writes to [reportFile], or open the last one. Shown in Tools. */
+/**
+ * Run the script's report, which it writes to [reportFile], or open the last one. Shown in Tools. With
+ * [onSendDeviceReport] (a script that asks for device reports) and a report, it also offers Send device report;
+ * [deviceReportNote] says what that did.
+ */
 @Composable
 fun ReportCard(
     reportFile: String,
@@ -65,6 +70,8 @@ fun ReportCard(
     onView: () -> Unit,
     modifier: Modifier = Modifier,
     reportButton: FocusRequester? = null,
+    onSendDeviceReport: (() -> Unit)? = null,
+    deviceReportNote: UiText? = null,
 ) {
     val colors = ThorSmTheme.colors
     ControlsCard(modifier) {
@@ -76,7 +83,14 @@ fun ReportCard(
                 kind = ButtonKind.Primary, enabled = enabled, focusRequester = reportButton,
             )
             if (hasReport) ThorButton(stringResource(R.string.tools_report_view), onView, Modifier.testTag(ToolsTags.VIEW_REPORT))
+            if (hasReport && onSendDeviceReport != null) {
+                ThorButton(
+                    stringResource(R.string.device_report_send), onSendDeviceReport, Modifier.testTag(ToolsTags.SEND_DEVICE_REPORT),
+                    icon = Icons.AutoMirrored.Filled.Send,
+                )
+            }
         }
+        deviceReportNote?.let { Text(it.resolve(), style = ThorSmTheme.type.body, color = colors.textSecondary) }
     }
 }
 
@@ -204,4 +218,15 @@ private val PREVIEW_REPORT = ReportText("8.3-16gb", "AYNRAMSCRIPT report, 2026-1
 @Composable
 private fun ReportCardPreview() {
     PreviewSurface { ReportCard("dropcache_report.txt", enabled = true, hasReport = true, onReport = {}, onView = {}) }
+}
+
+@ThemePreviews
+@Composable
+private fun ReportCardDeviceReportPreview() {
+    PreviewSurface {
+        ReportCard(
+            "dropcache_report.txt", enabled = true, hasReport = true, onReport = {}, onView = {},
+            onSendDeviceReport = {}, deviceReportNote = UiText.Res(R.string.device_report_opened_clipboard),
+        )
+    }
 }

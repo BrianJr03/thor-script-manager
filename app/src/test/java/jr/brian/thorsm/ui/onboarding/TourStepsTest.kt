@@ -27,7 +27,23 @@ class TourStepsTest {
 
     @Test
     fun `the tour is short`() {
-        assertTrue(TOUR_STEPS.size in 5..6)
+        assertTrue(tourSteps(deviceReport = false).size in 5..6)
+        assertTrue(tourSteps(deviceReport = true).size in 6..7)
+    }
+
+    @Test
+    fun `the device report step shows only for a script that asks for reports, in Tools on the Report card`() {
+        val without = tourSteps(deviceReport = false)
+        val with = tourSteps(deviceReport = true)
+        assertEquals(without.size + 1, with.size)
+        assertTrue(without.none { it.deviceReportOnly || it.spot == TourSpot.REPORT })
+        val report = with.single { it.deviceReportOnly }
+        assertEquals(TopSection.TOOLS, report.section)
+        assertEquals(TourSpot.REPORT, report.spot)
+        // Right after the Tools step, and the rest in the same order.
+        assertEquals(with.indexOfFirst { it.spot == TourSpot.TOOLS } + 1, with.indexOf(report))
+        assertEquals(without, with - report)
+        assertEquals(TOUR_STEPS, with)
     }
 
     @Test
@@ -45,16 +61,20 @@ class TourStepsTest {
     }
 
     @Test
-    fun `the tour lights the rail, the switcher, the panel, Tools and Replay`() {
+    fun `the tour lights the rail, the switcher, the panel, Tools, the report and Replay`() {
         assertEquals(
-            listOf(TourSpot.RAIL, TourSpot.SWITCHER, TourSpot.PANEL, TourSpot.TOOLS, TourSpot.REPLAY_TOUR),
+            listOf(TourSpot.RAIL, TourSpot.SWITCHER, TourSpot.PANEL, TourSpot.TOOLS, TourSpot.REPORT, TourSpot.REPLAY_TOUR),
             TOUR_STEPS.mapNotNull { it.spot },
         )
     }
 
     @Test
     fun `an in-pane spot comes with the section it lives in`() {
-        val home = mapOf(TourSpot.TOOLS to TopSection.TOOLS, TourSpot.REPLAY_TOUR to TopSection.SETTINGS)
+        val home = mapOf(
+            TourSpot.TOOLS to TopSection.TOOLS,
+            TourSpot.REPORT to TopSection.TOOLS,
+            TourSpot.REPLAY_TOUR to TopSection.SETTINGS,
+        )
         for (step in TOUR_STEPS) {
             val spot = step.spot ?: continue
             if (spot.inPane) assertEquals(home.getValue(spot), step.section)

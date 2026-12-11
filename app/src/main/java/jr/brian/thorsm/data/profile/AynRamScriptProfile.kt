@@ -86,4 +86,6 @@ val AynRamScriptProfile = ScriptProfile(
     windowSkip = WindowSkip(arg = "nowindow", confKey = "WINDOW", confOff = "off"),
     // 8.8 and later: NOTIFY=off in dropcache.conf; dropcache_body.sh sets the default (NOTIFY=on).
     notification = ConfSwitch(key = "NOTIFY", off = "off", since = KeyedValue("dropcache_body.sh", "NOTIFY")),
+    // 8.9 and later ask every user to send dropcache_report.txt with this template.
+    deviceReportUrl = "https://github.com/asa07-salihg/AynRamScript/issues/new?template=device_report.md",
 )

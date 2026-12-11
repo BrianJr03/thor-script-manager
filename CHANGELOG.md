@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- AynRamScript: after running Report in Tools, press Send device report to open the script's Device report issue on GitHub, already filled in. If the report is too long for the link, the full report is copied for you to paste. The tour points this out too.
+
 ## [1.8.0] - 2026-12-11
 
 ### Added
