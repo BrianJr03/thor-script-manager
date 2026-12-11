@@ -24,6 +24,7 @@ import jr.brian.thorsm.data.snapshots.CopyFileAction
 import jr.brian.thorsm.data.snapshots.CopyPlan
 import jr.brian.thorsm.data.snapshots.CopyRefusal
 import jr.brian.thorsm.data.snapshots.CopyWarning
+import jr.brian.thorsm.data.snapshots.KeptFile
 import jr.brian.thorsm.data.snapshots.Snapshot
 import jr.brian.thorsm.data.snapshots.SnapshotGames
 import jr.brian.thorsm.data.snapshots.SnapshotReason
@@ -65,12 +66,12 @@ internal fun LazyListScope.reviewItems(flow: CopyFlow, entry: ListEntryFocus, on
     }
 }
 
-/** Why SaveScript won't copy, in the user's words. */
+/** Why SaveScript won't copy, in the user's words where ThorSM knows the reason, else in SaveScript's. */
 @Composable
-private fun refusalText(refusal: CopyRefusal): String = when (refusal) {
-    CopyRefusal.TargetMissing -> stringResource(R.string.copy_save_refuse_missing)
-    CopyRefusal.Userdata -> stringResource(R.string.copy_save_refuse_userdata)
-    is CopyRefusal.Other -> stringResource(R.string.copy_save_refuse_other, refusal.reason)
+private fun refusalText(refusal: CopyRefusal): String = when (refusal.code) {
+    CopyRefusal.NO_CONTAINER -> stringResource(R.string.copy_save_refuse_missing)
+    CopyRefusal.STEAM_USERDATA -> stringResource(R.string.copy_save_refuse_userdata)
+    else -> stringResource(R.string.copy_save_refuse_other, refusal.message)
 }
 
 /** The gold warnings over the files: Steam Cloud, and a profile that differs with a chooser for the target's. */
@@ -84,6 +85,7 @@ private fun CopyWarnings(plan: CopyPlan, profile: String?, onIntent: (SnapshotsI
         plan.warnings.forEach { warning ->
             when (warning) {
                 CopyWarning.SteamCloud -> Text(stringResource(R.string.copy_save_warn_cloud), style = ThorSmTheme.type.body, color = colors.warning)
+                is CopyWarning.AppRunning -> Text(stringResource(R.string.copy_save_warn_running, warning.names), style = ThorSmTheme.type.body, color = colors.warning)
                 is CopyWarning.ProfileMismatch -> {
                     val target = profile ?: warning.targets.firstOrNull().orEmpty()
                     Text(stringResource(R.string.copy_save_warn_profile, warning.source, target), style = ThorSmTheme.type.body, color = colors.warning)
@@ -113,6 +115,7 @@ fun CopyFileRow(file: CopyFile, onLeaveLeft: () -> Unit, modifier: Modifier = Mo
         when {
             file.targetNewer -> StatusPill(stringResource(R.string.copy_save_target_newer), colors.danger)
             file.action == CopyFileAction.NEW -> StatusPill(stringResource(R.string.copy_save_new), colors.success)
+            file.action == CopyFileAction.SAME -> StatusPill(stringResource(R.string.copy_save_same), colors.textSecondary)
             else -> StatusPill(stringResource(R.string.copy_save_overwrite), colors.warning)
         }
         Text(formatBytes(file.bytes), style = ThorSmTheme.type.label, color = colors.textSecondary)
@@ -125,7 +128,8 @@ fun CopyFileRow(file: CopyFile, onLeaveLeft: () -> Unit, modifier: Modifier = Mo
 private fun CopySummary(plan: CopyPlan) {
     val count = plan.files.size
     val files = pluralStringResource(R.plurals.copy_save_summary, count, count, formatBytes(plan.bytes))
-    val text = if (plan.kept.isEmpty()) files else stringResource(R.string.copy_save_keeps, files, plan.kept.joinToString())
+    val kept = plan.kept.map { it.path.substringAfterLast('/') }.distinct()
+    val text = if (kept.isEmpty()) files else stringResource(R.string.copy_save_keeps, files, kept.joinToString())
     Text(text, style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
 }
 
@@ -203,10 +207,10 @@ internal object PreviewCopy {
     val flowApp = flow.pickingGame(GTA4)
     val flowContainer = flowApp.pickingApp("gamenative").withContainers(
         "gamenative",
-        listOf(
+        CopyContainers.Ready(listOf(
             CopyContainer("xuser-CUSTOM_GAME_1926969960", UiText.Res(R.string.games_container_custom, listOf("1926969960")), hasGame = true),
             CopyContainer("xuser-STEAM_12210", UiText.Res(R.string.games_container_steam, listOf("12210")), hasGame = false),
-        ),
+        )),
     )
     private val reviewing = flowContainer.pickingContainer("xuser-CUSTOM_GAME_1926969960")
 
@@ -218,12 +222,19 @@ internal object PreviewCopy {
             CopyFile("0F74F4C4/SGTA402", CopyFileAction.OVERWRITE, 524_288, NOW_S - 24 * DAY_S),
             CopyFile("0F74F4C4/SGTA403", CopyFileAction.OVERWRITE, 509_952, NOW_S - 8 * DAY_S, targetNewer = true),
         ),
-        warnings = listOf(CopyWarning.ProfileMismatch("0F74F4C4", listOf("638303EC", "0F74F4C4")), CopyWarning.SteamCloud),
-        kept = listOf("ProfileSettings"),
+        warnings = listOf(
+            CopyWarning.ProfileMismatch("0F74F4C4", listOf("638303EC", "C8D2A1F0")),
+            CopyWarning.SteamCloud,
+            CopyWarning.AppRunning("GameNative"),
+        ),
+        kept = listOf(KeptFile("638303EC/ControlMap.dat", 11, NOW_S)),
     )
     private val request = requireNotNull(reviewing.request())
     val flowReview = reviewing.withPlan(request, CopyPlanState.Ready(plan)).copy(profile = "638303EC")
-    val flowRefused = reviewing.withPlan(request, CopyPlanState.Ready(plan.copy(refusal = CopyRefusal.TargetMissing)))
+    val flowRefused = reviewing.withPlan(
+        request,
+        CopyPlanState.Ready(plan.copy(refusal = CopyRefusal(CopyRefusal.NO_CONTAINER, "container xuser-CUSTOM_GAME_1926969960 of gamenative is not there"))),
+    )
 }
 
 @CopyPreviews

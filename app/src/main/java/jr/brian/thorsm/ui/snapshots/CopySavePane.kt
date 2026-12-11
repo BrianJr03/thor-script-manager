@@ -200,6 +200,7 @@ private fun LazyListScope.containerRows(
 ) {
     when (val containers = flow.containers) {
         null, CopyContainers.Loading -> item(key = NOTE) { CopyNote(stringResource(R.string.copy_save_loading_containers), ThorSmTheme.colors.accent) }
+        is CopyContainers.Failed -> item(key = NOTE) { CopyNote(containers.reason.resolve(), ThorSmTheme.colors.danger) }
         is CopyContainers.Ready -> {
             if (containers.containers.isEmpty()) {
                 item(key = NOTE) {

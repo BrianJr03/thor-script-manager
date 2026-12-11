@@ -49,9 +49,15 @@ class SaveScriptProfileTest {
     @Test
     fun `commands keep their ids and the shared ones match AynRamScript`() {
         assertEquals(
-            listOf("START", "STOP", "BACKUP_NOW", "REPORT", "LIST", "GAMES", "RESTORE", "AUTOSTART_ON", "AUTOSTART_OFF", "UNINSTALL"),
+            listOf("START", "STOP", "BACKUP_NOW", "REPORT", "LIST", "GAMES", "RESTORE", "MOVE_PLAN", "MOVE", "AUTOSTART_ON", "AUTOSTART_OFF", "UNINSTALL"),
             profile.commands.map { it.id },
         )
+        // The copy's dry run and run read their request from a file, so the key never is an argument.
+        val snapshots = requireNotNull(profile.snapshots)
+        assertSame(SaveScriptCommands.MOVE_PLAN, profile.movePlanCommand(snapshots))
+        assertSame(SaveScriptCommands.MOVE, profile.moveCommand(snapshots))
+        assertEquals("savescript_move_request.txt", snapshots.moveRequestFile)
+        assertTrue("savescript_move.txt" in profile.userFiles)
         listOf("START", "STOP", "REPORT", "AUTOSTART_ON", "AUTOSTART_OFF", "UNINSTALL").forEach { id ->
             assertEquals(id, AynRamScriptProfile.command(id)?.kind, profile.command(id)?.kind)
         }

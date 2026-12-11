@@ -77,6 +77,8 @@ class CopySaveTest {
         c.onIntent(SnapshotsIntent.CopyPickGame(gta4))
         c.onIntent(SnapshotsIntent.CopyPickApp("gamenative"))
         assertEquals(CopyContainers.Ready(listOf(sameGame)), c.state.value.copy!!.containers)
+        // The containers come from SaveScript, asked with no target container.
+        assertEquals(listOf(CopyRequest("gamehub_lite", "s2", gta4, "gamenative", null)), source.containerRequests)
         c.onIntent(SnapshotsIntent.CopyPickContainer(sameGame.id))
         val flow = c.state.value.copy!!
         assertEquals(CopyStep.REVIEW, flow.step)
@@ -103,7 +105,7 @@ class CopySaveTest {
     @Test
     fun `a refusal or a missing profile choice keeps Start off`() = withCopy { c, source ->
         source.containers = listOf(sameGame)
-        source.plan = CopyPlanState.Ready(plan.copy(refusal = CopyRefusal.Userdata))
+        source.plan = CopyPlanState.Ready(plan.copy(refusal = CopyRefusal(CopyRefusal.STEAM_USERDATA, "Steam userdata can't be moved")))
         reachReview(c)
         assertFalse(c.state.value.copy!!.canStart)
         c.onIntent(SnapshotsIntent.AskCopy)
@@ -159,6 +161,14 @@ class CopySaveTest {
         assertEquals(CopyResult.Failed(UiText.Raw("disk full"), safetyTaken = true), c.state.value.copyResult)
         c.onIntent(SnapshotsIntent.DismissCopyResult)
         assertNull(c.state.value.copyResult)
+    }
+
+    @Test
+    fun `a pre-move snapshot is a safety copy, by its header or its id`() {
+        assertEquals(SnapshotReason.PREMOVE, SnapshotReason.of("premove"))
+        assertTrue(Snapshot("gamenative", "x", 1, 1, 1, null, false, SnapshotReason.PREMOVE).preMove)
+        assertTrue(Snapshot("gamenative", "2026-12-10_203825-premove", 1, 1, 1, null, false).preMove)
+        assertFalse(Snapshot("gamenative", "2026-12-10_203825", 1, 1, 1, null, false, SnapshotReason.CLOSE).preMove)
     }
 
     private fun reachReview(c: SnapshotsController) {

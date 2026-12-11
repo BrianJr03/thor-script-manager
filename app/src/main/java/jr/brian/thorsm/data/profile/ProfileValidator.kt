@@ -92,6 +92,10 @@ object ProfileValidator {
             if (profile.config == null) add("${profile.id}: snapshots without a settings file")
             if (profile.snapshotsListCommand(it) == null) add("${profile.id}: snapshots list command '${it.listCommandId}' is not a list command with an output file")
             if (profile.restoreCommand(it) == null) add("${profile.id}: snapshots restore command '${it.restoreCommandId}' is not a restore command")
+            name("move request file", it.moveRequestFile)
+            if (it.moveRequestFile != null && it.moveRequestFile !in profile.userFiles) add("${profile.id}: move request file is not a user file")
+            if (it.movePlanCommandId != null && profile.movePlanCommand(it) == null) add("${profile.id}: move plan command '${it.movePlanCommandId}' is not a list command with an output file")
+            if (it.moveCommandId != null && profile.moveCommand(it) == null) add("${profile.id}: move command '${it.moveCommandId}' is not a restore command")
         }
         profile.variants.forEach { name("variant", it.key) }
         val hasPlaceholder = ScriptProfile.VARIANT_PLACEHOLDER in profile.assetPattern

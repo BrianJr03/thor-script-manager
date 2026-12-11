@@ -85,8 +85,8 @@ interface SnapshotsSource {
     /** The emulators that run PC games in Wine containers; empty when the script has none. */
     val pcEmulators: Set<String>
 
-    /** [emulator]'s containers in [folder]'s games list, those that already have [game]'s save folder first. */
-    suspend fun copyContainers(folder: String, emulator: String, game: CopyGame): List<CopyContainer>
+    /** The target app's containers for [request] (no target container yet), those that already have the game first. */
+    suspend fun copyContainers(folder: String, request: CopyRequest): CopyContainers
 
     /** SaveScript's dry run of [request]: what it would write, its warnings, or why it won't. */
     suspend fun planCopy(folder: String, request: CopyRequest): CopyPlanState
@@ -160,11 +160,15 @@ class SnapshotsController(
     /** Picks the target app and reads its containers; the game's own container is left out of its own app's. */
     private fun pickApp(emulator: String) {
         val folder = browser.value.folder ?: return
-        val game = browser.value.copy?.chosenGame ?: return
+        val flow = browser.value.copy ?: return
+        val game = flow.chosenGame ?: return
+        val request = flow.containersRequest(emulator) ?: return
         updateCopy { it.pickingApp(emulator) }
         scope.launch {
-            val containers = source.copyContainers(folder, emulator, game)
-                .filter { emulator != browser.value.copy?.source || it.id != game.location.container }
+            val containers = when (val read = source.copyContainers(folder, request)) {
+                is CopyContainers.Ready -> CopyContainers.Ready(read.containers.filter { emulator != flow.source || it.id != game.location.container })
+                else -> read
+            }
             updateCopy { it.withContainers(emulator, containers) }
         }
     }
@@ -198,7 +202,7 @@ class SnapshotsController(
                 browser.update { it.copy(copying = null) }
             }
             val label = (flow.containers as? CopyContainers.Ready)?.containers?.firstOrNull { it.id == request.targetContainer }?.label
-                ?: containerLabel(request.targetContainer)
+                ?: containerLabel(request.targetContainer.orEmpty())
             val result = when (run) {
                 is CopyRun.Copied -> CopyResult.Done(run.files, app?.name ?: request.targetEmulator, label)
                 is CopyRun.Failed -> CopyResult.Failed(run.reason, run.safetyTaken)

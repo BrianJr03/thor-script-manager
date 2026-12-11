@@ -26,6 +26,15 @@ object SaveScriptCommands {
      */
     val RESTORE = ScriptCommandSpec("RESTORE", "restore", emptyList(), CommandKind.RESTORE)
 
+    /**
+     * The dry run of a copy (move) of one PC game's save into another app or container: reads savescript_move_request.txt
+     * (the key holds `/`, `:` and spaces, so it isn't an argument) and writes savescript_move.txt. No launcher ships.
+     */
+    val MOVE_PLAN = ScriptCommandSpec("MOVE_PLAN", "move request plan", emptyList(), CommandKind.LIST, outputFile = "savescript_move.txt")
+
+    /** The copy itself: closes the target app, takes a pre-move snapshot, copies, and writes savescript_move.txt. */
+    val MOVE = ScriptCommandSpec("MOVE", "move request", emptyList(), CommandKind.RESTORE)
+
     /** [RESTORE] for [emulator]'s snapshot [snapshot]; null when either isn't a safe id (see [ScriptCommandSpec.withValues]). */
     fun restore(emulator: String, snapshot: String): ScriptCommandSpec? = RESTORE.withValues(listOf(emulator, snapshot))
     val AUTOSTART_ON = ScriptCommandSpec(
@@ -63,10 +72,11 @@ val SaveScriptProfile = ScriptProfile(
     ),
     userFiles = listOf(
         "savescript.conf", "savescript_status.txt", "savescript_report.txt", "savescript_list.txt", "savescript_games.txt",
+        "savescript_move_request.txt", "savescript_move.txt",
     ),
     // `games` writes savescript_games.txt.tmp and renames it. The log lives in /data/local/tmp/savescript; listed in case a
     // version writes it next to its files.
-    writtenFiles = listOf("savescript_games.txt.tmp", "savescript_log.txt"),
+    writtenFiles = listOf("savescript_games.txt.tmp", "savescript_log.txt", "savescript_move.txt.tmp"),
     status = StatusSpec("savescript_status.txt", StatusFormat.AYNRAMSCRIPT),
     config = ConfigSpec("savescript.conf", example = "savescript.conf.example"),
     // `ENABLED=retroarch,ppsspp,...` picks from the `EMU_<id>="<package>|<saves>|<states>"` lines.
@@ -86,6 +96,9 @@ val SaveScriptProfile = ScriptProfile(
         restoreCommandId = SaveScriptCommands.RESTORE.id,
         destKey = "DEST",
         defaultDest = "/sdcard/SaveBackups",
+        moveRequestFile = "savescript_move_request.txt",
+        movePlanCommandId = SaveScriptCommands.MOVE_PLAN.id,
+        moveCommandId = SaveScriptCommands.MOVE.id,
     ),
     // `PC_MAX_MB=50` caps each PC game's saves (bigger ones are listed, not backed up); `PC_STEAM_CLOUD=backup|skip`
     // says whether games with Steam Cloud are backed up. Versions that know them have the lines in the example.
@@ -118,7 +131,8 @@ val SaveScriptProfile = ScriptProfile(
     ),
     commands = listOf(
         SaveScriptCommands.START, SaveScriptCommands.STOP, SaveScriptCommands.BACKUP_NOW, SaveScriptCommands.REPORT,
-        SaveScriptCommands.LIST, SaveScriptCommands.GAMES, SaveScriptCommands.RESTORE, SaveScriptCommands.AUTOSTART_ON,
+        SaveScriptCommands.LIST, SaveScriptCommands.GAMES, SaveScriptCommands.RESTORE, SaveScriptCommands.MOVE_PLAN,
+        SaveScriptCommands.MOVE, SaveScriptCommands.AUTOSTART_ON,
         SaveScriptCommands.AUTOSTART_OFF, SaveScriptCommands.UNINSTALL,
     ),
 )

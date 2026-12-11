@@ -249,6 +249,17 @@ class VersionFolders(
     }
 
     /**
+     * Writes [text] as [name] in [folder], one of the profile's user files (a request the script reads, like
+     * savescript_move_request.txt), through a temporary file and a rename like the settings file.
+     */
+    suspend fun writeUserFile(folder: String, name: String, text: String): Result<Unit> = withContext(io) {
+        runCatching {
+            require(name in profile.userFiles) { "$name is not one of ${profile.id}'s user files" }
+            writeAtomically(File(folder(folder), name), text)
+        }
+    }
+
+    /**
      * Rewrites [folder]'s settings file as [edit] makes it. Without the file, it starts as a copy of the example, so
      * every comment and item line comes along and only the edited line differs. Fails rather than write a file with no
      * item lines, which the script would read instead of the example.

@@ -157,12 +157,13 @@ internal fun BrowserRow(
     )
 }
 
-/** Pre-restore, Close, Interval and States, the ones that apply. A manual snapshot has no reason badge. */
+/** Pre-restore, Pre-move, Close, Interval and States, the ones that apply. A manual snapshot has no reason badge. */
 @Composable
 fun SnapshotBadges(snapshot: Snapshot, modifier: Modifier = Modifier) {
     val colors = ThorSmTheme.colors
     val reason = when {
         snapshot.preRestore -> R.string.snapshots_badge_prerestore to colors.warning
+        snapshot.preMove -> R.string.snapshots_badge_premove to colors.warning
         snapshot.reason == SnapshotReason.CLOSE -> R.string.snapshots_badge_close to colors.textSecondary
         snapshot.reason == SnapshotReason.INTERVAL -> R.string.snapshots_badge_interval to colors.textSecondary
         else -> null

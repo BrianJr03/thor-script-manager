@@ -14,7 +14,10 @@ enum class SnapshotReason(val word: String) {
     INTERVAL("interval"),
 
     /** The safety snapshot a restore takes of the files it is about to replace. */
-    PRERESTORE("prerestore");
+    PRERESTORE("prerestore"),
+
+    /** The safety snapshot a copy (move) of another app's save takes of the target app first. */
+    PREMOVE("premove");
 
     companion object {
         fun of(word: String): SnapshotReason? = entries.firstOrNull { it.word == word }
@@ -51,9 +54,16 @@ data class Snapshot(
     val preRestore: Boolean
         get() = reason == SnapshotReason.PRERESTORE || (reason == null && id.endsWith(PRERESTORE_SUFFIX))
 
+    /** The safety snapshot of a copy into this app: by its header, or by its id when the header couldn't be read. */
+    val preMove: Boolean
+        get() = reason == SnapshotReason.PREMOVE || (reason == null && id.endsWith(PREMOVE_SUFFIX))
+
     companion object {
         /** SaveScript ends a pre-restore snapshot's id with this. */
         const val PRERESTORE_SUFFIX = "-prerestore"
+
+        /** SaveScript ends a pre-move snapshot's id with this. */
+        const val PREMOVE_SUFFIX = "-premove"
     }
 }
 

@@ -116,6 +116,7 @@ private fun reasonText(emulator: SnapshotEmulator, snapshot: Snapshot): String {
     val name = emulatorName(emulator.emulator)
     return when {
         snapshot.preRestore -> stringResource(R.string.snapshots_reason_prerestore)
+        snapshot.preMove -> stringResource(R.string.snapshots_reason_premove)
         snapshot.reason == SnapshotReason.MANUAL -> stringResource(R.string.snapshots_reason_manual)
         snapshot.reason == SnapshotReason.CLOSE -> stringResource(R.string.snapshots_reason_close, name)
         snapshot.reason == SnapshotReason.INTERVAL -> stringResource(R.string.snapshots_reason_interval, name)

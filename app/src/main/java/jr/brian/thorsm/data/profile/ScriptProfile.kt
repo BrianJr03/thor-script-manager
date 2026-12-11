@@ -111,6 +111,13 @@ data class ScriptProfile(
     fun snapshotsListCommand(spec: SnapshotsSpec): ScriptCommandSpec? =
         command(spec.listCommandId)?.takeIf { it.kind == CommandKind.LIST && it.outputFile != null }
 
+    /** [spec]'s dry run of a copy, when this profile has it as a list command with an output file. */
+    fun movePlanCommand(spec: SnapshotsSpec): ScriptCommandSpec? =
+        spec.movePlanCommandId?.let(::command)?.takeIf { it.kind == CommandKind.LIST && it.outputFile != null }
+
+    /** [spec]'s copy command, when this profile has it as a restore command. */
+    fun moveCommand(spec: SnapshotsSpec): ScriptCommandSpec? = spec.moveCommandId?.let(::command)?.takeIf { it.kind == CommandKind.RESTORE }
+
     /** [spec]'s restore command, when this profile has it as a restore command. */
     fun restoreCommand(spec: SnapshotsSpec): ScriptCommandSpec? = command(spec.restoreCommandId)?.takeIf { it.kind == CommandKind.RESTORE }
 
@@ -188,6 +195,14 @@ data class SnapshotsSpec(
     val restoreCommandId: String,
     val destKey: String,
     val defaultDest: String,
+    /**
+     * Copying one PC game's save from a snapshot into another app or container: ThorSM writes [moveRequestFile], then
+     * [movePlanCommandId] (a list command whose output file says what would change) and [moveCommandId] (the copy).
+     * Null when the script can't.
+     */
+    val moveRequestFile: String? = null,
+    val movePlanCommandId: String? = null,
+    val moveCommandId: String? = null,
 )
 
 /** A `KEY=value` line in one of the script's files, e.g. `VERSION=` in dropcache_body.sh. */

@@ -1,0 +1,13 @@
+MOVE	1796953104	0.1.4	plan
+SRC	gamehub_lite	2026-12-10_203820	virtual_containers/7281:AppData/Roaming/Balatro
+DST	gamenative	xuser-STEAM_2379780	/data/data/app.gamenative/files/imagefs_shared/home/xuser-STEAM_2379780/.wine/drive_c/users/xuser/AppData/Roaming/Balatro
+CONTAINER	xuser-CUSTOM_GAME_1	0	xuser
+CONTAINER	xuser-CUSTOM_GAME_1926969960	0	xuser
+CONTAINER	xuser-CUSTOM_GAME_532440121	0	xuser
+CONTAINER	xuser-STEAM_2379780	1	xuser
+CHILD	src	1	0
+CHILD	dst	1	0
+FILE	new	settings.jkr	8	1796953099	-	-	-
+FILE	overwrite	1/save.jkr	10	1796953099	10	1796953099	equal
+WARN	steam_cloud	xuser-STEAM_2379780:AppData/Roaming/Balatro
+END	2	18

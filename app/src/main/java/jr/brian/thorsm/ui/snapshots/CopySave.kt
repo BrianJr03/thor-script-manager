@@ -22,6 +22,8 @@ sealed interface CopyContainers {
     data object Loading : CopyContainers
 
     data class Ready(val containers: List<CopyContainer>) : CopyContainers
+
+    data class Failed(val reason: UiText) : CopyContainers
 }
 
 /** SaveScript's dry run for the chosen target: being made, made, or why it couldn't be. */
@@ -76,8 +78,10 @@ data class CopyFlow(
 
     fun pickingApp(id: String): CopyFlow = copy(app = id, containers = CopyContainers.Loading, container = null, plan = null, profile = null)
 
-    fun withContainers(app: String, containers: List<CopyContainer>): CopyFlow =
-        if (this.app == app) copy(containers = CopyContainers.Ready(containers)) else this
+    fun withContainers(app: String, containers: CopyContainers): CopyFlow = if (this.app == app) copy(containers = containers) else this
+
+    /** What the script is asked for to list [app]'s containers: the game, with no target container yet. */
+    fun containersRequest(app: String): CopyRequest? = game?.let { CopyRequest(source, snapshot, it, app, targetContainer = null) }
 
     fun pickingContainer(id: String): CopyFlow = copy(container = id, plan = CopyPlanState.Loading, profile = null, confirm = false)
 

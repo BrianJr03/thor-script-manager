@@ -50,6 +50,7 @@
     <string name="snapshots_row_detail">%1$s · %2$s</string>
     <string name="snapshots_unknown_time">Unknown time</string>
     <string name="snapshots_badge_prerestore">Pre-restore</string>
+    <string name="snapshots_badge_premove">Pre-move</string>
     <string name="snapshots_badge_close">Close</string>
     <string name="snapshots_badge_interval">Interval</string>
     <string name="snapshots_badge_states">States</string>
@@ -76,6 +77,7 @@
     <string name="snapshots_reason_close">%1$s closed</string>
     <string name="snapshots_reason_interval">%1$s was open</string>
     <string name="snapshots_reason_prerestore">Safety copy before a restore</string>
+    <string name="snapshots_reason_premove">Safety copy before a save was copied in</string>
 
     <!-- The confirmation -->
     <string name="snapshots_confirm_title">Restore this snapshot of %1$s?</string>
@@ -115,6 +117,11 @@
     <string name="copy_save_loading_containers">Reading the containers…</string>
     <string name="copy_save_no_containers">%1$s has no other containers yet. Start a game in it once, then try again.</string>
     <string name="copy_save_unavailable">This SaveScript version can\'t copy saves yet.</string>
+    <string name="copy_save_no_answer">SaveScript didn\'t say what the copy would do. Update SaveScript, then try again.</string>
+    <string name="copy_save_invalid">This game\'s name can\'t be passed to SaveScript.</string>
+    <string name="copy_save_needs_root">Copying a save needs root.</string>
+    <string name="copy_save_warn_running">%1$s is running. It\'s closed before the copy.</string>
+    <string name="copy_save_same">Same</string>
     <string name="copy_save_start">Copy</string>
     <plurals name="copy_save_summary">
         <item quantity="one">%1$d file · %2$s</item>

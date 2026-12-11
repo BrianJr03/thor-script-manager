@@ -24,6 +24,9 @@ data class SnapshotsData(
     val gameNames: Map<String, Map<String, String>> = emptyMap(),
 )
 
+/** A copy's dry run or run: SaveScript's answer for the request, or why there's none. */
+data class CopyRead(val plan: CopyPlan?, val error: UiText?)
+
 /** A refresh of the list: what could be read, and why the list couldn't be made again (null when it was). */
 data class SnapshotsRead(val data: SnapshotsData, val error: UiText?)
 
@@ -43,6 +46,8 @@ class SnapshotsRepository(
     private val listCommand: ScriptCommandSpec = requireNotNull(profile.snapshotsListCommand(spec)) { "${profile.id} has no snapshots list" }
     private val restoreCommand: ScriptCommandSpec = requireNotNull(profile.restoreCommand(spec)) { "${profile.id} has no restore" }
     private val listFile: String = requireNotNull(listCommand.outputFile)
+    private val movePlanCommand: ScriptCommandSpec? = profile.movePlanCommand(spec)
+    private val moveCommand: ScriptCommandSpec? = profile.moveCommand(spec)
 
     /** [folder]'s last list, without making it again, each snapshot with its header's reason and games. */
     suspend fun read(folder: String): SnapshotsData {
@@ -102,6 +107,38 @@ class SnapshotsRepository(
         }
         AppLog.i(TAG) { "restoring ${snapshot.emulator} ${snapshot.id} with $folder" }
         return scripts.run(folder, command)
+    }
+
+    /**
+     * SaveScript's dry run of [request] (`move request plan`): what the copy would write, or, with no target container,
+     * only the target app's containers. Quiet: no result banner, no trust question.
+     */
+    suspend fun planMove(folder: String, request: CopyRequest): CopyRead = runMove(folder, request, movePlanCommand, plan = true)
+
+    /**
+     * Copies [request] (`move request`) through [ScriptRepository.run] like a restore: busy state, its result on every
+     * screen, and SaveScript closes the target app and takes a pre-move snapshot first. Then reads what it wrote.
+     */
+    suspend fun move(folder: String, request: CopyRequest): CopyRead = runMove(folder, request, moveCommand, plan = false)
+
+    private suspend fun runMove(folder: String, request: CopyRequest, command: ScriptCommandSpec?, plan: Boolean): CopyRead {
+        val requestFile = spec.moveRequestFile
+        val outputFile = movePlanCommand?.outputFile
+        if (command == null || requestFile == null || outputFile == null) return CopyRead(null, UiText.Res(R.string.copy_save_unavailable))
+        val text = request.requestText() ?: return CopyRead(null, UiText.Res(R.string.copy_save_invalid))
+        if (!root.isAvailable()) return CopyRead(null, UiText.Res(R.string.copy_save_needs_root))
+        folders.writeUserFile(folder, requestFile, text).onFailure { e ->
+            AppLog.w(TAG, e) { "cannot write $requestFile in $folder" }
+            return CopyRead(null, UiText.Res(R.string.settings_save_failed, listOf(requestFile, e.message.orEmpty())))
+        }
+        AppLog.i(TAG) { "${if (plan) "planning" else "running"} move ${request.sourceEmulator} ${request.snapshot} -> ${request.targetEmulator} ${request.targetContainer ?: "-"}" }
+        val outcome = if (plan) scripts.runQuietly(folder, command) else scripts.run(folder, command)
+        if (plan && outcome != null && scripts.state.value.lastOutcome == outcome) scripts.clearOutcome()
+        // An older answer (another request, or a run that never wrote one) is no answer.
+        val answer = folders.readFile(folder, outputFile)?.let(CopyPlanParser::parse)?.takeIf { it.isFor(request) && (it.state == CopyState.PLAN) == plan }
+        if (answer != null) return CopyRead(answer, null)
+        AppLog.w(TAG) { "no $outputFile for the move from $folder: $outcome" }
+        return CopyRead(null, (outcome as? CommandOutcome.Failed)?.message ?: UiText.Res(R.string.copy_save_no_answer))
     }
 
     /** Names for the games in [folder]'s games list, by emulator and key. Empty without one. */

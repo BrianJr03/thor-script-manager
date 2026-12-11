@@ -271,7 +271,12 @@ class SnapshotsControllerTest {
         val plans = mutableListOf<CopyRequest>()
         val copies = mutableListOf<CopyRequest>()
 
-        override suspend fun copyContainers(folder: String, emulator: String, game: CopyGame): List<CopyContainer> = containers
+        val containerRequests = mutableListOf<CopyRequest>()
+
+        override suspend fun copyContainers(folder: String, request: CopyRequest): CopyContainers {
+            containerRequests += request
+            return CopyContainers.Ready(containers)
+        }
 
         override suspend fun planCopy(folder: String, request: CopyRequest): CopyPlanState {
             plans += request
