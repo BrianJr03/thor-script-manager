@@ -182,6 +182,7 @@
         <item quantity="one">%1$d game</item>
         <item quantity="other">%1$d games</item>
     </plurals>
+    <string name="snapshots_import_all_saves">All saves</string>
     <string name="snapshots_import_into">Import into</string>
     <string name="snapshots_import_pick_target">Pick the app it goes to.</string>
     <string name="snapshots_import_into_profile">Into profile</string>
@@ -209,14 +210,26 @@
     <string name="snapshots_transfer_invalid">That snapshot or file name can\'t be passed to SaveScript.</string>
     <string name="snapshots_transfer_refused">Can\'t import: %1$s</string>
     <!-- ERROR codes of savescript_transfer.sh. Lowercase: they fill the reason in snapshots_export_failed and snapshots_import_failed. -->
-    <string name="snapshots_transfer_error_not_found">the file isn\'t there anymore</string>
-    <string name="snapshots_transfer_error_bad_file">that file isn\'t a SaveScript export</string>
+    <string name="snapshots_transfer_error_bad_args">SaveScript couldn\'t read the request, so update ThorSM and SaveScript</string>
+    <string name="snapshots_transfer_error_busy">SaveScript is busy with a backup, restore or copy, so try again in a moment</string>
+    <string name="snapshots_transfer_error_not_found">the snapshot or file isn\'t there anymore</string>
+    <string name="snapshots_transfer_error_bad_snapshot">this snapshot is a folder, not an archive, so it can\'t be exported</string>
+    <string name="snapshots_transfer_error_no_tar">this device is missing tar or gzip</string>
+    <string name="snapshots_transfer_error_no_space">there isn\'t enough free space</string>
+    <string name="snapshots_transfer_error_write_failed">the file couldn\'t be written, so check the free space and try again</string>
+    <string name="snapshots_transfer_error_bad_file">that file isn\'t a SaveScript export, or it was cut short</string>
     <string name="snapshots_transfer_error_bad_header">that file\'s header can\'t be read, so export it again</string>
     <string name="snapshots_transfer_error_newer_format">it was made by a newer SaveScript, so update SaveScript first</string>
+    <string name="snapshots_transfer_error_damaged">the snapshot in that file is damaged, so export it again</string>
+    <string name="snapshots_transfer_error_no_target">no emulator on this device can take it, so set up the same emulator first</string>
+    <string name="snapshots_transfer_error_needs_as">pick the app it goes to</string>
     <string name="snapshots_transfer_error_app_mismatch">that snapshot can\'t go into this app</string>
+    <string name="snapshots_transfer_error_paths_differ">its saves aren\'t in this emulator\'s save folders on this device, so check its settings in Tools</string>
     <string name="snapshots_transfer_error_needs_profile">pick the Eden profile first</string>
-    <string name="snapshots_transfer_error_no_space">there isn\'t enough free space</string>
-    <string name="snapshots_transfer_error_exists">that snapshot is already here</string>
+    <string name="snapshots_transfer_error_no_profile">that emulator has no profile yet, so open it once and make one</string>
+    <string name="snapshots_transfer_error_bad_profile">that profile isn\'t on this device anymore, so pick another</string>
+    <string name="snapshots_transfer_error_profile_clash">two profiles in the snapshot have the same file</string>
+    <string name="snapshots_transfer_error_exists">that snapshot is already imported</string>
     <!-- SaveScript's own message, for a code ThorSM doesn't know yet. -->
     <string name="snapshots_transfer_error_other">%1$s</string>
 </resources>

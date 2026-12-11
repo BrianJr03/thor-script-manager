@@ -70,16 +70,30 @@ class TransferResultParserTest {
 
     @Test
     fun `every error code maps to its own string, and a new one keeps SaveScript's words`() {
+        // Every code in savescript_transfer.sh's header (save-script #78).
         val codes = mapOf(
+            "bad-args" to R.string.snapshots_transfer_error_bad_args,
+            "busy" to R.string.snapshots_transfer_error_busy,
             "not-found" to R.string.snapshots_transfer_error_not_found,
+            "bad-snapshot" to R.string.snapshots_transfer_error_bad_snapshot,
+            "no-tar" to R.string.snapshots_transfer_error_no_tar,
+            "no-space" to R.string.snapshots_transfer_error_no_space,
+            "write-failed" to R.string.snapshots_transfer_error_write_failed,
             "bad-file" to R.string.snapshots_transfer_error_bad_file,
             "bad-header" to R.string.snapshots_transfer_error_bad_header,
             "newer-format" to R.string.snapshots_transfer_error_newer_format,
+            "damaged" to R.string.snapshots_transfer_error_damaged,
+            "no-target" to R.string.snapshots_transfer_error_no_target,
+            "needs-as" to R.string.snapshots_transfer_error_needs_as,
             "app-mismatch" to R.string.snapshots_transfer_error_app_mismatch,
+            "paths-differ" to R.string.snapshots_transfer_error_paths_differ,
             "needs-profile" to R.string.snapshots_transfer_error_needs_profile,
-            "no-space" to R.string.snapshots_transfer_error_no_space,
+            "no-profile" to R.string.snapshots_transfer_error_no_profile,
+            "bad-profile" to R.string.snapshots_transfer_error_bad_profile,
+            "profile-clash" to R.string.snapshots_transfer_error_profile_clash,
             "exists" to R.string.snapshots_transfer_error_exists,
         )
+        assertEquals(codes.size, codes.values.toSet().size)
         codes.forEach { (code, res) ->
             val result = parse("TRANSFER\t1\t0.1.6\timport\tfailed\nERROR\t$code\tsome words\there\n")
             assertEquals(TransferState.FAILED, result.state)

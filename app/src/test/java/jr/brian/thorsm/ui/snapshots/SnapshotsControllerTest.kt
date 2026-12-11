@@ -10,6 +10,7 @@ import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.snapshots.CopyRequest
 import jr.brian.thorsm.data.snapshots.ImportFile
 import jr.brian.thorsm.data.snapshots.ImportRequest
+import jr.brian.thorsm.data.snapshots.ImportSource
 import jr.brian.thorsm.data.snapshots.ImportTarget
 import jr.brian.thorsm.data.snapshots.ImportTargetState
 import jr.brian.thorsm.data.snapshots.TransferError
@@ -281,8 +282,13 @@ class SnapshotsControllerTest {
     fun `a related app the plan picks on its own is planned again with AS, once`() = withController { controller, source, _ ->
         val path = "/sdcard/Download/eden_2026-12-09_222144.savescript.tar"
         source.importPlans = { request ->
-            val targets = listOf(ImportTarget("eden", ImportTargetState.REFUSED), ImportTarget("eden_nightly", ImportTargetState.NEEDS_AS))
-            ImportPlanState.Ready(importPlan.copy(targets = targets, error = if (request.target == null) TransferError("app-mismatch", "") else null))
+            // As save-script #78 answers: without AS needs-as; with it, that app is ok.
+            val eden = importPlan.copy(source = importPlan.source!!.copy(emulator = "eden"))
+            if (request.target == null) {
+                ImportPlanState.Ready(eden.copy(targets = listOf(ImportTarget("eden_nightly", ImportTargetState.NEEDS_AS)), error = TransferError("needs-as", "")))
+            } else {
+                ImportPlanState.Ready(eden.copy(targets = listOf(ImportTarget("eden_nightly", ImportTargetState.OK))))
+            }
         }
         controller.onIntent(SnapshotsIntent.Open)
         controller.onIntent(SnapshotsIntent.OpenImport)
@@ -354,6 +360,7 @@ class SnapshotsControllerTest {
 
     private val importPlan = TransferResult(
         Long.MAX_VALUE / 2, "0.1.6", TransferKind.IMPORT, TransferState.PLAN,
+        source = ImportSource("dolphin", "org.dolphinemu.dolphinemu", "2026-12-01_120000", 1_796_000_000, "0.1.6"),
         targets = listOf(ImportTarget("dolphin", ImportTargetState.OK)),
     )
 

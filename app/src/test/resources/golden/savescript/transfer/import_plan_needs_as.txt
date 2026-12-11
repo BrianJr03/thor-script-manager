@@ -1,0 +1,6 @@
+TRANSFER	1796990981	0.1.6	import	plan
+FILE	/sdcard/Download/eden_2026-12-11_070940.savescript.tar
+SRC	eden	dev.eden.eden_emulator	2026-12-11_070940	1796990980	0.1.6
+TARGET	eden_nightly	needs-as
+GAME	0100F2C0115B6000	-
+ERROR	needs-as	eden isn't set up here: pick the app to add it to

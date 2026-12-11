@@ -3,6 +3,7 @@ package jr.brian.thorsm.ui.snapshots
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
+import jr.brian.thorsm.data.profile.SaveScriptCommands
 import jr.brian.thorsm.data.snapshots.ImportFile
 import jr.brian.thorsm.data.snapshots.ImportProfile
 import jr.brian.thorsm.data.snapshots.ImportRequest
@@ -43,6 +44,8 @@ data class ImportFlow(
     val file: ImportFile? = null,
     val plan: ImportPlanState? = null,
     val candidates: List<ImportTarget> = emptyList(),
+    /** The app the snapshot came from (`SRC`): any other target is named in the request (`AS`). */
+    val source: String? = null,
     val target: String? = null,
     val profile: String? = null,
     val plannedFor: ImportRequest? = null,
@@ -73,8 +76,9 @@ data class ImportFlow(
     val blockingError: TransferError?
         get() {
             val error = result?.error ?: return null
+            // A plan SaveScript would refuse still lists what it found; these two only ask for a pick the review offers.
             return when (error.known) {
-                TransferErrorCode.APP_MISMATCH -> error.takeIf { candidates.isEmpty() }
+                TransferErrorCode.NEEDS_AS -> error.takeIf { candidates.isEmpty() }
                 TransferErrorCode.NEEDS_PROFILE -> error.takeIf { profiles.size < 2 }
                 else -> error
             }
@@ -107,25 +111,28 @@ data class ImportFlow(
     fun pickingProfile(id: String): ImportFlow = if (profiles.none { it.id == id }) this else copy(profile = id)
 
     /**
-     * The dry run for [request] is in; ignored when the choice changed meanwhile. The app is picked when there's one to
-     * go to, or else the same app; the profile when there's one.
+     * The dry run for [request] is in; ignored when the choice changed meanwhile. The apps it can go to add to the
+     * ones already known (a plan for one app may list only that one). The app is picked when there's one to go to, or
+     * else the same app; the profile when there's one.
      */
     fun withPlan(request: ImportRequest, plan: ImportPlanState): ImportFlow {
         if (request != planRequest()) return this
         val result = (plan as? ImportPlanState.Ready)?.result
-        val candidates = result?.candidates ?: candidates
+        val found = result?.candidates.orEmpty()
+        val candidates = candidates + found.filter { new -> candidates.none { it.emulator == new.emulator } }
+        val source = result?.source?.emulator ?: source
         val target = target?.takeIf { id -> candidates.any { it.emulator == id } }
             ?: candidates.singleOrNull()?.emulator
+            ?: candidates.firstOrNull { it.emulator == source }?.emulator
             ?: candidates.firstOrNull { it.state == ImportTargetState.OK }?.emulator
         val profile = result?.profiles?.singleOrNull()?.id
-        return copy(plan = plan, candidates = candidates, target = target, profile = profile, plannedFor = request)
+        return copy(plan = plan, candidates = candidates, source = source, target = target, profile = profile, plannedFor = request)
     }
 
-    /** What the dry run is asked: the file, and the app when it's a related one (`AS`). Null before a file. */
+    /** What the dry run is asked: the file, and the app when it isn't the one the snapshot came from (`AS`). */
     fun planRequest(): ImportRequest? {
         val file = file ?: return null
-        val asked = candidates.firstOrNull { it.emulator == target }?.takeIf { it.state == ImportTargetState.NEEDS_AS }
-        return ImportRequest(file.path, target = asked?.emulator)
+        return ImportRequest(file.path, target = target?.takeIf { it != source })
     }
 
     /** What the import is asked: [planRequest] with the profile. */
@@ -176,10 +183,14 @@ fun transferReason(error: TransferError): UiText = error.known?.let { UiText.Res
     ?: UiText.Res(R.string.snapshots_transfer_error_other, listOf(error.message.ifEmpty { error.code }))
 
 /** SaveScript's code when restore refuses an imported PC snapshot whose container isn't on this device. */
-private const val NEEDS_MOVE = "needs-move"
+private val NEEDS_MOVE = Regex("""(^|\s)needs-move:""")
 
-/** [outcome] is a restore SaveScript refused because the save needs Copy save (`needs-move`) instead. */
-fun restoreNeedsMove(outcome: CommandOutcome?): Boolean = outcome?.scriptText?.contains(NEEDS_MOVE) == true
+/**
+ * [outcome] is a restore SaveScript refused because the save needs Copy save instead: its status line is
+ * `restore failed: needs-move: the container of <key> is gone (<container>), nothing changed`.
+ */
+fun restoreNeedsMove(outcome: CommandOutcome?): Boolean =
+    outcome?.command?.id == SaveScriptCommands.RESTORE.id && outcome.scriptText?.let(NEEDS_MOVE::containsMatchIn) == true
 
 /** A snapshot id starts with its date: `<emu>_2026-12-09_222144...`. */
 private val EXPORT_NAME = Regex("""^([A-Za-z0-9._-]+?)_\d{4}-\d{2}-\d{2}_""")

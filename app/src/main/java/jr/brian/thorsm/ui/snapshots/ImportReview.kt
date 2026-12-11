@@ -85,7 +85,12 @@ private fun ImportSummary(state: SnapshotsUiState, result: TransferResult) {
             InfoRow(stringResource(R.string.snapshots_import_taken), taken)
             it.savescriptVersion?.let { v -> InfoRow(stringResource(R.string.snapshots_import_exported_with), stringResource(R.string.snapshots_import_savescript_version, v)) }
         }
-        InfoRow(stringResource(R.string.snapshots_detail_games), pluralStringResource(R.plurals.snapshots_import_games, result.games.size, result.games.size))
+        // A pre-restore or pre-move snapshot lists no games: it holds all of the app's saves.
+        val games = result.games.size
+        InfoRow(
+            stringResource(R.string.snapshots_detail_games),
+            if (games == 0) stringResource(R.string.snapshots_import_all_saves) else pluralStringResource(R.plurals.snapshots_import_games, games, games),
+        )
     }
 }
 

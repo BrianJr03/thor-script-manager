@@ -66,13 +66,29 @@ data class ImportedSnapshot(val emulator: String, val id: String)
 
 /** SaveScript's stable error codes (savescript_transfer.sh's header), each with what ThorSM says for it. */
 enum class TransferErrorCode(val word: String, @StringRes val messageRes: Int) {
+    BAD_ARGS("bad-args", R.string.snapshots_transfer_error_bad_args),
+    BUSY("busy", R.string.snapshots_transfer_error_busy),
     NOT_FOUND("not-found", R.string.snapshots_transfer_error_not_found),
+    BAD_SNAPSHOT("bad-snapshot", R.string.snapshots_transfer_error_bad_snapshot),
+    NO_TAR("no-tar", R.string.snapshots_transfer_error_no_tar),
+    NO_SPACE("no-space", R.string.snapshots_transfer_error_no_space),
+    WRITE_FAILED("write-failed", R.string.snapshots_transfer_error_write_failed),
     BAD_FILE("bad-file", R.string.snapshots_transfer_error_bad_file),
     BAD_HEADER("bad-header", R.string.snapshots_transfer_error_bad_header),
     NEWER_FORMAT("newer-format", R.string.snapshots_transfer_error_newer_format),
+    DAMAGED("damaged", R.string.snapshots_transfer_error_damaged),
+    NO_TARGET("no-target", R.string.snapshots_transfer_error_no_target),
+
+    /** The exporter's app isn't set up here, a related one is: the review asks which (`AS`). */
+    NEEDS_AS("needs-as", R.string.snapshots_transfer_error_needs_as),
     APP_MISMATCH("app-mismatch", R.string.snapshots_transfer_error_app_mismatch),
+    PATHS_DIFFER("paths-differ", R.string.snapshots_transfer_error_paths_differ),
+
+    /** The Eden-family target has several profiles: the review asks which (`PROFILE`). */
     NEEDS_PROFILE("needs-profile", R.string.snapshots_transfer_error_needs_profile),
-    NO_SPACE("no-space", R.string.snapshots_transfer_error_no_space),
+    NO_PROFILE("no-profile", R.string.snapshots_transfer_error_no_profile),
+    BAD_PROFILE("bad-profile", R.string.snapshots_transfer_error_bad_profile),
+    PROFILE_CLASH("profile-clash", R.string.snapshots_transfer_error_profile_clash),
     EXISTS("exists", R.string.snapshots_transfer_error_exists);
 
     companion object {
