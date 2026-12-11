@@ -5,6 +5,7 @@ import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.games.GameKind
 import jr.brian.thorsm.data.games.LocalContainer
 import jr.brian.thorsm.data.games.PcLocation
+import jr.brian.thorsm.data.games.STEAM_DATA_CONTAINER
 import jr.brian.thorsm.data.games.containerLabel
 import jr.brian.thorsm.data.games.localContainer
 import org.junit.Assert.assertEquals
@@ -78,6 +79,30 @@ class ContainerNamesTest {
         assertEquals(containerLabel(steam), names[steam])
         val named = containerNames(listOf(row(steam, "Antivirus Survivors", 20_480).copy(realName = true)))
         assertEquals(UiText.Res(R.string.games_container_steam_named, listOf("Antivirus Survivors")), named[steam])
+    }
+
+    @Test
+    fun `droiddeck containers name their game`() {
+        val bad = "compatdata/4689340"
+        val gtaA = "compatdata/3961488162"
+        val gtaB = "compatdata/3855761928"
+        val empty = "compatdata/3899302187"
+        val names = containerNames(
+            listOf(
+                row(bad, "Bad Football", 10).copy(realName = true),
+                row(gtaA, "GTA IV", 10),
+                row(gtaB, "GTA IV", 20),
+                row(empty, "Rockstar Games", 10, guessed = true),
+                row(STEAM_DATA_CONTAINER, "Bad Football", 10).copy(realName = true),
+            ),
+        )
+        assertEquals(UiText.Res(R.string.games_container_steam_named, listOf("Bad Football")), names[bad])
+        assertEquals(UiText.Res(R.string.games_container_shortcut_named_short, listOf("GTA IV", "8162")), names[gtaA])
+        assertEquals(UiText.Res(R.string.games_container_shortcut_named_short, listOf("GTA IV", "1928")), names[gtaB])
+        assertEquals(UiText.Res(R.string.games_container_shortcut, listOf("2187")), names[empty])
+        assertEquals(UiText.Res(R.string.games_container_steam_data), names[STEAM_DATA_CONTAINER])
+        val one = containerNames(listOf(row(gtaA, "GTA IV", 10)))
+        assertEquals(UiText.Res(R.string.games_container_shortcut_named, listOf("GTA IV")), one[gtaA])
     }
 
     @Test

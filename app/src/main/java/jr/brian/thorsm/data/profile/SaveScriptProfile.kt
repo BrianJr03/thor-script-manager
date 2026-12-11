@@ -82,12 +82,13 @@ val SaveScriptProfile = ScriptProfile(
     // `ENABLED=retroarch,ppsspp,...` picks from the `EMU_<id>="<package>|<saves>|<states>"` lines.
     watchList = WatchListSpec(enabledKey = "ENABLED", itemPrefix = "EMU_", emptyMeansAll = true),
     // `GAMES_retroarch="Pokemon Emerald (USA)|_shared"` picks the emulator's games; without the line none are backed up.
-    // GameHub Lite and GameNative (SaveScript 0.1.5) list PC games keyed `<container>:<path in drive_c>`.
+    // GameHub Lite and GameNative (SaveScript 0.1.5) and DroidDeck (0.1.6) list PC games keyed
+    // `<container>:<path in drive_c>`.
     games = GamesSpec(
         commandId = SaveScriptCommands.GAMES.id,
         keyPrefix = "GAMES_",
         sharedKey = "_shared",
-        pcEmulators = setOf("gamehub_lite", "gamenative"),
+        pcEmulators = setOf("gamehub_lite", "gamenative", "droiddeck"),
     ),
     // `list` writes savescript_list.txt; snapshots live in DEST (default /sdcard/SaveBackups) as <emu>/<id>.tar.gz or a
     // folder, each with <emu>/<id>.meta.

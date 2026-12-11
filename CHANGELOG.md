@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- SaveScript: DroidDeck shows as a PC app, its games grouped as Steam games, non-Steam games and Steam data (needs SaveScript 0.1.6 or later).
+
 ### Fixed
 - The app update dialog shows the whole release notes, and they scroll (right stick too), like a script update.
 
