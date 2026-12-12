@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-12
+
 ### Added
 - With more than one script, L2/R2 switch to the previous or next script without opening the switcher. In Code and the games picker they still jump.
 
