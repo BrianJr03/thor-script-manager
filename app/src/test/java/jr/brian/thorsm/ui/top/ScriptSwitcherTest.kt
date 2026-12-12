@@ -49,6 +49,19 @@ class ScriptSwitcherTest {
     }
 
     @Test
+    fun `stepping wraps around both ways, and has nowhere to go with one script`() {
+        val ids = listOf("a", "b", "c")
+        assertEquals("b", stepProfile(ids, "a", 1))
+        assertEquals("a", stepProfile(ids, "c", 1))
+        assertEquals("c", stepProfile(ids, "a", -1))
+        assertEquals("b", stepProfile(ids, "c", -1))
+        // A shown id that is gone steps from the first.
+        assertEquals("b", stepProfile(ids, "gone", 1))
+        assertNull(stepProfile(listOf("a"), "a", 1))
+        assertNull(stepProfile(emptyList(), "a", -1))
+    }
+
+    @Test
     fun `AynRamScript keeps every section`() {
         assertEquals(TopSection.entries, TopSection.visibleFor(ayn.capabilities))
     }

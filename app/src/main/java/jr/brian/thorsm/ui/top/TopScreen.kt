@@ -49,6 +49,7 @@ import jr.brian.thorsm.ui.browse.BrowseRoute
 import jr.brian.thorsm.ui.browse.BrowseViewModel
 import jr.brian.thorsm.ui.code.CodeScreen
 import jr.brian.thorsm.ui.code.CodeViewModel
+import jr.brian.thorsm.ui.components.LocalCanSwitchScripts
 import jr.brian.thorsm.ui.components.LocalFullscreen
 import jr.brian.thorsm.ui.focus.FocusedBounds
 import jr.brian.thorsm.ui.focus.LocalFocusKeys
@@ -78,7 +79,8 @@ import jr.brian.thorsm.ui.update.AppUpdateViewModel
  * section's content pane. With more than one script, the rail's switcher picks which one the screens show; each
  * script keeps its own ViewModels and scroll positions. Up/Down on the rail only move along it; A (or a tap) opens the
  * section. Each section remembers the control last used in it: Right or A on the rail, and L1/R1 (which step through
- * the sections), land there, else on the section's first control. B / Back in the pane returns to the rail. Y hides
+ * the sections), land there, else on the section's first control. L2/R2 show the previous / next script (where the
+ * focused control doesn't use them itself). B / Back in the pane returns to the rail. Y hides
  * the rail (full screen) in any
  * section; Left at the content's edge brings it back. On a single-screen device the control panel
  * sits on the right ([singleScreen]). [request] opens a section from outside (a notification opens a script's page in
@@ -127,6 +129,7 @@ fun TopScreen(
     var focusPaneSoon by remember { mutableIntStateOf(0) }
     var screenHasFocus by remember { mutableStateOf(false) }
     var tourReturn by remember { mutableStateOf<TourReturnPoint?>(null) }
+    var focusAfterScriptSwitch by remember { mutableStateOf(false) }
     val motion = ThorSmTheme.motion
 
     // The rail keeps the first `::go` it gets, so [go] reads the shown section through [select], never [current].
@@ -165,6 +168,15 @@ fun TopScreen(
         fullscreen = false
         focusRailWhenShown = true
     }
+    // L2/R2. The shown controls become the other script's, so the pane holds focus until they are there; then focus
+    // goes to the rail's section, as after a switch from the dialog (into the content in full screen).
+    fun switchScript(forward: Boolean) {
+        if (screenHasFocus) {
+            sectionFocus.hold()
+            focusAfterScriptSwitch = true
+        }
+        switcherVm.onIntent(if (forward) ScriptSwitcherIntent.Next else ScriptSwitcherIntent.Previous)
+    }
 
     // B, from the inside out: the content pane goes to the rail, and the rail of any other section goes to Active.
     // On Active's rail B leaves the app. (Dialogs and Code's full screen register later, so they come first.)
@@ -182,6 +194,12 @@ fun TopScreen(
         sectionFocus.forget()
         tracker.rect = null
         chosen = current
+        if (focusAfterScriptSwitch) {
+            withFrameNanos { }
+            // Cleared only now: a quick second L2/R2 cancels this run, and the next one still moves focus.
+            focusAfterScriptSwitch = false
+            if (!fullscreen) focusRail() else if (!focusPane()) showRail()
+        }
     }
     LaunchedEffect(request) {
         val asked = request ?: return@LaunchedEffect
@@ -254,10 +272,20 @@ fun TopScreen(
                     if (e.type == KeyEventType.KeyDown) openAndEnter(target)
                     true
                 }
-                // Y after the focused item had its chance, so a screen could still give Y its own meaning.
+                // Y and L2/R2 after the focused item had its chance, so a screen can still give them its own meaning
+                // (Code and the games picker jump with L2/R2).
                 .onKeyEvent { e ->
-                    if (e.key != Key.ButtonY) return@onKeyEvent false
-                    if (e.type == KeyEventType.KeyDown) toggleFullscreen()
+                    when (e.key) {
+                        Key.ButtonY -> if (e.type == KeyEventType.KeyDown) toggleFullscreen()
+                        Key.ButtonL2, Key.ButtonR2 -> {
+                            // One script (nothing to switch to), or the list of scripts is open.
+                            if (!switcher.visible || switcher.open) return@onKeyEvent false
+                            if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) {
+                                switchScript(forward = e.key == Key.ButtonR2)
+                            }
+                        }
+                        else -> return@onKeyEvent false
+                    }
                     true
                 },
         ) {
@@ -299,6 +327,7 @@ fun TopScreen(
                 CompositionLocalProvider(
                     LocalInContentPane provides true,
                     LocalFullscreen provides fullscreen,
+                    LocalCanSwitchScripts provides switcher.visible,
                     // The games picker's and the snapshot browser's details go where Code's explanations go.
                     LocalDetailsOnBottomScreen provides !inlineExplanation,
                 ) {

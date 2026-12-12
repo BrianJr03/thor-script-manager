@@ -78,6 +78,12 @@ sealed interface ScriptSwitcherIntent {
     data object Toggle : ScriptSwitcherIntent
     data class Select(val profileId: String) : ScriptSwitcherIntent
 
+    /** Shows the next script in registry order (R2), wrapping around. Never starts or stops one. */
+    data object Next : ScriptSwitcherIntent
+
+    /** Shows the previous script in registry order (L2), wrapping around. */
+    data object Previous : ScriptSwitcherIntent
+
     /** Check the scripts not shown again now: the screen came back. */
     data object CheckNow : ScriptSwitcherIntent
 }
@@ -115,6 +121,8 @@ class ScriptSwitcherViewModel @Inject constructor(
             ScriptSwitcherIntent.Close -> open.value = false
             ScriptSwitcherIntent.Toggle -> if (open.value) open.value = false else open()
             is ScriptSwitcherIntent.Select -> select(intent.profileId)
+            ScriptSwitcherIntent.Next -> step(1)
+            ScriptSwitcherIntent.Previous -> step(-1)
             ScriptSwitcherIntent.CheckNow -> statuses.checkNow()
         }
     }
@@ -123,6 +131,14 @@ class ScriptSwitcherViewModel @Inject constructor(
         if (registry.profiles.size < 2) return
         open.value = true
         statuses.checkNow()
+    }
+
+    /** Selects the script [by] places from the shown one, wrapping around; nothing with one script or the list open. */
+    private fun step(by: Int) {
+        if (open.value) return
+        val ids = registry.profiles.map { it.id }
+        val target = stepProfile(ids, activeStore.activeId, by) ?: return
+        select(target)
     }
 
     private fun select(profileId: String) {
@@ -137,4 +153,14 @@ class ScriptSwitcherViewModel @Inject constructor(
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
     }
+}
+
+/**
+ * The id [by] places from [activeId] in [ids], wrapping around; null when there is nothing else to show (one script or
+ * none). An [activeId] not in [ids] steps from the first.
+ */
+internal fun stepProfile(ids: List<String>, activeId: String, by: Int): String? {
+    if (ids.size < 2) return null
+    val from = ids.indexOf(activeId).coerceAtLeast(0)
+    return ids[(from + by).mod(ids.size)]
 }
