@@ -85,8 +85,9 @@ data class ScriptUsage(
 }
 
 /**
- * Reads the script's use every [pollMs] while anything collects [usage] (Performance on screen) and never otherwise,
- * keeping [ScriptUsage]'s rolling window. One per Performance screen.
+ * Reads the script's use every [pollMs] while anything collects [usage] (Performance or the bottom screen showing it)
+ * and never otherwise, keeping [ScriptUsage]'s rolling window. One per script ([ScriptUsageMonitors]), so two screens
+ * share one poll and the same readings.
  */
 class ScriptUsageMonitor(
     private val read: suspend () -> Result<ProcessSample>,

@@ -86,6 +86,7 @@ class PerformanceViewModel @AssistedInject constructor(
     repositories: ScriptRepositories,
     private val memoryMonitor: MemoryMonitor,
     private val labels: AppLabels,
+    usageMonitors: ScriptUsageMonitors,
     @param:IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
     private val services = repositories.get(profileId)
@@ -93,9 +94,8 @@ class PerformanceViewModel @AssistedInject constructor(
     private val capabilities = repository.profile.capabilities
     private val local = MutableStateFlow(PerformanceLocal())
 
-    /** Reads the script's use only while [state] is collected (Performance on screen). */
-    private val usageMonitor = services.processStats?.let { reader -> ScriptUsageMonitor(reader::read, viewModelScope) }
-    private val usage: StateFlow<ScriptUsage?> = usageMonitor?.usage ?: MutableStateFlow(null)
+    /** The script's use, shared with the bottom screen; read only while something collects it. */
+    private val usage: StateFlow<ScriptUsage?> = usageMonitors.get(profileId)?.usage ?: MutableStateFlow(null)
 
     private val storage = MutableStateFlow(services.snapshots?.let { StorageCard() })
 

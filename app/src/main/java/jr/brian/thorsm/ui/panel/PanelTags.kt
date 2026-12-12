@@ -13,6 +13,7 @@ object PanelTags {
 
     const val SCRIPTS = "$CARD.scripts"
     const val MEMORY = "$CARD.memory"
+    const val SCRIPT_USE = "$CARD.script_use"
     const val NOTE = "$CARD.note"
     const val MORE = "$BUTTON.more"
 
