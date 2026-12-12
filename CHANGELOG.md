@@ -4,6 +4,7 @@
 
 ### Added
 - Performance now shows SaveScript, with a live graph of how much CPU and memory it uses. A backup shows as a spike.
+- Performance shows how much space SaveScript's backups take, per emulator and in total.
 
 ## [1.9.1] - 2026-12-12
 

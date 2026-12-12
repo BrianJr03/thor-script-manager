@@ -49,6 +49,8 @@ data class ThorSmSpacing(
     val sparklineHeight: Dp = 56.dp,
     val chartStroke: Dp = 2.dp,
     val markerStroke: Dp = 1.dp,
+    /** Thickness of a size bar (Performance's backup storage). */
+    val sizeBar: Dp = 8.dp,
     val dialogWidth: Dp = 520.dp,
     /** A dialog with two panes side by side (a list and its details, e.g. the snapshot browser), or long text. */
     val dialogWidthWide: Dp = 880.dp,
