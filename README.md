@@ -11,15 +11,7 @@ code does. Built for the gamepad first, on both screens; touch works too.
 Thor Script Manager (ThorSM for short) never changes a script itself. The only edit is the path inside the small
 launcher files, so each version folder runs its own copy.
 
-| Top screen | Bottom screen |
-|---|---|
-| ![Active](docs/screenshots/active.png) | ![Control panel](docs/screenshots/panel.png) |
-| ![Browse](docs/screenshots/browse.png) | ![AynRamScript's page in Browse](docs/screenshots/versions.png) |
-| ![Code](docs/screenshots/code.png) | ![What this line does](docs/screenshots/code-explanation.png) |
-| ![Performance](docs/screenshots/performance.png) | ![Watched apps](docs/screenshots/apps.png) |
-| ![Uninstall](docs/screenshots/uninstall.png) | |
-
-![Code in full screen](docs/screenshots/code-fullscreen.png)
+https://github.com/user-attachments/assets/9940eae9-123e-426c-bde0-21f0ae1ba09c
 
 ## Built-in scripts
 
@@ -324,6 +316,16 @@ Its settings live in `savescript.conf` in the version folder; without one, the v
 apply. The first save in Watched emulators creates `savescript.conf` as a copy of the example, comments and all, with
 only the `ENABLED=` line changed. Its launchers find `savescript_ctl.sh` with `find`, like AynRamScript 8.6, and ThorSM rewrites them the same
 way.
+
+| Top screen | Bottom screen |
+|---|---|
+| ![Active](docs/screenshots/active.png) | ![Control panel](docs/screenshots/panel.png) |
+| ![Browse](docs/screenshots/browse.png) | ![AynRamScript's page in Browse](docs/screenshots/versions.png) |
+| ![Code](docs/screenshots/code.png) | ![What this line does](docs/screenshots/code-explanation.png) |
+| ![Performance](docs/screenshots/performance.png) | ![Watched apps](docs/screenshots/apps.png) |
+| ![Uninstall](docs/screenshots/uninstall.png) | |
+
+![Code in full screen](docs/screenshots/code-fullscreen.png)
 
 ## Permissions
 
