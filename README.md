@@ -119,6 +119,8 @@ Install steps: download the release zip, unpack the script's folder from it in t
 `sh` runs in each launcher (a fixed path, or a `find` lookup) to `'<version folder>/<control script>'` and strip CRLF,
 then copy the files into the version folder. A reinstall keeps the script's user files (its settings, status, report
 and list files). After installing, ThorSM offers to copy the settings file from the active (or last run) version.
+Once that and the offer to start the new version are answered, it offers to delete the other version folders (all
+ticked; the running version and a manual install are never listed).
 
 **File check.** ThorSM refuses a download whose SHA-256 doesn't match the one GitHub lists for the release, records
 the SHA-256 of every file it installs (in its private storage, leaving out the settings, status, list, report and log

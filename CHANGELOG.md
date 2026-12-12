@@ -4,6 +4,7 @@
 
 ### Added
 - AynRamScript: after running Report in Tools, press Send device report to open the script's Device report issue on GitHub, already filled in. The full report is always copied too, for you to paste if needed. The tour points this out too.
+- After installing a new version, ThorSM offers to remove your previous versions in one go: untick any you want to keep, then press Delete.
 
 ### Changed
 - SaveScript: an emulator's games list now updates only that emulator, in seconds instead of almost a minute, so Back up, Restore and Copy save wait far less behind it (needs SaveScript 0.1.7 or later). ThorSM doesn't read the games again at app start when the list is less than 10 minutes old.

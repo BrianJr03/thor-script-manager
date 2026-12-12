@@ -18,7 +18,7 @@ import jr.brian.thorsm.ui.theme.ThemePreviews
 /**
  * After an install, once the copy-settings offer (if any) is answered: the new version isn't running yet. Start runs
  * through [onControl] in the Start mode from Settings, so the Replace warning, AynRamScript's window and the outcome
- * follow as for any start; Later leaves the old version as it is.
+ * follow as for any start; Later leaves the old version as it is. Either way the offer to remove old versions comes next.
  */
 @Composable
 fun StartNewVersionPrompt(state: VersionsUiState, onIntent: (VersionsIntent) -> Unit, onControl: (ControlIntent) -> Unit) {
@@ -27,10 +27,10 @@ fun StartNewVersionPrompt(state: VersionsUiState, onIntent: (VersionsIntent) -> 
     StartNewVersionDialog(
         notice = offer,
         onStart = {
-            onIntent(VersionsIntent.DismissStartNew)
+            onIntent(VersionsIntent.DismissStartNew(started = true))
             onControl(ControlIntent.Run(offer.folder, offer.start))
         },
-        onLater = { onIntent(VersionsIntent.DismissStartNew) },
+        onLater = { onIntent(VersionsIntent.DismissStartNew(started = false)) },
     )
 }
 
