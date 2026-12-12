@@ -50,6 +50,8 @@ data class VersionsLocal(
     /** After an install: the new version isn't running yet. Shown once [copyConf] is answered, so settings come first. */
     val startNew: NotRunningYet? = null,
     val deleteFolder: String? = null,
+    /** After an install, once [copyConf] and [startNew] are answered: remove the other versions? */
+    val cleanup: CleanupOffer? = null,
     val message: UiText? = null,
     val memTotalKb: Long = 0,
 )
@@ -69,8 +71,12 @@ sealed interface VersionsIntent {
     data object AcceptCopyConf : VersionsIntent
     data object DeclineCopyConf : VersionsIntent
 
-    /** The start-the-new-version offer was answered (Start runs through the control intents). */
-    data object DismissStartNew : VersionsIntent
+    /** The start-the-new-version offer was answered: [started] with Start (which runs through the control intents). */
+    data class DismissStartNew(val started: Boolean) : VersionsIntent
+
+    data class ToggleCleanup(val folder: String) : VersionsIntent
+    data object ConfirmCleanup : VersionsIntent
+    data object DismissCleanup : VersionsIntent
 
     data class RequestDelete(val folder: String) : VersionsIntent
     data object ConfirmDelete : VersionsIntent
@@ -90,6 +96,7 @@ class VersionsViewModel @AssistedInject constructor(
     private val releases = services.releases
     private val folders = services.folders
     private val local = MutableStateFlow(VersionsLocal())
+    private val cleanup = VersionsCleanup(FolderCleanupSource(), local, viewModelScope)
 
     val state: StateFlow<VersionsUiState> = combine(scripts.state, releases.state, local) { s, r, l ->
         VersionsUiState(s, r, l)
@@ -113,8 +120,11 @@ class VersionsViewModel @AssistedInject constructor(
             VersionsIntent.ConfirmInstall -> install()
             VersionsIntent.CancelInstall -> local.update { it.copy(install = null) }
             VersionsIntent.AcceptCopyConf -> copyConf()
-            VersionsIntent.DeclineCopyConf -> local.update { it.copy(copyConf = null) }
-            VersionsIntent.DismissStartNew -> local.update { it.copy(startNew = null) }
+            VersionsIntent.DeclineCopyConf -> declineCopyConf()
+            is VersionsIntent.DismissStartNew -> dismissStartNew(intent.started)
+            is VersionsIntent.ToggleCleanup -> cleanup.toggle(intent.folder)
+            VersionsIntent.ConfirmCleanup -> cleanup.confirm()
+            VersionsIntent.DismissCleanup -> cleanup.dismiss()
             is VersionsIntent.RequestDelete -> requestDelete(intent.folder)
             VersionsIntent.ConfirmDelete -> delete()
             VersionsIntent.CancelDelete -> local.update { it.copy(deleteFolder = null) }
@@ -158,6 +168,7 @@ class VersionsViewModel @AssistedInject constructor(
                     }
                     val startOffer = StartNewVersion.afterInstall(folder, dialog.release.tag, after.active, folders.profile)
                     local.update { it.copy(copyConf = copyOffer, startNew = startOffer) }
+                    if (copyOffer == null && startOffer == null) cleanup.open(folder, startedNew = false)
                 }
                 .onFailure { e ->
                     val message = if (e is DownloadMismatchException) {
@@ -182,7 +193,20 @@ class VersionsViewModel @AssistedInject constructor(
             )
             local.update { it.copy(message = message, startNew = startNext) }
             scripts.refresh()
+            if (startNext == null) cleanup.open(offer.to, startedNew = false)
         }
+    }
+
+    private fun declineCopyConf() {
+        val offer = local.value.copyConf ?: return
+        local.update { it.copy(copyConf = null) }
+        if (local.value.startNew == null) cleanup.open(offer.to, startedNew = false)
+    }
+
+    private fun dismissStartNew(started: Boolean) {
+        val offer = local.value.startNew ?: return
+        local.update { it.copy(startNew = null) }
+        cleanup.open(offer.folder, started)
     }
 
     private fun requestDelete(folder: String) {
@@ -217,6 +241,17 @@ class VersionsViewModel @AssistedInject constructor(
         }
     }
 
+    /** The cleanup's view of this script's folders. */
+    private inner class FolderCleanupSource : CleanupSource {
+        override val scripts get() = this@VersionsViewModel.scripts.state
+        override val legacyFolder get() = folders.profile.legacyFolder
+        override suspend fun sizeOf(folder: String) = folders.sizeOf(folder)
+        override suspend fun delete(folder: String) = folders.delete(folder)
+        override suspend fun forget(folder: String) = services.hashes.forget(folder)
+        override suspend fun refresh() {
+            this@VersionsViewModel.scripts.refresh()
+        }
+    }
 
     @AssistedFactory
     interface Factory {

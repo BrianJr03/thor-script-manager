@@ -44,6 +44,7 @@
     <string name="action_delete">Delete</string>
     <string name="action_dismiss">Dismiss</string>
     <string name="action_hide">Hide</string>
+    <string name="action_keep">Keep</string>
     <string name="action_later">Later</string>
     <string name="action_refresh">Refresh</string>
     <string name="action_reload">Reload</string>
@@ -266,6 +267,17 @@
     <string name="copy_conf_decline">Use defaults</string>
     <string name="delete_title">Delete %1$s?</string>
     <string name="delete_body">The folder and everything in it is removed. This can\'t be undone.</string>
+    <string name="cleanup_title">Remove previous versions?</string>
+    <string name="cleanup_body">%1$s is installed. Delete the folders of the versions ticked below? This can\'t be undone.</string>
+    <string name="cleanup_delete">Delete (%1$d)</string>
+    <plurals name="cleanup_removed">
+        <item quantity="one">Removed %1$d previous version.</item>
+        <item quantity="other">Removed %1$d previous versions.</item>
+    </plurals>
+    <plurals name="cleanup_partly_removed">
+        <item quantity="one">Removed %1$d of %2$d version. Could not remove %3$s.</item>
+        <item quantity="other">Removed %1$d of %2$d versions. Could not remove %3$s.</item>
+    </plurals>
 
     <!-- Performance -->
     <string name="performance_title">Performance</string>
