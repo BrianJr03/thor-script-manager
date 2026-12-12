@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-12
+
 ### Added
 - AynRamScript: after running Report in Tools, press Send device report to open the script's Device report issue on GitHub, already filled in. The full report is always copied too, for you to paste if needed. The tour points this out too.
 - After installing a new version, ThorSM offers to remove your previous versions in one go: untick any you want to keep, then press Delete.
