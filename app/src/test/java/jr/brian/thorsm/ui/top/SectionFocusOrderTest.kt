@@ -18,7 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -33,9 +33,9 @@ import jr.brian.thorsm.ui.focus.LocalFocusedBounds
 import jr.brian.thorsm.ui.focus.LocalInContentPane
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
-import jr.brian.thorsm.ui.focus.verticalFocusTrap
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,8 +44,9 @@ import org.robolectric.annotation.Config
 
 /**
  * Where focus lands in the content when sections change: L1/R1 and A on the rail go into the section's content, on the
- * control last used there, else its first control. The host below wires the real [Rail], [SectionFocus] and controls
- * the way TopScreen does, with stand-in sections (TopScreen itself needs the app's view models).
+ * control last used there, else its first control, never passing through the script switcher on the way. The host
+ * below wires the real [Rail], [SectionFocus] and controls the way TopScreen does, with stand-in sections (TopScreen
+ * itself needs the app's view models).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = TOP_SCREEN)
@@ -67,6 +68,19 @@ class SectionFocusOrderTest {
         kit.press(Key.ButtonL1)
         kit.press(Key.ButtonL1)
         assertEquals(FakeTags.button(TopSection.UNINSTALL, 0), kit.focused())
+    }
+
+    @Test
+    fun l1AndR1NeverHandFocusToTheSwitcherOnTheWay() {
+        val switcherFocused = mutableListOf<Boolean>()
+        kit.setContent { SectionsHost(onSwitcherFocused = { switcherFocused += it }) }
+        kit.focusTag(FakeTags.button(TopSection.ACTIVE, 2))
+        switcherFocused.clear()
+
+        repeat(TopSection.entries.size) { kit.press(Key.ButtonR1) }
+        kit.press(Key.ButtonL1)
+        assertEquals(FakeTags.button(TopSection.UNINSTALL, 0), kit.focused())
+        assertTrue("the switcher took focus during a section change", switcherFocused.none { it })
     }
 
     @Test
@@ -109,7 +123,7 @@ class SectionFocusOrderTest {
 
 /** TopScreen's rail, pane and L1/R1 wiring around stand-in sections, each composed only while shown. */
 @Composable
-private fun SectionsHost() {
+private fun SectionsHost(onSwitcherFocused: (Boolean) -> Unit = {}) {
     val sections = TopSection.entries
     val tracker = remember { FocusedBounds() }
     val focus = remember { SectionFocus(tracker) }
@@ -117,6 +131,7 @@ private fun SectionsHost() {
     val holder = rememberSaveableStateHolder()
     var current by remember { mutableStateOf(sections.first()) }
     var enterSoon by remember { mutableIntStateOf(0) }
+    var paneHasFocus by remember { mutableStateOf(false) }
     SideEffect { focus.show(current) }
 
     fun select(section: TopSection) {
@@ -124,6 +139,7 @@ private fun SectionsHost() {
         current = section
     }
     fun openAndEnter(section: TopSection) {
+        if (paneHasFocus && section != current) focus.hold()
         select(section)
         enterSoon++
     }
@@ -146,14 +162,35 @@ private fun SectionsHost() {
                 true
             },
         ) {
-            Rail(current, sections, railFocus, onSelect = ::select, onRight = { focus.enter() }, onOpen = ::openAndEnter)
-            Box(Modifier.weight(1f).fillMaxHeight().focusRequester(focus.pane).verticalFocusTrap(trapLeft = true)) {
+            Rail(
+                current, sections, railFocus, onSelect = ::select, onRight = { focus.enter() }, onOpen = ::openAndEnter,
+                switcher = { pillModifier -> FakeSwitcher(onSwitcherFocused, pillModifier) },
+            )
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .onFocusChanged { paneHasFocus = it.hasFocus }
+                    .sectionFocusPane(focus),
+            ) {
                 CompositionLocalProvider(LocalInContentPane provides true) {
                     holder.SaveableStateProvider(current.route) { FakeSection(current) }
                 }
             }
         }
     }
+}
+
+/** A focusable stand-in for the script switcher pill, at the top of the rail like the real one. */
+@Composable
+private fun FakeSwitcher(onFocused: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(ThorSmTheme.spacing.touchTarget)
+            .testTag(FakeTags.SWITCHER)
+            .onFocusChanged { onFocused(it.isFocused) }
+            .focusControl(focusState()) {},
+    )
 }
 
 @Composable
@@ -173,6 +210,7 @@ private fun FakeSection(section: TopSection) {
 /** Tags for the stand-in sections' controls, `section.kind.id`. */
 private object FakeTags {
     const val BUTTONS = 3
+    const val SWITCHER = "top.button.fake_switcher"
 
     fun button(section: TopSection, index: Int): String = "${section.route}.button.fake_$index"
 }
