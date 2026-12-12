@@ -60,7 +60,10 @@ val TOUR_STEPS: List<TourStep> = listOf(
             TourControl(R.string.glyph_y, R.string.hint_fullscreen),
         ),
     ),
-    TourStep(null, TourSpot.SWITCHER, R.string.tour_switcher_title, R.string.tour_switcher_body),
+    TourStep(
+        null, TourSpot.SWITCHER, R.string.tour_switcher_title, R.string.tour_switcher_body,
+        controls = listOf(TourControl(R.string.glyph_triggers, R.string.tour_switcher_control_scripts)),
+    ),
     TourStep(null, TourSpot.PANEL, R.string.tour_panel_title, R.string.tour_panel_body),
     TourStep(TopSection.TOOLS, TourSpot.TOOLS, R.string.tour_tools_title, R.string.tour_tools_body),
     TourStep(

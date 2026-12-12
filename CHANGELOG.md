@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- With more than one script, L2/R2 switch to the previous or next script without opening the switcher. In Code and the games picker they still jump.
+
 ### Fixed
 - The script switcher at the top of the rail no longer flashes white when L1/R1 changes section.
 

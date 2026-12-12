@@ -54,6 +54,7 @@ import jr.brian.thorsm.ui.components.GamepadHints
 import jr.brian.thorsm.ui.components.LocalFullscreen
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.ThorButton
+import jr.brian.thorsm.ui.components.scriptSwitchHint
 import jr.brian.thorsm.ui.focus.focusWhenShown
 import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.theme.PreviewSurface
@@ -355,7 +356,7 @@ private fun RestoringNote(state: SnapshotsUiState, emulatorId: String, taken: St
 /**
  * A opens an emulator or asks to restore a snapshot, X copies a save ([copies]: a PC app's snapshots), Select exports
  * one ([exports]), B goes back,
- * L1/R1 change section, Y is full screen.
+ * L1/R1 change section, L2/R2 change script (with more than one), Y is full screen.
  */
 @Composable
 private fun paneHints(snapshots: Boolean, copies: Boolean, exports: Boolean): List<GamepadHint> = listOfNotNull(
@@ -364,6 +365,7 @@ private fun paneHints(snapshots: Boolean, copies: Boolean, exports: Boolean): Li
     if (snapshots && exports) GamepadHint(stringResource(R.string.glyph_select), stringResource(R.string.hint_export)) else null,
     GamepadHint(stringResource(R.string.glyph_b), stringResource(R.string.hint_back)),
     GamepadHint(stringResource(R.string.glyph_shoulders), stringResource(R.string.hint_section)),
+    scriptSwitchHint(),
     GamepadHint(
         stringResource(R.string.glyph_y),
         stringResource(if (LocalFullscreen.current) R.string.hint_exit_fullscreen else R.string.hint_fullscreen),

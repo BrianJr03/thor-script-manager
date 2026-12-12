@@ -6,6 +6,7 @@ import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.ProfileRegistry
 import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.profile.ScriptProfile
+import jr.brian.thorsm.data.profile.TestProfiles
 import jr.brian.thorsm.data.settings.TestDataStores
 import jr.brian.thorsm.data.status.ScriptStatus
 import jr.brian.thorsm.data.status.ScriptStatusSource
@@ -131,6 +132,44 @@ class ScriptAccordionTest {
         vm.onIntent(ScriptSwitcherIntent.Open)
         vm.onIntent(ScriptSwitcherIntent.Select(ayn.id))
         assertFalse(vm.state.first { !it.open }.open)
+        assertEquals(ayn.id, store.activeId)
+    }
+
+    @Test
+    fun `R2 and L2 step through the scripts in registry order, wrapping around`() {
+        val three = listOf(ayn, save, TestProfiles.OTHER)
+        withSwitcher(three) { vm, store, _ ->
+            vm.onIntent(ScriptSwitcherIntent.Next)
+            store.active.first { it.id == save.id }
+            vm.onIntent(ScriptSwitcherIntent.Next)
+            store.active.first { it.id == TestProfiles.OTHER.id }
+            // Past the last one: back to the first.
+            vm.onIntent(ScriptSwitcherIntent.Next)
+            store.active.first { it.id == ayn.id }
+            // Before the first one: the last.
+            vm.onIntent(ScriptSwitcherIntent.Previous)
+            store.active.first { it.id == TestProfiles.OTHER.id }
+            vm.onIntent(ScriptSwitcherIntent.Previous)
+            store.active.first { it.id == save.id }
+            // Only which script shows: nothing is started or stopped, and the list stays closed.
+            assertFalse(vm.state.first { it.activeId == save.id }.open)
+        }
+    }
+
+    @Test
+    fun `L2 and R2 do nothing with one script`() = withSwitcher(listOf(ayn)) { vm, store, _ ->
+        vm.onIntent(ScriptSwitcherIntent.Next)
+        vm.onIntent(ScriptSwitcherIntent.Previous)
+        assertEquals(ayn.id, store.activeId)
+        assertEquals(ayn.id, vm.state.first().activeId)
+    }
+
+    @Test
+    fun `L2 and R2 do nothing while the list is open`() = withSwitcher(both) { vm, store, _ ->
+        vm.onIntent(ScriptSwitcherIntent.Open)
+        vm.state.first { it.open }
+        vm.onIntent(ScriptSwitcherIntent.Next)
+        assertTrue(vm.state.first().open)
         assertEquals(ayn.id, store.activeId)
     }
 

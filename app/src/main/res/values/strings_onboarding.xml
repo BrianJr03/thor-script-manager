@@ -15,6 +15,7 @@
     <string name="tour_rail_body">Each part of ThorSM has a section here. Move with the D-pad and press A to open one.</string>
     <string name="tour_rail_control_sections">Previous or next section</string>
     <string name="tour_switcher_title">Your script</string>
+    <string name="tour_switcher_control_scripts">Previous or next script</string>
     <string name="tour_switcher_body">ThorSM shows one script at a time, and the dot shows whether it\'s running. Press A here to switch scripts.</string>
     <string name="tour_panel_title">Control panel</string>
     <string name="tour_panel_body">The bottom screen has a control panel for the active script, with its state and big buttons to start and stop it.</string>
