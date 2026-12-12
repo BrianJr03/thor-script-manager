@@ -333,6 +333,26 @@
     <string name="report_title">Report for %1$s</string>
     <string name="report_share_title">Share report</string>
     <string name="report_share_failed">Could not share the report for %1$s.</string>
+    <string name="device_report_send">Send device report</string>
+    <string name="device_report_opened">Opened the device report in your browser. Add how it went, then submit it there.</string>
+    <string name="device_report_opened_clipboard">Opened the device report in your browser. The report was too long for the link, so the full report is on the clipboard: paste it under Report file, then submit.</string>
+    <string name="device_report_clipboard_failed">Opened the device report in your browser, but could not copy the full report. Share it from View last report and attach it there.</string>
+    <string name="device_report_no_browser">No browser to open the device report. Install one, or share the report from View last report.</string>
+    <!-- The GitHub issue ThorSM fills in for a device report. Headings follow the script's issue template. -->
+    <string name="device_report_issue_title">Device report: %1$s, %2$s</string>
+    <string name="device_report_heading_device">**Device**</string>
+    <string name="device_report_heading_package">**Package**</string>
+    <string name="device_report_heading_how">**How it went**</string>
+    <string name="device_report_heading_report">**Report file**</string>
+    <string name="device_report_how_prompt">(Which game and which app runs it, about how long you played, and whether anything was closed or stuttered.)</string>
+    <string name="device_report_ram_gb">%1$d GB</string>
+    <string name="device_report_package_zip">%1$s zip</string>
+    <string name="device_report_package_version">version %1$s</string>
+    <string name="device_report_mode_plus">Plus</string>
+    <string name="device_report_mode_basic">Basic</string>
+    <string name="device_report_unknown">unknown</string>
+    <string name="device_report_trimmed_note">_The report was trimmed to fit the link. ThorSM copied the full report to the clipboard: paste it here in place of the trimmed one below._</string>
+    <string name="device_report_trimmed_end">(trimmed here, the full report is on the clipboard)</string>
     <string name="apps_title">Watched apps</string>
     <string name="apps_subtitle">Saved to the APPS line of %1$s/dropcache.conf</string>
     <string name="apps_save">Save</string>

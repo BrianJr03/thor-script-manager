@@ -66,6 +66,7 @@ class TourReplayTest {
             TourIntent.Back -> state.copy(stepIndex = step?.let(::tourBackStep))
             TourIntent.Skip, TourIntent.Finish -> state.copy(stepIndex = null)
             is TourIntent.GateChanged -> state.copy(gate = intent.gate)
+            is TourIntent.ScriptChanged -> state.copy(steps = tourSteps(intent.deviceReport))
         }
     }
 
@@ -110,14 +111,14 @@ class TourReplayTest {
         focusReplay()
         kit.press(Key.ButtonA)
 
-        repeat(TOUR_STEPS.size - 1) { kit.press(Key.ButtonA) }
-        assertEquals(TOUR_STEPS.lastIndex, state.stepIndex)
+        repeat(state.steps.size - 1) { kit.press(Key.ButtonA) }
+        assertEquals(state.steps.lastIndex, state.stepIndex)
         kit.press(Key.ButtonA)
 
         assertFalse(state.running)
         assertEquals(SettingsTags.REPLAY_TOUR, kit.focused())
         // One press of A per step and the Start: the tour never moved focus or ran Replay again.
-        assertEquals(1 + TOUR_STEPS.size, intents.size)
+        assertEquals(1 + state.steps.size, intents.size)
         assertTrue(intents.drop(1).all { it == TourIntent.Next })
     }
 

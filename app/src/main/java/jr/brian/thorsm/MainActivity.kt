@@ -133,6 +133,8 @@ class MainActivity : ComponentActivity() {
                             trustPromptUp = trustState.request != null,
                         )
                         LaunchedEffect(gate) { tour.onIntent(TourIntent.GateChanged(gate)) }
+                        val deviceReport = profile.deviceReportUrl != null
+                        LaunchedEffect(deviceReport) { tour.onIntent(TourIntent.ScriptChanged(deviceReport)) }
                         LaunchedEffect(debugTourRequests) { if (debugTourRequests > 0) tour.onIntent(TourIntent.Start) }
                         if (storageGate) {
                             StorageGate(

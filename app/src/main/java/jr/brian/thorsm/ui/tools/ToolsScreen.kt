@@ -202,7 +202,9 @@ private fun ToolsHome(
                 onReport = { onIntent(ToolsIntent.RunReport) },
                 onView = { onIntent(ToolsIntent.OpenReport) },
                 reportButton = buttons.report,
-                modifier = Modifier.tourTarget(TourSpot.TOOLS),
+                onSendDeviceReport = deviceReportSender(state, onIntent),
+                deviceReportNote = state.local.deviceReportNote,
+                modifier = Modifier.tourTarget(TourSpot.TOOLS).tourTarget(TourSpot.REPORT, scrollTo = true),
             )
         }
     }

@@ -15,6 +15,7 @@ object ToolsTags {
     const val OPEN_EMULATORS = "$BUTTON.open_emulators"
     const val RUN_REPORT = "$BUTTON.run_report"
     const val VIEW_REPORT = "$BUTTON.view_report"
+    const val SEND_DEVICE_REPORT = "$BUTTON.send_device_report"
 
     const val APPS_SAVE = "$BUTTON.apps_save"
     const val APPS_CLOSE = "$BUTTON.apps_close"
