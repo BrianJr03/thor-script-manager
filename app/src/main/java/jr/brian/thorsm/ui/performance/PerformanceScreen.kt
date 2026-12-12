@@ -42,7 +42,10 @@ import java.time.Duration
 import java.time.LocalDateTime
 import java.util.Locale
 
-/** The active script's log as sessions, charts and summaries, plus live memory and the script's own CPU and memory. */
+/**
+ * The active script's log as sessions, charts and summaries, plus live memory, the script's own CPU and memory, and
+ * the space its backups take.
+ */
 @Composable
 fun PerformanceScreen(
     state: PerformanceUiState,
@@ -65,6 +68,7 @@ fun PerformanceScreen(
         }
         if (state.showSessions) LogSessions(state, reload, onIntent)
         state.usage?.let { ScriptUsageCards(it, state.scriptName, backupNote = state.backups) }
+        state.storage?.let { BackupStorageCard(it) }
     }
 }
 

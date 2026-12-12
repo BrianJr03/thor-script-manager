@@ -6,19 +6,26 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import jr.brian.thorsm.R
+import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
+import jr.brian.thorsm.data.apps.AppLabels
 import jr.brian.thorsm.data.log.DropcacheLogParser
 import jr.brian.thorsm.data.log.ScriptSession
 import jr.brian.thorsm.data.meminfo.MemInfo
 import jr.brian.thorsm.data.meminfo.MemoryMonitor
 import jr.brian.thorsm.data.profile.capabilities
+import jr.brian.thorsm.data.snapshots.BackupStorage
 import jr.brian.thorsm.di.IoDispatcher
+import jr.brian.thorsm.ui.tools.WatchedEmulator
+import jr.brian.thorsm.ui.tools.named
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -31,6 +38,18 @@ data class PerformanceLocal(
     /** true: the full log through root. false: the last lines of the status file. */
     val fromRoot: Boolean = false,
     val error: String? = null,
+)
+
+/** The backup storage card: SaveScript's snapshots summed per emulator, from its snapshot list. */
+data class StorageCard(
+    val loading: Boolean = true,
+    /** A list was read (made now, or the last one); before that there is nothing to sum. */
+    val listed: Boolean = false,
+    val storage: BackupStorage = BackupStorage(),
+    /** Emulators by id, named after the apps installed here; an emulator not in the watch list shows its id. */
+    val emulators: Map<String, WatchedEmulator> = emptyMap(),
+    /** Why the list couldn't be made now (the last one may still show), or why there is none. */
+    val error: UiText? = null,
 )
 
 data class PerformanceUiState(
@@ -47,6 +66,8 @@ data class PerformanceUiState(
     val scriptName: String = "",
     /** The script takes backups, which show as spikes in its use. */
     val backups: Boolean = false,
+    /** The space the script's backups take; null when it has no snapshots. */
+    val storage: StorageCard? = null,
 ) {
     val session: ScriptSession? get() = local.sessions.getOrNull(local.selected)
 
@@ -64,6 +85,7 @@ class PerformanceViewModel @AssistedInject constructor(
     @Assisted profileId: String,
     repositories: ScriptRepositories,
     private val memoryMonitor: MemoryMonitor,
+    private val labels: AppLabels,
     @param:IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
     private val services = repositories.get(profileId)
@@ -75,14 +97,22 @@ class PerformanceViewModel @AssistedInject constructor(
     private val usageMonitor = services.processStats?.let { reader -> ScriptUsageMonitor(reader::read, viewModelScope) }
     private val usage: StateFlow<ScriptUsage?> = usageMonitor?.usage ?: MutableStateFlow(null)
 
-    val state: StateFlow<PerformanceUiState> = combine(local, memoryMonitor.memory, repository.state, usage) { l, m, s, u ->
-        uiState(l, m, s, u)
+    private val storage = MutableStateFlow(services.snapshots?.let { StorageCard() })
+
+    val state: StateFlow<PerformanceUiState> = combine(local, memoryMonitor.memory, repository.state, usage, storage) { l, m, s, u, st ->
+        uiState(l, m, s, u, st)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
         // Start from what is already known, so the first frame isn't an empty section.
-        uiState(local.value, memoryMonitor.memory.value, repository.state.value, usage.value),
+        uiState(local.value, memoryMonitor.memory.value, repository.state.value, usage.value, storage.value),
     )
 
-    private fun uiState(local: PerformanceLocal, memory: List<MemInfo>, script: ScriptSnapshot, usage: ScriptUsage?) = PerformanceUiState(
+    private fun uiState(
+        local: PerformanceLocal,
+        memory: List<MemInfo>,
+        script: ScriptSnapshot,
+        usage: ScriptUsage?,
+        storage: StorageCard?,
+    ) = PerformanceUiState(
         local = local,
         memory = memory,
         activeFolder = script.active.activeFolder ?: script.active.lastRanFolder,
@@ -91,6 +121,7 @@ class PerformanceViewModel @AssistedInject constructor(
         usage = usage,
         scriptName = repository.profile.name,
         backups = capabilities.snapshots,
+        storage = storage,
     )
 
     fun onIntent(intent: PerformanceIntent) {
@@ -101,6 +132,7 @@ class PerformanceViewModel @AssistedInject constructor(
     }
 
     private fun reload() {
+        reloadStorage()
         // Only a log ThorSM can read becomes sessions; other scripts show only their live use.
         if (!capabilities.performanceLog) {
             local.update { it.copy(loading = false) }
@@ -121,6 +153,37 @@ class PerformanceViewModel @AssistedInject constructor(
         }
     }
 
+    /**
+     * Makes the snapshot list again (one quiet root call: no banner, no trust question) and sums it per emulator. When
+     * the list can't be made, the last one is summed, with the reason.
+     */
+    private fun reloadStorage() {
+        val snapshots = services.snapshots ?: return
+        viewModelScope.launch {
+            storage.update { it?.copy(loading = true) }
+            // The version folder is known once the script's state has loaded.
+            val folder = repository.state.first { it.loaded }.targetFolder
+            if (folder == null) {
+                storage.value = StorageCard(loading = false, error = UiText.Res(R.string.backup_storage_no_version, listOf(repository.profile.name)))
+                return@launch
+            }
+            val read = snapshots.refresh(folder, quiet = true)
+            storage.value = StorageCard(
+                loading = false,
+                listed = read.data.listed,
+                storage = withContext(io) { BackupStorage.of(read.data.snapshots) },
+                emulators = emulators(folder),
+                error = read.error,
+            )
+        }
+    }
+
+    /** [folder]'s watch list by id, named after the apps installed here. */
+    private suspend fun emulators(folder: String): Map<String, WatchedEmulator> {
+        val items = services.folders.watchList(folder)?.items.orEmpty()
+        val names = labels.installed(items.map { it.packageName }.distinct()).associate { it.packageName to it.label }
+        return items.named(names).associateBy { it.id }
+    }
 
     @AssistedFactory
     interface Factory {

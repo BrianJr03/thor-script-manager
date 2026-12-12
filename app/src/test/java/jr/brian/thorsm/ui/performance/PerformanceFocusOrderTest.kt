@@ -91,20 +91,23 @@ class PerformanceFocusOrderTest {
     }
 
     @Test
-    fun withoutALogDownVisitsTheScriptsUseAndBothCharts() {
+    fun withoutALogDownVisitsTheScriptsUseBothChartsAndBackupStorage() {
         val usage = (0..2).fold(ScriptUsage()) { usage, i ->
             usage.next(ProcessSample(4242, true, 8, ProcessSample.DEFAULT_CLOCK_TICKS, i * 3.0, i * 10L, 3_200L, 2))
         }
         kit.setContent {
             PerformanceScreen(
-                PerformanceUiState(PerformanceLocal(loading = false), showLiveMemory = false, showSessions = false, usage = usage, scriptName = "SaveScript"),
+                PerformanceUiState(PerformanceLocal(loading = false), showLiveMemory = false, showSessions = false, usage = usage, scriptName = "SaveScript", storage = StorageCard(loading = false, listed = true)),
                 onIntent = {},
                 onLeaveLeft = {},
             )
         }
         kit.focusTag(PerformanceTags.USAGE)
 
-        assertEquals(listOf(PerformanceTags.USAGE, PerformanceTags.CHART_CPU, PerformanceTags.CHART_MEMORY), kit.walk(Key.DirectionDown))
+        assertEquals(
+            listOf(PerformanceTags.USAGE, PerformanceTags.CHART_CPU, PerformanceTags.CHART_MEMORY, PerformanceTags.STORAGE),
+            kit.walk(Key.DirectionDown),
+        )
     }
 
     private companion object {
