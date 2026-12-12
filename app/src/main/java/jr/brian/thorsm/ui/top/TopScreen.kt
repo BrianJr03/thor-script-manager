@@ -31,7 +31,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -56,7 +55,6 @@ import jr.brian.thorsm.ui.focus.LocalFocusKeys
 import jr.brian.thorsm.ui.focus.LocalFocusedBounds
 import jr.brian.thorsm.ui.focus.LocalInContentPane
 import jr.brian.thorsm.ui.focus.requestFocusOrLog
-import jr.brian.thorsm.ui.focus.verticalFocusTrap
 import jr.brian.thorsm.ui.onboarding.TourSpot
 import jr.brian.thorsm.ui.onboarding.tourPane
 import jr.brian.thorsm.ui.onboarding.tourTarget
@@ -120,7 +118,6 @@ fun TopScreen(
     val tracker = focusTracker
     // Back to the control last used in a section, by a key that outlives its controls (only the shown one is composed).
     val sectionFocus = remember { SectionFocus(tracker) }
-    val pane = sectionFocus.pane
     val focusManager = LocalFocusManager.current
     var paneHasFocus by remember { mutableStateOf(false) }
     // Full screen (Y, in any section): the rail slides away and the content gets the whole width. Left at the left
@@ -149,9 +146,14 @@ fun TopScreen(
     }
     // The shown section's last used control, else its first one (top-left). False when the pane has nothing to focus.
     fun focusPane(): Boolean = sectionFocus.enter()
+    // Focus in the pane stays there while its controls are replaced (see [SectionFocus.hold]).
+    fun goHoldingFocus(section: TopSection) {
+        if (paneHasFocus && section != shownSection.value) sectionFocus.hold()
+        go(section)
+    }
     // A section that is about to be composed: into its content once it is there.
     fun openAndEnter(section: TopSection) {
-        go(section)
+        goHoldingFocus(section)
         focusPaneSoon++
     }
     fun toggleFullscreen() {
@@ -208,7 +210,8 @@ fun TopScreen(
     LaunchedEffect(focusPaneSoon) {
         if (focusPaneSoon > 0) {
             withFrameNanos { }
-            focusPane()
+            // Nothing to focus in the new section: the rail's item rather than wherever Android puts it.
+            if (!focusPane() && !fullscreen) focusRail()
         }
     }
     // Before the step's section below: where to come back to once the tour ends.
@@ -222,7 +225,7 @@ fun TopScreen(
         withFrameNanos { }
         // The tour never took focus and stayed on this section: focus is still where it was.
         if (!back.needsRestore(shownSection.value, screenHasFocus)) return@LaunchedEffect
-        go(back.section)
+        goHoldingFocus(back.section)
         withFrameNanos { }
         if (!back.inPane || !focusPane()) {
             railFocus.getValue(back.section).requestFocusOrLog(TAG) { "the rail's ${back.section} item" }
@@ -231,7 +234,7 @@ fun TopScreen(
     LaunchedEffect(tourActive, tourSection) {
         if (!tourActive || tourSection == null) return@LaunchedEffect
         tourReturn?.let { if (tourSection != it.section) tourReturn = it.copy(left = true) }
-        go(tourSection)
+        goHoldingFocus(tourSection)
     }
 
     CompositionLocalProvider(LocalFocusedBounds provides tracker, LocalFocusKeys provides sectionFocus.keys) {
@@ -291,8 +294,7 @@ fun TopScreen(
                     .fillMaxHeight()
                     .onFocusChanged { paneHasFocus = it.hasFocus }
                     .tourPane()
-                    .focusRequester(pane)
-                    .verticalFocusTrap(trapLeft = true),
+                    .sectionFocusPane(sectionFocus),
             ) {
                 CompositionLocalProvider(
                     LocalInContentPane provides true,

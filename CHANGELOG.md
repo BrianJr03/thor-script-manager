@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- The script switcher at the top of the rail no longer flashes white when L1/R1 changes section.
+
 ## [1.9.0] - 2026-12-12
 
 ### Added
