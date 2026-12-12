@@ -15,16 +15,23 @@ import jr.brian.thorsm.data.code.CodeFocusStore
 import jr.brian.thorsm.data.meminfo.MemInfo
 import jr.brian.thorsm.data.meminfo.MemoryMonitor
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
+import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.data.settings.SettingsStore
 import jr.brian.thorsm.data.settings.StartMode
 import jr.brian.thorsm.domain.NotRunningYet
 import jr.brian.thorsm.domain.StartModes
 import jr.brian.thorsm.domain.StartNewVersion
+import jr.brian.thorsm.ui.panel.PanelLiveCard
+import jr.brian.thorsm.ui.panel.panelLiveCard
+import jr.brian.thorsm.ui.performance.ScriptUsage
+import jr.brian.thorsm.ui.performance.ScriptUsageMonitors
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -45,6 +52,8 @@ data class ControlUiState(
     val appNames: Map<String, String> = emptyMap(),
     /** The mode the one Start button runs in (Settings' Start mode), for a script with more than one. */
     val startMode: StartMode = StartMode.PLUS,
+    /** The script's own CPU and memory, for the panel's script use card; null when the panel doesn't show it. */
+    val usage: ScriptUsage? = null,
 )
 
 /** A snapshot with [appNames] for the [packages] its status lines mention. */
@@ -86,6 +95,7 @@ class ControlViewModel @AssistedInject constructor(
     codeFocus: CodeFocusStore,
     private val settings: SettingsStore,
     private val appLabels: AppLabels,
+    usageMonitors: ScriptUsageMonitors,
 ) : ViewModel() {
     private val services = repositories.get(profileId)
     private val repository = services.scripts
@@ -119,14 +129,22 @@ class ControlViewModel @AssistedInject constructor(
         Triple(snapshot, notRunningYet, withNames.appNames)
     }
 
+    /**
+     * The script's use, read (with Performance's readings, one poll) only for a script whose panel shows the script
+     * use card instead of the memory card.
+     */
+    private val usage: Flow<ScriptUsage?> =
+        usageMonitors.get(profileId)?.usage?.takeIf { services.profile.capabilities.panelLiveCard() == PanelLiveCard.SCRIPT_USE }
+            ?: flowOf(null)
+
     val state: StateFlow<ControlUiState> = combine(
         script,
-        memoryMonitor.memory,
+        combine(memoryMonitor.memory, usage, ::Pair),
         pending,
         combine(codeFocus.open, codeFocus.focused, ::Pair),
         startMode,
-    ) { (snapshot, notRunningYet, appNames), memory, start, (open, focus), mode ->
-        ControlUiState(snapshot, memory, start, open, focus, notRunningYet, appNames, mode)
+    ) { (snapshot, notRunningYet, appNames), (memory, usage), start, (open, focus), mode ->
+        ControlUiState(snapshot, memory, start, open, focus, notRunningYet, appNames, mode, usage)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ControlUiState())
 
     fun onIntent(intent: ControlIntent) {

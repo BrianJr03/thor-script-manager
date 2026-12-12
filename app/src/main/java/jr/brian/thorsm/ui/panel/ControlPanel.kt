@@ -1,10 +1,5 @@
 package jr.brian.thorsm.ui.panel
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -74,12 +68,10 @@ import jr.brian.thorsm.ui.code.CodePanel
 import jr.brian.thorsm.ui.commandEstimateText
 import jr.brian.thorsm.ui.commandLabel
 import jr.brian.thorsm.ui.components.InfoCard
-import jr.brian.thorsm.ui.components.Sparkline
 import jr.brian.thorsm.ui.components.StoppedUnexpectedlyCard
 import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.focus.PaddedBringIntoView
 import jr.brian.thorsm.ui.focus.focusWhenShown
-import jr.brian.thorsm.ui.formatKb
 import jr.brian.thorsm.ui.profileViewModel
 import jr.brian.thorsm.ui.snapshots.SnapshotsPanel
 import jr.brian.thorsm.ui.snapshots.SnapshotsPanelViewModel
@@ -199,7 +191,7 @@ fun ControlPanel(
                                 )
                             }
                             gamesNote(Modifier.widthIn(max = spacing.panelGraphMaxWidth).fillMaxWidth().padding(bottom = spacing.lg))
-                            PanelMemory(snapshot.profile.capabilities.liveMemory, state.memory)
+                            PanelLiveCards(snapshot.profile.capabilities.panelLiveCard(), state.memory, state.usage, snapshot.profile.name)
                             if (folder != null && showsButtons) {
                                 val columns = if (wide) WIDE_COLUMNS else NARROW_COLUMNS
                                 PanelButtons(folder, snapshot.profile, state.startMode, snapshot.busy != null, onIntent, startFocus, columns)
@@ -247,43 +239,6 @@ private fun PanelBody(modifier: Modifier = Modifier, content: @Composable Column
 private fun PanelNote(text: String) {
     InfoCard(Modifier.widthIn(max = ThorSmTheme.spacing.panelGraphMaxWidth).fillMaxWidth().testTag(PanelTags.NOTE)) {
         Text(text, style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
-    }
-}
-
-/** The memory graph, sliding in and out as the shown script has one or not. Its gap to the buttons goes with it. */
-@Composable
-private fun ColumnScope.PanelMemory(visible: Boolean, memory: List<MemInfo>) {
-    val motion = ThorSmTheme.motion
-    AnimatedVisibility(
-        visible = visible,
-        enter = expandVertically(motion.standard()) + fadeIn(motion.standard()),
-        exit = shrinkVertically(motion.standard()) + fadeOut(motion.standard()),
-    ) {
-        MemoryCard(memory, Modifier.padding(bottom = ThorSmTheme.spacing.lg))
-    }
-}
-
-@Composable
-private fun MemoryCard(memory: List<MemInfo>, modifier: Modifier = Modifier) {
-    val colors = ThorSmTheme.colors
-    val spacing = ThorSmTheme.spacing
-    val latest = memory.lastOrNull()
-    InfoCard(modifier.widthIn(max = spacing.panelGraphMaxWidth).fillMaxWidth().testTag(PanelTags.MEMORY)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.lg)) {
-            PanelMetric(stringResource(R.string.live_free), latest?.let { formatKb(it.freeKb) }, colors.ram, Modifier.weight(1f))
-            PanelMetric(stringResource(R.string.live_cached), latest?.let { formatKb(it.cachedKb) }, colors.cache, Modifier.weight(1f))
-        }
-        val sparkModifier = Modifier.fillMaxWidth().height(spacing.sparklineHeight)
-        Sparkline(memory.map { it.freeKb.toFloat() }, colors.ram, stringResource(R.string.live_free_trend), sparkModifier)
-        Sparkline(memory.map { it.cachedKb.toFloat() }, colors.cache, stringResource(R.string.live_cached_trend), sparkModifier)
-    }
-}
-
-@Composable
-private fun PanelMetric(label: String, value: String?, color: Color, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(label, style = ThorSmTheme.type.caption, color = ThorSmTheme.colors.textSecondary)
-        Text(value ?: stringResource(R.string.value_none), style = ThorSmTheme.type.metric, color = color)
     }
 }
 

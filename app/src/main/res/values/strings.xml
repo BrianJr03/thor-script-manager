@@ -307,6 +307,10 @@
     <string name="chart_usage_cpu_description">%1$s\'s CPU use over the last 5 minutes, up to %2$s</string>
     <string name="chart_usage_memory">Memory</string>
     <string name="chart_usage_memory_description">%1$s\'s memory over the last 5 minutes, up to %2$s</string>
+    <string name="panel_usage_not_running">%1$s isn\'t running.</string>
+    <string name="panel_usage_no_root">No root, so no CPU or memory readings.</string>
+    <string name="panel_usage_cpu_trend">%1$s\'s CPU use, recent readings</string>
+    <string name="panel_usage_memory_trend">%1$s\'s memory, recent readings</string>
     <string name="backup_storage_title">Backup storage</string>
     <string name="backup_storage_reading">Reading the snapshot list…</string>
     <string name="backup_storage_empty">No backups yet.</string>
