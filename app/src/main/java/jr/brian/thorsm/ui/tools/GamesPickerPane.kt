@@ -178,6 +178,7 @@ private fun GamesList(
     ) {
         item(key = HEADER) { GamesPickerHeader(view, onIntent, focus.save, focus.entry) }
         if (notes) item(key = NOTES) { GamesNotes(view, showUnchosen = twoLines, onIntent = onIntent) }
+        if (view.progress == GamesProgress.LOADING) item(key = LOADING) { GamesLoadingIndicator() }
         itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
             val itemFocus = Modifier
                 .focusRequester(requesters[index])
@@ -232,6 +233,7 @@ private const val JUMP_CONTEXT = 3
 // List keys of the items that aren't games; game keys never hold a NUL, so they can't clash.
 private const val HEADER = "\u0000header"
 private const val NOTES = "\u0000notes"
+private const val LOADING = "\u0000loading"
 private const val LIST_END = "\u0000end"
 
 /** Light and dark at about the size of the Thor's top screen next to the rail. */
@@ -254,6 +256,15 @@ private fun GamesPickerPanePreview() {
             onIntent = {},
             onLeaveLeft = {},
         )
+    }
+}
+
+@PickerPreviews
+@Composable
+private fun GamesPickerPaneFirstLoadPreview() {
+    PreviewSurface {
+        val games = GamesState(PreviewGames.emulator.id, loading = true)
+        GamesPickerPane(GamesPickerView(GamesPicker(PreviewGames.emulator), games), onIntent = {}, onLeaveLeft = {})
     }
 }
 

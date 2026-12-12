@@ -254,7 +254,7 @@ never deletes it; the version folders are subfolders next to its files.
 [SaveScript](https://github.com/BrianJr03/save-script) keeps versioned backups of emulator saves. Its
 [README](https://github.com/BrianJr03/save-script#readme) has the details: emulators, settings, where snapshots go,
 how long they're kept, and restore. Commands:
-`savescript_ctl.sh start|stop|now all|report|list|games all|restore <emu> <id>|autostart on|off|uninstall`.
+`savescript_ctl.sh start|stop|now all|report|list|games all|games <emu>|restore <emu> <id>|autostart on|off|uninstall`.
 
 - **Snapshots.** A snapshot is a dated archive of an emulator's save files on disk (memory cards, SRAM, PSP save data
   and similar). Snapshots are small and keep working across emulator updates. Save states are left out unless you
@@ -272,7 +272,7 @@ how long they're kept, and restore. Commands:
   `ENABLED=` line with the ids you picked (all of them by name when every one is picked) and changes nothing else in
   the file; the watcher picks it up within a few seconds, with no restart. Cancel or B leaves the file alone.
 - **Games** (on the Watched emulators card, or Games on a row of Choose emulators) lists an emulator's saves from
-  `savescript_games.txt`, which ThorSM has SaveScript write with `games all` (root). Names come from SaveScript, a PSP
+  `savescript_games.txt`, which ThorSM has SaveScript write with `games all` (root), or from SaveScript 0.1.7 with `games <emu>` for just that emulator, keeping the others' lines. While the list updates, a progress bar shows over the last list (or a loading indicator when there's none yet), and Save still works. At app start ThorSM doesn't read the games again when the list is less than 10 minutes old. Names come from SaveScript, a PSP
   save's PARAM.SFO, or the memory card's file name; Switch saves show their title id. Tick the games to back up and
   Save: ThorSM writes that emulator's `GAMES_<id>=` line and nothing else. Until an emulator has that line SaveScript
   backs up none of it, so the card shows **Choose games** in gold; the first choice starts with the shared system

@@ -46,9 +46,12 @@ data class GamesState(
     val rows: List<GameRow> = emptyList(),
     /** No games line yet: nothing of this emulator is backed up until a choice is saved. */
     val noChoiceYet: Boolean = true,
-    /** The version folder has a games list; without one, an empty [rows] says nothing about the emulator's saves. */
+    /**
+     * The version folder has a games list that covers this emulator (`GamesList.covers`);
+     * without one, an empty [rows] says nothing about the emulator's saves.
+     */
     val listed: Boolean = false,
-    /** When SaveScript wrote the list, in milliseconds since 1970; null without one. */
+    /** When SaveScript made this emulator's part of the list, in milliseconds since 1970; null without one. */
     val listedAtMillis: Long? = null,
     /** What SaveScript found for this emulator; null when the list doesn't say (older SaveScript). */
     val scan: EmulatorScan? = null,
@@ -105,8 +108,8 @@ fun GamesSnapshot.states(): Map<String, GamesState> = chosen.mapValues { (emulat
         pc = pc,
         rows = withContainerNames(rows.sortedWith(ROW_ORDER) + gone),
         noChoiceYet = keys == null,
-        listed = list != null,
-        listedAtMillis = list?.time?.times(MILLIS_PER_SECOND),
+        listed = list?.covers(emulator) == true,
+        listedAtMillis = list?.scannedAt(emulator)?.times(MILLIS_PER_SECOND),
         scan = list?.scans?.get(emulator),
     )
 }

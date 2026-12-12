@@ -1,6 +1,7 @@
 package jr.brian.thorsm.data.games
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -168,6 +169,42 @@ class GamesListParserTest {
         assertEquals(listOf(8, 9, 10), parsed.skipped.map { it.number })
         // Without EMU lines (SaveScript before them), nothing is known about what was found.
         assertTrue(requireNotNull(GamesListParser.parse(list(game("a", "k", "save", 1, 1, "/p")))).scans.isEmpty())
+    }
+
+    @Test
+    fun `an EMU line's 4th field is when that emulator was scanned, and 3-field lines still read`() {
+        val parsed = requireNotNull(
+            GamesListParser.parse(
+                list(
+                    // SaveScript 0.1.7: each emulator its own time, older than the list's after a merge.
+                    "EMU\tdroiddeck\tscanned\t1765199000",
+                    "EMU\tppsspp\tscanned\t1765100000.25\tlater field",
+                    // 0.1.6 and older: no time.
+                    "EMU\tmelonds\tno_folder",
+                    // Not a time: the line still counts, without one.
+                    "EMU\tazahar\tnot_installed\tsoon",
+                    game("ppsspp", "ULUS10041DATA00", "save", 1, 1, "$PSP/ULUS10041DATA00"),
+                ),
+            ),
+        )
+        assertTrue(parsed.skipped.isEmpty())
+        assertEquals(mapOf("droiddeck" to 1_765_199_000L, "ppsspp" to 1_765_100_000L), parsed.scanTimes)
+        assertEquals(EmulatorScan.NOT_INSTALLED, parsed.scans["azahar"])
+        assertEquals(1_765_199_000L, parsed.scannedAt("droiddeck"))
+        // Without its own time, the list's.
+        assertEquals(1_765_200_000L, parsed.scannedAt("melonds"))
+        assertEquals(1_765_200_000L, parsed.scannedAt("azahar"))
+        // Not in the list at all (it was made for other emulators only).
+        assertFalse(parsed.covers("dolphin"))
+        assertNull(parsed.scannedAt("dolphin"))
+        assertTrue(parsed.covers("ppsspp"))
+    }
+
+    @Test
+    fun `a list without EMU lines covers every emulator, at the list's time`() {
+        val parsed = requireNotNull(GamesListParser.parse(list(game("ppsspp", "ULUS10041DATA00", "save", 1, 1, "$PSP/ULUS10041DATA00"))))
+        assertTrue(parsed.covers("dolphin"))
+        assertEquals(1_765_200_000L, parsed.scannedAt("dolphin"))
     }
 
     @Test

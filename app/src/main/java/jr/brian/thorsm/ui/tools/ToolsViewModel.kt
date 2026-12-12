@@ -148,19 +148,23 @@ private data class GamesLocal(
     val folder: String? = null,
     val snapshot: GamesSnapshot? = null,
     val loading: Boolean = false,
+    /** The one emulator whose games are being made again; null while [loading] means all of them. */
+    val loadingEmulator: String? = null,
     val error: UiText? = null,
     val saving: Set<String> = emptySet(),
     val saveErrors: Map<String, UiText> = emptyMap(),
 ) {
     fun states(): Map<String, GamesState> = snapshot?.states().orEmpty().mapValues { (id, state) ->
-        state.copy(loading = loading, saving = id in saving, error = saveErrors[id] ?: error)
+        state.copy(loading = isLoading(id), saving = id in saving, error = saveErrors[id] ?: error)
     }
+
+    private fun isLoading(emulator: String): Boolean = loading && (loadingEmulator == null || loadingEmulator == emulator)
 
     /** [emulator]'s state, or an empty one while nothing has been read for it. */
     fun state(emulator: String, states: Map<String, GamesState> = states()): GamesState = states[emulator]
         ?: GamesState(
             emulator,
-            loading = loading || snapshot == null,
+            loading = isLoading(emulator) || snapshot == null,
             saving = emulator in saving,
             error = saveErrors[emulator] ?: error,
         )
@@ -312,7 +316,7 @@ class ToolsViewModel @AssistedInject constructor(
             ToolsIntent.SaveEmulators -> saveEmulators()
             // Nothing was written: the file stays as it was.
             ToolsIntent.CloseEmulators -> local.update { it.copy(emulators = null) }
-            ToolsIntent.RefreshGames -> folder?.let { refreshGames(it) }
+            ToolsIntent.RefreshGames -> folder?.let { refreshGames(it, local.value.games?.emulator?.id) }
             is ToolsIntent.OpenGames -> folder?.let { openGames(it, intent.emulator) }
             is ToolsIntent.ToggleGame -> updatePicker { picker, games -> picker.toggled(intent.key, games) }
             is ToolsIntent.ToggleContainer -> updatePicker { picker, games -> picker.toggledGroup(intent.keys, games) }
@@ -465,14 +469,15 @@ class ToolsViewModel @AssistedInject constructor(
         gamesLocal.update { l -> if (l.folder == folder) l.copy(snapshot = snapshot) else l }
     }
 
-    private fun refreshGames(folder: String) {
+    /** Makes [emulator]'s games again (the picker's), or every emulator's when null, keeping the last list meanwhile. */
+    private fun refreshGames(folder: String, emulator: String?) {
         val games = games ?: return
         if (gamesLocal.value.let { it.folder == folder && it.loading }) return
-        gamesLocal.update { it.forFolder(folder).copy(loading = true, error = null) }
+        gamesLocal.update { it.forFolder(folder).copy(loading = true, loadingEmulator = emulator, error = null) }
         viewModelScope.launch {
-            val read = games.refresh(folder)
+            val read = games.refresh(folder, emulator = emulator)
             gamesLocal.update { l ->
-                if (l.folder == folder) l.copy(snapshot = read.snapshot, loading = false, error = read.error) else l
+                if (l.folder == folder) l.copy(snapshot = read.snapshot, loading = false, loadingEmulator = null, error = read.error) else l
             }
         }
     }
@@ -532,7 +537,7 @@ class ToolsViewModel @AssistedInject constructor(
             ?: watchedEmulators.value?.firstOrNull { it.id == emulator }
             ?: WatchedEmulator(emulator, packageName = "", label = null)
         local.update { it.copy(games = GamesPicker(info, selected = it.gameDrafts[emulator]), gamesFocusBack = null) }
-        refreshGames(folder)
+        refreshGames(folder, emulator)
     }
 
     /** Changes the open picker with its emulator's current games. */

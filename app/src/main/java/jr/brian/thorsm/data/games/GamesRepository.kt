@@ -44,6 +44,8 @@ class GamesRepository(
     private val seen: SeenGames,
     private val root: RootCommands,
     private val io: CoroutineDispatcher,
+    /** Milliseconds since 1970; a test passes its own. */
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     // Root is asked directly: the snapshot's root flag is only filled while the script is on screen.
     private val listOnce = OncePerFolder(ready = { root.isAvailable() })
@@ -77,18 +79,20 @@ class GamesRepository(
     }
 
     /**
-     * Makes [folder]'s games list again (the command has no launcher, so it needs root), then reads it. When that fails,
+     * Makes [folder]'s games list again (the command has no launcher, so it needs root), then reads it. With [emulator]
+     * on a version that can ([GamesScan.command]), only that emulator's lines are made again and the rest are kept;
+     * otherwise every emulator's (`games all`). When that fails,
      * the last list is still returned, with the reason. The run leaves no result banner on the other screens: the
      * games screens show it themselves. Not [quiet], someone opened a picker or pressed Try again, so a version ThorSM
      * didn't install can ask whether to trust it ([ScriptRepository.run]). A [quiet] run ([ScriptRepository.runQuietly])
      * shows nothing at all, not even the busy state or that question: a failure, or files it may not run, is only
      * logged.
      */
-    suspend fun refresh(folder: String, quiet: Boolean = false): GamesRead {
+    suspend fun refresh(folder: String, quiet: Boolean = false, emulator: String? = null): GamesRead {
         val outcome = when {
             !root.isAvailable() -> null
-            quiet -> scripts.runQuietly(folder, command)
-            else -> scripts.run(folder, command, interactive = true)
+            quiet -> scripts.runQuietly(folder, commandFor(folder, emulator))
+            else -> scripts.run(folder, commandFor(folder, emulator), interactive = true)
         }
         if (outcome != null && scripts.state.value.lastOutcome == outcome) scripts.clearOutcome()
         val snapshot = read(folder)
@@ -109,8 +113,41 @@ class GamesRepository(
      * quietly in the background; later calls for the folder do nothing. Picker open and Try again call [refresh]
      * instead, on purpose, and show it. Null when nothing ran now; the result also reaches every reader through
      * [changes]. Nobody asked for it, so it never asks whether to trust a version.
+     *
+     * A list made in the last few minutes isn't made again ([GamesScan.startUp]). A version that makes one emulator at
+     * a time gets one quiet run per stale emulator, so a command the user starts meanwhile waits for one emulator, not
+     * the whole list; an emulator a picker made fresh in the meantime is skipped.
      */
-    suspend fun makeListOnce(folder: String): GamesRead? = listOnce.run(folder) { refresh(folder, quiet = true) }
+    suspend fun makeListOnce(folder: String): GamesRead? = listOnce.run(folder) { startUp(folder) }
+
+    private suspend fun startUp(folder: String): GamesRead? {
+        val perEmulator = GamesScan.perEmulator(spec, folders.scriptVersion(folder))
+        val enabled = folders.watchList(folder)?.enabled?.map { it.id }
+        return when (val plan = GamesScan.startUp(plainList(folder), enabled, perEmulator, nowSeconds())) {
+            StartUpScan.Skip -> {
+                AppLog.i(TAG) { "the games list of $folder is fresh; not made again at the start" }
+                null
+            }
+            StartUpScan.All -> refresh(folder, quiet = true)
+            is StartUpScan.PerEmulator -> {
+                var last: GamesRead? = null
+                for (emulator in plan.emulators) {
+                    if (GamesScan.isFresh(plainList(folder)?.scannedAt(emulator), nowSeconds())) continue
+                    last = refresh(folder, quiet = true, emulator = emulator)
+                }
+                last
+            }
+        }
+    }
+
+    /** The command that makes [emulator]'s games in [folder] (every emulator's when null or the version can't). */
+    private suspend fun commandFor(folder: String, emulator: String?): ScriptCommandSpec =
+        if (emulator == null) command else GamesScan.command(command, spec, folders.scriptVersion(folder), emulator)
+
+    /** [folder]'s list as written, without names or logging, for its times. */
+    private suspend fun plainList(folder: String): GamesList? = folders.readFile(folder, listFile)?.let(GamesListParser::parse)
+
+    private fun nowSeconds(): Long = clock() / MS_PER_S
 
     /**
      * Saves [ticked] as [emulator]'s games line in [folder] ([VersionFolders.writeGames]); [listed] is every key the list
@@ -159,5 +196,6 @@ class GamesRepository(
     private companion object {
         const val TAG = "GamesRepository"
         const val MAX_LOGGED_LINES = 10
+        const val MS_PER_S = 1_000L
     }
 }

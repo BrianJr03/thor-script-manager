@@ -232,6 +232,22 @@ class GamesPickerTest {
         assertEquals(0, overview.tickedCount("nothing"))
     }
 
+    @Test
+    fun `while the list is made again, a cached list shows a bar and no list a centered indicator`() {
+        assertEquals(GamesProgress.IDLE, GamesPickerView(GamesPicker(ppsspp), chosen).progress)
+        assertEquals(GamesProgress.UPDATING, GamesPickerView(GamesPicker(ppsspp), chosen.copy(loading = true)).progress)
+        assertEquals(GamesProgress.LOADING, GamesPickerView(GamesPicker(ppsspp), GamesState("ppsspp", loading = true)).progress)
+        // A search that hides every row still has a list to show.
+        val searched = GamesPickerView(GamesPicker(ppsspp, query = "nothing like it"), chosen.copy(loading = true))
+        assertEquals(GamesProgress.UPDATING, searched.progress)
+    }
+
+    @Test
+    fun `Save stays usable while the list updates`() {
+        assertTrue(GamesPickerView(GamesPicker(ppsspp), chosen.copy(loading = true)).canSave)
+        assertFalse(GamesPickerView(GamesPicker(ppsspp), chosen.copy(loading = true, saving = true)).canSave)
+    }
+
     private fun row(key: String, name: String?, new: Boolean, ticked: Boolean, bytes: Long, kind: GameKind = GameKind.SAVE) =
         GameRow(key, kind, name, bytes, playedAtMillis = 1_000, path = "/p/$key", new = new, ticked = ticked)
 }
