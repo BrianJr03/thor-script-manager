@@ -125,6 +125,13 @@ class VersionFolders(
         }
     }
 
+    /** How many bytes the files in version folder [folder] take, or 0 when it can't be read. */
+    suspend fun sizeOf(folder: String): Long = withContext(io) {
+        runCatching { folder(folder).walkTopDown().filter { it.isFile }.sumOf { it.length() } }
+            .onFailure { e -> AppLog.w(TAG, e) { "could not measure $folder" } }
+            .getOrDefault(0L)
+    }
+
     /** Copies the settings file (dropcache.conf) from [from] to [to]. */
     suspend fun copyConf(from: String, to: String): Result<Unit> = withContext(io) {
         runCatching {

@@ -69,6 +69,10 @@ class SaveScriptGamesGoldenTest {
             val name = R.string::class.java.fields.first { it.getInt(null) == text.id }.name
             if (text.args.isEmpty()) name else "$name${text.args}"
         }
+        is UiText.Plural -> {
+            val name = R.plurals::class.java.fields.first { it.getInt(null) == text.id }.name
+            "$name(${text.count})${text.args}"
+        }
     }
 
     private companion object {

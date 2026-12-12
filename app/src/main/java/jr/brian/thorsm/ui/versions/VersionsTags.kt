@@ -16,6 +16,9 @@ object VersionsTags {
     /** An installed version's card, by folder name. */
     fun installed(folder: String): String = "$CARD.installed_$folder"
 
+    /** A version's row in the offer to remove old versions, by folder name. */
+    fun cleanup(folder: String): String = "$PREFIX.row.cleanup_$folder"
+
     /** A release's card, by tag. */
     fun release(tag: String): String = "$CARD.release_$tag"
 }

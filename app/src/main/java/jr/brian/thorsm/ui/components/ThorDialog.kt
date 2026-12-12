@@ -34,8 +34,13 @@ import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 
-/** A dialog button: label, kind and action. */
-data class DialogAction(val label: String, val onClick: () -> Unit, val kind: ButtonKind = ButtonKind.Secondary)
+/** A dialog button: label, kind and action. A button that isn't [enabled] shows dimmed and does nothing. */
+data class DialogAction(
+    val label: String,
+    val onClick: () -> Unit,
+    val kind: ButtonKind = ButtonKind.Secondary,
+    val enabled: Boolean = true,
+)
 
 /**
  * A dialog that works with the gamepad: focus starts on [confirm] (on [dismiss] with [focusDismiss], or when confirm is
@@ -117,9 +122,17 @@ private fun ThorDialogContent(
             content = body,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            dismiss?.let { ThorButton(it.label, it.onClick, kind = it.kind, focusRequester = initialFocus.takeIf { dismissTakesFocus }) }
-            extra?.let { ThorButton(it.label, it.onClick, kind = it.kind) }
-            ThorButton(confirm.label, confirm.onClick, kind = confirm.kind, focusRequester = initialFocus.takeIf { !dismissTakesFocus })
+            dismiss?.let {
+                ThorButton(it.label, it.onClick, kind = it.kind, enabled = it.enabled, focusRequester = initialFocus.takeIf { dismissTakesFocus })
+            }
+            extra?.let { ThorButton(it.label, it.onClick, kind = it.kind, enabled = it.enabled) }
+            ThorButton(
+                confirm.label,
+                confirm.onClick,
+                kind = confirm.kind,
+                enabled = confirm.enabled,
+                focusRequester = initialFocus.takeIf { !dismissTakesFocus },
+            )
         }
     }
 }
