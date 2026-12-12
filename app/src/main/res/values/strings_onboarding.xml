@@ -21,7 +21,7 @@
     <string name="tour_tools_title">Extras for your script</string>
     <string name="tour_tools_body">Choose which apps or emulators the script watches, browse save snapshots and run its report. What\'s here depends on the script.</string>
     <string name="tour_device_report_title">Send a device report</string>
-    <string name="tour_device_report_body">The script\'s author asks for a device report after you play. Run Report here, then press Send device report: it opens a filled-in GitHub issue for you to check and submit.</string>
+    <string name="tour_device_report_body">The script\'s author asks for a device report after you play. Run Report here, then press Send device report: it opens a filled-in GitHub issue for you to check and submit, and copies the report in case you need to paste it.</string>
     <string name="tour_settings_title">Replay this tour</string>
     <string name="tour_settings_body">Settings has options for ThorSM and the active script. Come back here to take this tour again any time.</string>
 

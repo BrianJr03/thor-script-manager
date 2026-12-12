@@ -334,8 +334,8 @@
     <string name="report_share_title">Share report</string>
     <string name="report_share_failed">Could not share the report for %1$s.</string>
     <string name="device_report_send">Send device report</string>
-    <string name="device_report_opened">Opened the device report in your browser. Add how it went, then submit it there.</string>
-    <string name="device_report_opened_clipboard">Opened the device report in your browser. The report was too long for the link, so the full report is on the clipboard: paste it under Report file, then submit.</string>
+    <string name="device_report_opened">Opened the device report in your browser and copied it to the clipboard. If the page opens without it, paste it there. Add how it went, then submit.</string>
+    <string name="device_report_opened_clipboard">Opened the device report in your browser. It was too long for the link, so the full report is on the clipboard: paste it under Report file, then submit.</string>
     <string name="device_report_clipboard_failed">Opened the device report in your browser, but could not copy the full report. Share it from View last report and attach it there.</string>
     <string name="device_report_no_browser">No browser to open the device report. Install one, or share the report from View last report.</string>
     <!-- The GitHub issue ThorSM fills in for a device report. Headings follow the script's issue template. -->

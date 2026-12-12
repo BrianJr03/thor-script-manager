@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- AynRamScript: after running Report in Tools, press Send device report to open the script's Device report issue on GitHub, already filled in. If the report is too long for the link, the full report is copied for you to paste. The tour points this out too.
+- AynRamScript: after running Report in Tools, press Send device report to open the script's Device report issue on GitHub, already filled in. The full report is always copied too, for you to paste if needed. The tour points this out too.
 
 ### Changed
 - SaveScript: an emulator's games list now updates only that emulator, in seconds instead of almost a minute, so Back up, Restore and Copy save wait far less behind it (needs SaveScript 0.1.7 or later). ThorSM doesn't read the games again at app start when the list is less than 10 minutes old.
