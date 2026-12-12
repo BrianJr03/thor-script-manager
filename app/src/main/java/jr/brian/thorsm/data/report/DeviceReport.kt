@@ -153,3 +153,20 @@ object DeviceReportBuilder {
 
     private fun String.fmt(vararg args: Any): String = String.format(Locale.ROOT, this, *args)
 }
+
+/**
+ * Picks the browser for the device report link, so it doesn't go to an app that claims github.com links (the GitHub
+ * app keeps only the template and drops the filled-in title and body).
+ */
+object ReportBrowser {
+    /** A link only browsers answer, for finding them. */
+    const val PROBE_URL = "https://example.com"
+
+    /**
+     * The package to open the link in: [defaultPackage] (what a plain https link resolves to) when it is one of
+     * [browsers], so a browser the user chose and not the system chooser. Otherwise the first of [browsers], or null
+     * when there is none.
+     */
+    fun choose(defaultPackage: String?, browsers: List<String>): String? =
+        defaultPackage?.takeIf { it in browsers } ?: browsers.firstOrNull()
+}
