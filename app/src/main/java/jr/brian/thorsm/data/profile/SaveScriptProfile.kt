@@ -148,7 +148,7 @@ val SaveScriptProfile = ScriptProfile(
         cmdlineMatch = "savescript_watch",
         modeFile = null,
         logFile = "savescript_log.txt",
-        // The log is a timeline of snapshots, not memory readings; Performance stays hidden until it has a view.
+        // The log is a timeline of snapshots, not memory readings; Performance shows SaveScript's live use instead.
         logFormat = null,
         bootHook = "/data/boot_start.sh",
         bootMatch = "savescript_watch",

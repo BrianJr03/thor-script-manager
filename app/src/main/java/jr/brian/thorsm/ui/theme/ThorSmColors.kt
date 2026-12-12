@@ -55,6 +55,12 @@ data class ThorSmColors(
     /** Free outside Movable series (AynRamScript). */
     val normalFree: Color get() = seriesPalette[SERIES_NORMAL_FREE]
 
+    /** A script's own CPU use (Performance). */
+    val cpu: Color get() = seriesPalette[SERIES_CPU]
+
+    /** A script's own memory, not the device's (Performance). */
+    val processMemory: Color get() = seriesPalette[SERIES_PROCESS_MEMORY]
+
     /** Drop markers (AynRamScript). */
     val drop: Color get() = markerPalette[MARKER_DROP]
 
@@ -71,6 +77,8 @@ data class ThorSmColors(
         private const val SERIES_CACHE = 1
         private const val SERIES_PRESSURE = 2
         private const val SERIES_NORMAL_FREE = 3
+        private const val SERIES_CPU = 5
+        private const val SERIES_PROCESS_MEMORY = 6
         private const val MARKER_DROP = 0
         private const val MARKER_PLUS = 1
         /** How much the tour's scrim dims the screen around the spotlight. */

@@ -1,6 +1,7 @@
 package jr.brian.thorsm.ui.top
 
 import jr.brian.thorsm.data.profile.ProfileRegistry
+import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.profile.TestProfiles
 import jr.brian.thorsm.data.profile.capabilities
 import org.junit.Assert.assertEquals
@@ -38,6 +39,15 @@ class TopSectionTest {
             // Hiding sections never reorders the rest.
             assertEquals(profile.id, all.filter { it in shown }, shown)
         }
+    }
+
+    @Test
+    fun `SaveScript shows Performance for its live use, without a log`() {
+        val caps = SaveScriptProfile.capabilities
+        assertFalse(caps.performanceLog)
+        assertTrue(TopSection.PERFORMANCE in TopSection.visibleFor(caps))
+        val noProcess = SaveScriptProfile.copy(runtime = SaveScriptProfile.runtime.copy(pidFile = null)).capabilities
+        assertFalse(TopSection.PERFORMANCE in TopSection.visibleFor(noProcess))
     }
 
     @Test

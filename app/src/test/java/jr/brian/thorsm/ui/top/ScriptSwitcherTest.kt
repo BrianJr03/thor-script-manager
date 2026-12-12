@@ -69,7 +69,8 @@ class ScriptSwitcherTest {
     @Test
     fun `sections another script can't support are hidden`() {
         assertEquals(
-            listOf(TopSection.ACTIVE, TopSection.BROWSE, TopSection.CODE, TopSection.SETTINGS),
+            // Performance stays: the script's pid file and command line give it the live use card.
+            listOf(TopSection.ACTIVE, TopSection.BROWSE, TopSection.CODE, TopSection.PERFORMANCE, TopSection.SETTINGS),
             TopSection.visibleFor(other.capabilities),
         )
     }
@@ -78,7 +79,8 @@ class ScriptSwitcherTest {
     fun `L1 and R1 step through the shown sections only, wrapping around`() {
         val shown = TopSection.visibleFor(other.capabilities)
         assertEquals(TopSection.BROWSE, TopSection.ACTIVE.nextIn(shown))
-        assertEquals(TopSection.SETTINGS, TopSection.CODE.nextIn(shown))
+        assertEquals(TopSection.PERFORMANCE, TopSection.CODE.nextIn(shown))
+        assertEquals(TopSection.SETTINGS, TopSection.PERFORMANCE.nextIn(shown))
         assertEquals(TopSection.ACTIVE, TopSection.SETTINGS.nextIn(shown))
         assertEquals(TopSection.SETTINGS, TopSection.ACTIVE.previousIn(shown))
         // A hidden section (after a switch) steps to the first shown one.

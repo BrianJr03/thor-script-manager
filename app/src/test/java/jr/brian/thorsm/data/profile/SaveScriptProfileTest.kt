@@ -32,7 +32,7 @@ class SaveScriptProfileTest {
         assertEquals(
             ProfileCapabilities(
                 watchedApps = false, watchedEmulators = true, games = true, liveMemory = false, modes = false,
-                performanceLog = false, report = true, snapshots = true, uninstall = true,
+                performanceLog = false, processStats = true, report = true, snapshots = true, uninstall = true,
             ),
             profile.capabilities,
         )

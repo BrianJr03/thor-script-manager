@@ -7,6 +7,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import jr.brian.thorsm.data.ScriptRepositories
+import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.log.DropcacheLogParser
 import jr.brian.thorsm.data.log.ScriptSession
 import jr.brian.thorsm.data.meminfo.MemInfo
@@ -38,6 +39,14 @@ data class PerformanceUiState(
     val activeFolder: String? = null,
     /** The script is tuned to the device's RAM, so live memory belongs here. */
     val showLiveMemory: Boolean = true,
+    /** The script writes a log ThorSM can read, so its sessions and charts belong here. */
+    val showSessions: Boolean = true,
+    /** The script's live CPU and memory; null when ThorSM can't tell its process. */
+    val usage: ScriptUsage? = null,
+    /** The script's name, for the use card's title. */
+    val scriptName: String = "",
+    /** The script takes backups, which show as spikes in its use. */
+    val backups: Boolean = false,
 ) {
     val session: ScriptSession? get() = local.sessions.getOrNull(local.selected)
 
@@ -57,15 +66,31 @@ class PerformanceViewModel @AssistedInject constructor(
     private val memoryMonitor: MemoryMonitor,
     @param:IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
-    private val repository = repositories.repository(profileId)
+    private val services = repositories.get(profileId)
+    private val repository = services.scripts
     private val capabilities = repository.profile.capabilities
     private val local = MutableStateFlow(PerformanceLocal())
 
-    val state: StateFlow<PerformanceUiState> = combine(local, memoryMonitor.memory, repository.state) { l, m, s ->
-        PerformanceUiState(l, m, s.active.activeFolder ?: s.active.lastRanFolder, capabilities.liveMemory)
+    /** Reads the script's use only while [state] is collected (Performance on screen). */
+    private val usageMonitor = services.processStats?.let { reader -> ScriptUsageMonitor(reader::read, viewModelScope) }
+    private val usage: StateFlow<ScriptUsage?> = usageMonitor?.usage ?: MutableStateFlow(null)
+
+    val state: StateFlow<PerformanceUiState> = combine(local, memoryMonitor.memory, repository.state, usage) { l, m, s, u ->
+        uiState(l, m, s, u)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
         // Start from what is already known, so the first frame isn't an empty section.
-        repository.state.value.let { s -> PerformanceUiState(local.value, memoryMonitor.memory.value, s.active.activeFolder ?: s.active.lastRanFolder, capabilities.liveMemory) },
+        uiState(local.value, memoryMonitor.memory.value, repository.state.value, usage.value),
+    )
+
+    private fun uiState(local: PerformanceLocal, memory: List<MemInfo>, script: ScriptSnapshot, usage: ScriptUsage?) = PerformanceUiState(
+        local = local,
+        memory = memory,
+        activeFolder = script.active.activeFolder ?: script.active.lastRanFolder,
+        showLiveMemory = capabilities.liveMemory,
+        showSessions = capabilities.performanceLog,
+        usage = usage,
+        scriptName = repository.profile.name,
+        backups = capabilities.snapshots,
     )
 
     fun onIntent(intent: PerformanceIntent) {
@@ -76,7 +101,7 @@ class PerformanceViewModel @AssistedInject constructor(
     }
 
     private fun reload() {
-        // Only a log ThorSM can read becomes sessions; the section is hidden for other scripts.
+        // Only a log ThorSM can read becomes sessions; other scripts show only their live use.
         if (!capabilities.performanceLog) {
             local.update { it.copy(loading = false) }
             return

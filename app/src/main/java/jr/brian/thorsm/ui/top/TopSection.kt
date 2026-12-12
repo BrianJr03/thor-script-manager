@@ -28,7 +28,7 @@ enum class TopSection(val route: String, @param:StringRes val labelRes: Int, val
 
     /** Whether a profile with [capabilities] has anything to show in this section. */
     fun isSupported(capabilities: ProfileCapabilities): Boolean = when (this) {
-        PERFORMANCE -> capabilities.performanceLog
+        PERFORMANCE -> capabilities.performance
         TOOLS -> capabilities.tools
         UNINSTALL -> capabilities.uninstall
         ACTIVE, BROWSE, CODE, SETTINGS -> true

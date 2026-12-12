@@ -16,6 +16,9 @@ object PerformanceTags {
     const val CHART_PSI = "$CARD.chart_psi"
     const val CHART_NORMAL_FREE = "$CARD.chart_normal_free"
     const val APPS = "$CARD.apps"
+    const val USAGE = "$CARD.usage"
+    const val CHART_CPU = "$CARD.chart_cpu"
+    const val CHART_MEMORY = "$CARD.chart_memory"
 
     /** A session chip, by its place in the list. */
     fun session(index: Int): String = "$PREFIX.chip.session_$index"

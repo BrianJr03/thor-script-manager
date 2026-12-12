@@ -21,6 +21,7 @@ import jr.brian.thorsm.data.profile.ProfileRegistry
 import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.data.root.RootShell
+import jr.brian.thorsm.data.script.ProcessStatsReader
 import jr.brian.thorsm.data.settings.SettingsStore
 import jr.brian.thorsm.data.snapshots.SnapshotsRepository
 import jr.brian.thorsm.di.AppScope
@@ -45,6 +46,8 @@ class ProfileServices(
     val snapshots: SnapshotsRepository?,
     /** What each version folder's files were when ThorSM installed them, or when the user trusted them. */
     val hashes: VersionHashes,
+    /** The script's live CPU and memory for Performance; null when the profile can't tell its process. */
+    val processStats: ProcessStatsReader?,
 )
 
 /**
@@ -100,7 +103,8 @@ class ScriptRepositories @Inject constructor(
         }
         val games = if (profile.capabilities.games) GamesRepository(folders, scripts, SeenGames(store, profile.id), root, io) else null
         val snapshots = if (profile.capabilities.snapshots) SnapshotsRepository(folders, scripts, games, root, io) else null
-        ProfileServices(profile, folders, history, releases, scripts, games, snapshots, hashes)
+        val processStats = if (profile.capabilities.processStats) ProcessStatsReader(root, profile.runtime) else null
+        ProfileServices(profile, folders, history, releases, scripts, games, snapshots, hashes, processStats)
     }
 
     /** [profileId]'s services. Throws for an id the registry doesn't know. */

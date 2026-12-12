@@ -18,6 +18,7 @@ class ProfileCapabilitiesTest {
                 liveMemory = true,
                 modes = true,
                 performanceLog = true,
+                processStats = true,
                 report = true,
                 snapshots = false,
                 uninstall = true,
@@ -25,6 +26,7 @@ class ProfileCapabilitiesTest {
             caps,
         )
         assertTrue(caps.tools)
+        assertTrue(caps.performance)
     }
 
     @Test
@@ -40,6 +42,9 @@ class ProfileCapabilitiesTest {
         assertFalse(caps.snapshots)
         assertFalse(caps.uninstall)
         assertFalse(caps.tools)
+        // Its pid file and command line still tell its process, so Performance shows its live use.
+        assertTrue(caps.processStats)
+        assertTrue(caps.performance)
     }
 
     @Test
@@ -53,6 +58,10 @@ class ProfileCapabilitiesTest {
         assertFalse(ayn.copy(commands = ayn.commands - AynRamScriptCommands.START).capabilities.modes)
         assertFalse(ayn.copy(runtime = ayn.runtime.copy(logFormat = null)).capabilities.performanceLog)
         assertFalse(ayn.copy(runtime = ayn.runtime.copy(logFile = null)).capabilities.performanceLog)
+        assertFalse(ayn.copy(runtime = ayn.runtime.copy(pidFile = null)).capabilities.processStats)
+        assertFalse(ayn.copy(runtime = ayn.runtime.copy(cmdlineMatch = null)).capabilities.processStats)
+        // Without a log or a process to read, Performance has nothing.
+        assertFalse(ayn.copy(runtime = ayn.runtime.copy(logFile = null, pidFile = null)).capabilities.performance)
         assertFalse(ayn.copy(reportFile = null).capabilities.report)
         assertFalse(ayn.copy(commands = ayn.commands - AynRamScriptCommands.UNINSTALL).capabilities.uninstall)
         // Report alone still gives Tools something to show.
