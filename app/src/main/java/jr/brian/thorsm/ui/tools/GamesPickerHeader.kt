@@ -30,9 +30,10 @@ import jr.brian.thorsm.ui.components.ThorTextField
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 
 /**
- * The games picker's header, which scrolls away with the list: the emulator and what it backs up (with "Updating the
- * list…" beside it), Save, Cancel and one Tick or Untick shown button, then the filters and the search. Two rows when
- * there's room; on a narrow pane or at a large font size each group gets a line of its own.
+ * The games picker's header, which scrolls away with the list: the emulator and what it backs up, Save, Cancel and one
+ * Tick or Untick shown button, then the filters and the search, and the updating bar while the last list is made again
+ * ([GamesUpdatingBar]). Two rows when there's room; on a narrow pane or at a large font size each group gets a line of
+ * its own.
  */
 @Composable
 fun GamesPickerHeader(
@@ -64,39 +65,27 @@ fun GamesPickerHeader(
                 if (view.total > 0) GamesFilterChips(view, onIntent)
                 if (view.showSearch) GamesSearch(view, onIntent, Modifier.fillMaxWidth())
             }
+            if (view.progress == GamesProgress.UPDATING) GamesUpdatingBar()
         }
     }
 }
 
-/** The emulator's icon and name, how many games are ticked and how big they are, and whether the list is being made. */
-@OptIn(ExperimentalLayoutApi::class)
+/** The emulator's icon and name, and how many games are ticked and how big they are. */
 @Composable
 private fun GamesTitle(view: GamesPickerView, modifier: Modifier = Modifier) {
     val spacing = ThorSmTheme.spacing
-    val status = ThorSmTheme.type.body
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
         EmulatorIcon(view.emulator)
         Column {
             SectionHeader(emulatorName(view.emulator), compact = true)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                Text(
-                    stringResource(R.string.games_subtitle, view.selectedCount, view.total, formatBytes(view.selectedBytes)),
-                    style = status,
-                    color = ThorSmTheme.colors.textSecondary,
-                    maxLines = 1,
-                )
-                loadingText(view)?.let { Text(it, style = status, color = ThorSmTheme.colors.accent, maxLines = 1) }
-            }
+            Text(
+                stringResource(R.string.games_subtitle, view.selectedCount, view.total, formatBytes(view.selectedBytes)),
+                style = ThorSmTheme.type.body,
+                color = ThorSmTheme.colors.textSecondary,
+                maxLines = 1,
+            )
         }
     }
-}
-
-/** "Updating the list…" while the last list shows, "Reading the games…" before there is one; null when idle. */
-@Composable
-private fun loadingText(view: GamesPickerView): String? = when {
-    !view.games.loading -> null
-    view.games.rows.isNotEmpty() -> stringResource(R.string.games_refreshing)
-    else -> stringResource(R.string.games_loading)
 }
 
 /** Save, Cancel, and Tick shown (or Untick shown, once every shown game is ticked). */

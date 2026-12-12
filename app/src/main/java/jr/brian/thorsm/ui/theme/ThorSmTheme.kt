@@ -157,6 +157,12 @@ data class ThorSmMotion(val reduced: Boolean = false) {
     /** The halo's alpha at the start of a pulse; it fades to nothing as it grows. */
     val tourPulseAlpha: Float get() = TOUR_PULSE_ALPHA
 
+    /**
+     * Whether busy indicators (an indeterminate progress bar or spinner) move; off with reduced motion, where the note
+     * beside them says it alone.
+     */
+    val busyIndicator: Boolean get() = !reduced
+
     /** Scale of a focused control. */
     val focusScale: Float get() = if (reduced) 1f else FOCUS_SCALE
 

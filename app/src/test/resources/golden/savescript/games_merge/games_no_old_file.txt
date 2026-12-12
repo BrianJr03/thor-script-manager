@@ -1,0 +1,3 @@
+GAMES	1797030858	0.1.7
+EMU	alpha	scanned	1797030858
+GAME	alpha	_shared	shared	10	1797030857	/data/media/0/Alpha/saves	-

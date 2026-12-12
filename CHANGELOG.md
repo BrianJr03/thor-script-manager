@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+- SaveScript: an emulator's games list now updates only that emulator, in seconds instead of almost a minute, so Back up, Restore and Copy save wait far less behind it (needs SaveScript 0.1.7 or later). ThorSM doesn't read the games again at app start when the list is less than 10 minutes old.
+- SaveScript: the games list shows a progress bar while it updates, and a loading indicator when there's no list yet. You can save your picks while it updates.
+
 ## [1.8.0] - 2026-12-11
 
 ### Added
