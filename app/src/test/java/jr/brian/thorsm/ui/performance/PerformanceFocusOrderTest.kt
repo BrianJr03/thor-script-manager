@@ -3,6 +3,7 @@ package jr.brian.thorsm.ui.performance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.junit4.createComposeRule
 import jr.brian.thorsm.data.log.DropcacheLogParser
+import jr.brian.thorsm.data.script.ProcessSample
 import jr.brian.thorsm.ui.focus.FocusOrderTestKit
 import jr.brian.thorsm.ui.top.TOP_SCREEN
 import org.junit.Assert.assertEquals
@@ -87,6 +88,23 @@ class PerformanceFocusOrderTest {
         kit.focusTag(PerformanceTags.RELOAD)
 
         assertEquals(listOf(PerformanceTags.RELOAD), kit.walk(Key.DirectionDown))
+    }
+
+    @Test
+    fun withoutALogDownVisitsTheScriptsUseAndBothCharts() {
+        val usage = (0..2).fold(ScriptUsage()) { usage, i ->
+            usage.next(ProcessSample(4242, true, 8, ProcessSample.DEFAULT_CLOCK_TICKS, i * 3.0, i * 10L, 3_200L, 2))
+        }
+        kit.setContent {
+            PerformanceScreen(
+                PerformanceUiState(PerformanceLocal(loading = false), showLiveMemory = false, showSessions = false, usage = usage, scriptName = "SaveScript"),
+                onIntent = {},
+                onLeaveLeft = {},
+            )
+        }
+        kit.focusTag(PerformanceTags.USAGE)
+
+        assertEquals(listOf(PerformanceTags.USAGE, PerformanceTags.CHART_CPU, PerformanceTags.CHART_MEMORY), kit.walk(Key.DirectionDown))
     }
 
     private companion object {

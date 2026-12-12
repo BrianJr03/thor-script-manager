@@ -288,6 +288,25 @@
     <string name="performance_error">No log to show: %1$s</string>
     <string name="performance_source_root">Full log from the running copy</string>
     <string name="performance_source_status">Last 25 lines from %1$s/dropcache_status.txt (no root shell)</string>
+    <string name="performance_subtitle_usage">How much of the device %1$s uses, live</string>
+    <string name="usage_title">%1$s\'s use</string>
+    <string name="usage_reading">Reading %1$s\'s use…</string>
+    <string name="usage_not_running">%1$s isn\'t running. Start it to see its CPU and memory.</string>
+    <string name="usage_no_root">ThorSM needs root to read %1$s\'s CPU and memory.</string>
+    <string name="usage_cpu">CPU</string>
+    <string name="usage_memory">Memory</string>
+    <string name="usage_cpu_value">%1$.1f%%</string>
+    <string name="usage_waiting">…</string>
+    <plurals name="usage_processes">
+        <item quantity="one">%1$d process</item>
+        <item quantity="other">%1$d processes</item>
+    </plurals>
+    <string name="usage_backup_spike">A backup shows as a spike while it copies, then drops back.</string>
+    <string name="usage_cpu_note">%1$s. CPU is the share of all cores, over the last 5 minutes.</string>
+    <string name="chart_usage_cpu">CPU</string>
+    <string name="chart_usage_cpu_description">%1$s\'s CPU use over the last 5 minutes, up to %2$s</string>
+    <string name="chart_usage_memory">Memory</string>
+    <string name="chart_usage_memory_description">%1$s\'s memory over the last 5 minutes, up to %2$s</string>
     <string name="session_chip">%1$s · v%2$s</string>
     <string name="summary_title">Session</string>
     <string name="summary_open">Still running</string>

@@ -42,7 +42,7 @@ import java.time.Duration
 import java.time.LocalDateTime
 import java.util.Locale
 
-/** The active script's log as sessions, charts and summaries, plus live memory. */
+/** The active script's log as sessions, charts and summaries, plus live memory and the script's own CPU and memory. */
 @Composable
 fun PerformanceScreen(
     state: PerformanceUiState,
@@ -52,31 +52,39 @@ fun PerformanceScreen(
 ) {
     val reload = remember { FocusRequester() }
     SectionPane(onLeaveLeft, sectionHints(), modifier) {
-        SectionHeader(stringResource(R.string.performance_title), subtitle = stringResource(R.string.performance_subtitle))
+        val subtitle = if (state.showSessions) stringResource(R.string.performance_subtitle) else stringResource(R.string.performance_subtitle_usage, state.scriptName)
+        SectionHeader(stringResource(R.string.performance_title), subtitle = subtitle)
         if (state.showLiveMemory) {
             LiveMemoryStrip(
                 state.memory,
                 Modifier
                     .testTag(PerformanceTags.LIVE_MEMORY)
                     // Reload sits at the right end of the row below, which the D-pad would pass by for the chips.
-                    .focusProperties { if (!state.local.loading) down = reload },
+                    .focusProperties { if (state.showSessions && !state.local.loading) down = reload },
             )
         }
-        SourceRow(state, reload, onReload = { onIntent(PerformanceIntent.Reload) })
-        val local = state.local
-        when {
-            local.loading && local.sessions.isEmpty() -> Note(stringResource(R.string.performance_loading))
-            local.sessions.isEmpty() -> Note(local.error?.let { stringResource(R.string.performance_error, it) } ?: stringResource(R.string.performance_empty))
-            else -> {
-                // Up from the chips goes to Reload: the full-width card above it is nearer to a chip on the left.
-                SessionPicker(local.sessions, local.selected, upTo = reload.takeUnless { local.loading }) {
-                    onIntent(PerformanceIntent.Select(it))
-                }
-                state.session?.let { session ->
-                    SessionSummaryCard(session, latest = state.sessionIsLatest, Modifier.testTag(PerformanceTags.SUMMARY))
-                    if (session.samples.isEmpty()) Note(stringResource(R.string.performance_no_samples)) else SessionCharts(session)
-                    AppSessionsCard(session.appSessions)
-                }
+        if (state.showSessions) LogSessions(state, reload, onIntent)
+        state.usage?.let { ScriptUsageCards(it, state.scriptName, backupNote = state.backups) }
+    }
+}
+
+/** The log's sessions: where it was read from with Reload, the session chips, and the chosen session's cards. */
+@Composable
+private fun LogSessions(state: PerformanceUiState, reload: FocusRequester, onIntent: (PerformanceIntent) -> Unit) {
+    SourceRow(state, reload, onReload = { onIntent(PerformanceIntent.Reload) })
+    val local = state.local
+    when {
+        local.loading && local.sessions.isEmpty() -> Note(stringResource(R.string.performance_loading))
+        local.sessions.isEmpty() -> Note(local.error?.let { stringResource(R.string.performance_error, it) } ?: stringResource(R.string.performance_empty))
+        else -> {
+            // Up from the chips goes to Reload: the full-width card above it is nearer to a chip on the left.
+            SessionPicker(local.sessions, local.selected, upTo = reload.takeUnless { local.loading }) {
+                onIntent(PerformanceIntent.Select(it))
+            }
+            state.session?.let { session ->
+                SessionSummaryCard(session, latest = state.sessionIsLatest, Modifier.testTag(PerformanceTags.SUMMARY))
+                if (session.samples.isEmpty()) Note(stringResource(R.string.performance_no_samples)) else SessionCharts(session)
+                AppSessionsCard(session.appSessions)
             }
         }
     }

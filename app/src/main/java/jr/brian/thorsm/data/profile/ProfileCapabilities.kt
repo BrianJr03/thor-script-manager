@@ -17,6 +17,8 @@ data class ProfileCapabilities(
     val modes: Boolean,
     /** Performance's sessions and charts: a log in a format ThorSM can read. */
     val performanceLog: Boolean,
+    /** Performance's live CPU and memory of the script: a pid file and a command line to tell the script's process by. */
+    val processStats: Boolean,
     /** Tools' report card: a report command and the file it writes. */
     val report: Boolean,
     /** The snapshot browser and restore: a snapshots spec with its list and restore commands, and a settings file for the folder. */
@@ -26,6 +28,9 @@ data class ProfileCapabilities(
 ) {
     /** Tools has something to show. */
     val tools: Boolean get() = watchedApps || watchedEmulators || report || snapshots
+
+    /** Performance has something to show: the log's sessions, or the script's live use. */
+    val performance: Boolean get() = performanceLog || processStats
 }
 
 val ScriptProfile.capabilities: ProfileCapabilities
@@ -36,6 +41,7 @@ val ScriptProfile.capabilities: ProfileCapabilities
         liveMemory = variants.any { it.match != null },
         modes = runtime.modeFile != null && commandsOf(CommandKind.START).mapNotNull { it.mode }.distinct().size > 1,
         performanceLog = runtime.logFile != null && runtime.logFormat != null,
+        processStats = runtime.pidFile != null && runtime.cmdlineMatch != null,
         report = reportFile != null && firstCommand(CommandKind.REPORT) != null,
         snapshots = config != null && snapshots?.let { snapshotsListCommand(it) != null && restoreCommand(it) != null } == true,
         uninstall = command(AynRamScriptCommands.UNINSTALL.id) != null,
