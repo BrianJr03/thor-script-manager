@@ -200,5 +200,8 @@ private fun emptyText(empty: GamesEmpty, view: GamesPickerView): UiText? {
     }
 }
 
-/** From this font scale on, the header's groups each get a line of their own. */
-private const val LARGE_FONT_SCALE = 1.3f
+/**
+ * From this font scale on, the games picker header's groups each get a line of their own, and an emulators picker row's
+ * Games button moves under the row.
+ */
+internal const val LARGE_FONT_SCALE = 1.3f

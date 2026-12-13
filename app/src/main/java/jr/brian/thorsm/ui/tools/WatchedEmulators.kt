@@ -3,6 +3,7 @@ package jr.brian.thorsm.ui.tools
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -30,6 +32,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -37,6 +40,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.games.EmulatorScan
 import jr.brian.thorsm.ui.PreviewData
@@ -54,6 +58,7 @@ import jr.brian.thorsm.ui.focus.gamepadActions
 import jr.brian.thorsm.ui.focus.onTap
 import jr.brian.thorsm.ui.focus.requestFocusOrLog
 import jr.brian.thorsm.ui.focus.thorFocus
+import jr.brian.thorsm.ui.theme.NarrowPanePreviews
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -266,6 +271,8 @@ fun EmulatorsPickerPane(
     ListEntryFocusEffect(entry, hasRows = !picker.loading && picker.emulators.isNotEmpty(), logTag = TAG, active = focusBack == null)
     LaunchedEffect(focusBack) {
         if (focusBack == null) return@LaunchedEffect
+        // The buttons are composed in their row's layout pass (it checks the pane's width), after this first runs.
+        withFrameNanos { }
         gamesButtons[focusBack]?.requestFocusOrLog(TAG) { "the Games button of $focusBack" }
         onIntent(ToolsIntent.GamesFocusReturned)
     }
@@ -313,21 +320,65 @@ fun EmulatorsPickerPane(
                     .testTag(ToolsTags.emulator(emulator.id))
                     .then(if (index == 0) Modifier.focusRequester(entry.firstRow) else Modifier)
                 val toggle = { onIntent(ToolsIntent.ToggleEmulator(emulator.id)) }
-                if (games == null) {
-                    EmulatorRow(emulator, checked = emulator.id in picker.selected, onToggle = toggle, modifier = rowFocus)
-                } else {
-                    val openGames = { onIntent(ToolsIntent.OpenGames(emulator.id)) }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
-                        EmulatorRow(
-                            emulator, checked = emulator.id in picker.selected, onToggle = toggle,
-                            modifier = rowFocus.weight(1f), onGames = openGames, pc = games.states[emulator.id]?.pc == true,
-                        )
-                        ThorButton(
-                            gamesButtonLabel(emulator, games), openGames, Modifier.testTag(ToolsTags.emulatorGames(emulator.id)),
+                PickerEmulator(
+                    emulator, checked = emulator.id in picker.selected, onToggle = toggle, rowModifier = rowFocus,
+                    games = games?.let {
+                        PickerGames(
+                            label = gamesButtonLabel(emulator, it),
+                            onOpen = { onIntent(ToolsIntent.OpenGames(emulator.id)) },
                             focusRequester = gamesButtons.getOrPut(emulator.id) { FocusRequester() },
+                            pc = it.states[emulator.id]?.pc == true,
                         )
-                    }
-                }
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** An emulator's Games button in the picker: its label, what it opens, and the focus to come back to. */
+private class PickerGames(val label: String, val onOpen: () -> Unit, val focusRequester: FocusRequester, val pc: Boolean)
+
+/**
+ * One emulator in the picker, with its Games button ([games]) beside the row when there's room. On a narrow pane (a
+ * single screen with the control panel inline) or at a large font size the button goes under the row and the row's
+ * tags go under the name, so the name keeps its width. Down then goes from the row to its button.
+ */
+@Composable
+private fun PickerEmulator(
+    emulator: WatchedEmulator,
+    checked: Boolean,
+    onToggle: () -> Unit,
+    rowModifier: Modifier,
+    games: PickerGames?,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = ThorSmTheme.spacing
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val roomy = maxWidth >= spacing.compactHeaderMinWidth && fontScale <= LARGE_FONT_SCALE
+        if (games == null) {
+            EmulatorRow(emulator, checked, onToggle, rowModifier, compact = !roomy)
+            return@BoxWithConstraints
+        }
+        val row = @Composable { rowWidth: Modifier ->
+            EmulatorRow(emulator, checked, onToggle, rowModifier.then(rowWidth), onGames = games.onOpen, pc = games.pc, compact = !roomy)
+        }
+        val button = @Composable {
+            ThorButton(
+                games.label, games.onOpen, Modifier.testTag(ToolsTags.emulatorGames(emulator.id)),
+                focusRequester = games.focusRequester,
+            )
+        }
+        if (roomy) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                row(Modifier.weight(1f))
+                button()
+            }
+        } else {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                row(Modifier)
+                button()
             }
         }
     }
@@ -376,8 +427,10 @@ private fun PickerNotes(picker: EmulatorsPicker) {
 
 /**
  * One emulator in the picker: its checkbox, icon, name (or id) and package, and a tag when it isn't installed. A
- * toggles it; X opens its games ([onGames]) when there's a games choice. [pc] marks one that runs PC games.
+ * toggles it; X opens its games ([onGames]) when there's a games choice. [pc] marks one that runs PC games. With
+ * [compact] (a narrow pane or a large font size) the tags go under the name instead of after it.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EmulatorRow(
     emulator: WatchedEmulator,
@@ -386,6 +439,7 @@ fun EmulatorRow(
     modifier: Modifier = Modifier,
     onGames: (() -> Unit)? = null,
     pc: Boolean = false,
+    compact: Boolean = false,
 ) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
@@ -399,14 +453,28 @@ fun EmulatorRow(
             )
             // Decorative when not installed: the Not installed tag says it.
             EmulatorIcon(emulator)
-            Column(Modifier.weight(1f)) {
-                Text(emulatorName(emulator), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
-                Text(emulator.packageName, style = ThorSmTheme.type.mono, color = colors.textTertiary)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                Text(
+                    emulatorName(emulator), style = ThorSmTheme.type.subtitle, color = colors.textPrimary,
+                    maxLines = NAME_MAX_LINES, overflow = TextOverflow.Ellipsis,
+                )
+                Text(emulator.packageName, style = ThorSmTheme.type.mono, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (compact && (pc || !emulator.installed)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                        EmulatorRowPills(emulator, pc)
+                    }
+                }
             }
-            if (pc) PcPill()
-            if (!emulator.installed) StatusPill(stringResource(R.string.emulators_not_installed), colors.textSecondary)
+            if (!compact) EmulatorRowPills(emulator, pc)
         }
     }
+}
+
+/** An emulator row's tags: PC, and Not installed. */
+@Composable
+private fun EmulatorRowPills(emulator: WatchedEmulator, pc: Boolean) {
+    if (pc) PcPill()
+    if (!emulator.installed) StatusPill(stringResource(R.string.emulators_not_installed), ThorSmTheme.colors.textSecondary)
 }
 
 /** Marks an emulator that runs PC games (GameHub Lite, GameNative, DroidDeck). */
@@ -490,6 +558,7 @@ private fun WatchedEmulatorsCardGamesPreview() {
 }
 
 @ThemePreviews
+@NarrowPanePreviews
 @Composable
 private fun EmulatorsPickerPaneGamesPreview() {
     PreviewSurface {
@@ -511,6 +580,7 @@ private fun EmulatorsPickerPaneGamesPreview() {
 }
 
 @ThemePreviews
+@NarrowPanePreviews
 @Composable
 private fun EmulatorRowPreview() {
     PreviewSurface {
@@ -523,5 +593,7 @@ private fun EmulatorRowPreview() {
 }
 
 private const val PREVIEW_ROWS = 3
+
+private const val NAME_MAX_LINES = 2
 
 private const val TAG = "WatchedEmulators"
