@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Choose emulators no longer squeezes emulator names to one letter per line on a single screen. The Games button moves under the emulator when there isn't room beside it.
+
 ## [1.9.2] - 2026-12-12
 
 ### Added
