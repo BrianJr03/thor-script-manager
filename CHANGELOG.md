@@ -2,10 +2,13 @@
 
 ## [Unreleased]
 
+## [1.9.2] - 2026-12-12
+
 ### Added
 - Performance now shows SaveScript, with a live graph of how much CPU and memory it uses. A backup shows as a spike.
 - Performance shows how much space SaveScript's backups take, per emulator and in total.
 - The bottom screen shows SaveScript's CPU and memory use, live, where AynRamScript shows its memory card.
+- AynRamScript's Performance section adds the same CPU and memory graphs.
 
 ## [1.9.1] - 2026-12-12
 
