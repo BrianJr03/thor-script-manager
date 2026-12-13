@@ -43,11 +43,11 @@ fun GamesUpdatingBar(modifier: Modifier = Modifier) {
 }
 
 /**
- * In place of the games while there's no list to show yet: a spinner centered over "Reading the games…". With reduced
- * motion the note shows alone; screen readers read it once when it appears.
+ * In place of the games while there's no list to show yet: a spinner centered over [text] ("Reading the games…", or
+ * another list's own note). With reduced motion the note shows alone; screen readers read it once when it appears.
  */
 @Composable
-fun GamesLoadingIndicator(modifier: Modifier = Modifier) {
+fun GamesLoadingIndicator(modifier: Modifier = Modifier, text: String = stringResource(R.string.games_loading)) {
     val colors = ThorSmTheme.colors
     Column(
         modifier
@@ -60,7 +60,7 @@ fun GamesLoadingIndicator(modifier: Modifier = Modifier) {
     ) {
         if (ThorSmTheme.motion.busyIndicator) CircularProgressIndicator(color = colors.accent, trackColor = colors.surfaceHigh)
         Text(
-            stringResource(R.string.games_loading),
+            text,
             style = ThorSmTheme.type.body,
             color = colors.textSecondary,
             textAlign = TextAlign.Center,

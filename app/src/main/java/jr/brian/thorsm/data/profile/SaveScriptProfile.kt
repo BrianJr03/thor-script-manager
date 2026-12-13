@@ -52,6 +52,16 @@ object SaveScriptCommands {
     /** The import itself: adds the file's snapshot to this device's backups as `<id>-imported`. It never restores. */
     val IMPORT = ScriptCommandSpec("IMPORT", "import request", emptyList(), CommandKind.RESTORE)
 
+    /** Writes savescript_apps.txt: the apps the user installed, with their sizes, for the app backup picker. */
+    val APP_LIST = ScriptCommandSpec("APP_LIST", "applist", emptyList(), CommandKind.LIST, outputFile = "savescript_apps.txt")
+
+    /**
+     * Backs up the app named in savescript_app_request.txt (its APKs, data, Android/data and obb) to the snapshots
+     * folder's `_apps`. It takes minutes for a big app, so ThorSM starts it in the background and follows
+     * savescript_progress.txt. No launcher ships for it.
+     */
+    val APP_BACKUP = ScriptCommandSpec("APP_BACKUP", "appbackup request", emptyList(), CommandKind.RESTORE)
+
     /** [RESTORE] for [emulator]'s snapshot [snapshot]; null when either isn't a safe id (see [ScriptCommandSpec.withValues]). */
     fun restore(emulator: String, snapshot: String): ScriptCommandSpec? = RESTORE.withValues(listOf(emulator, snapshot))
     val AUTOSTART_ON = ScriptCommandSpec(
@@ -90,11 +100,16 @@ val SaveScriptProfile = ScriptProfile(
     userFiles = listOf(
         "savescript.conf", "savescript_status.txt", "savescript_report.txt", "savescript_list.txt", "savescript_games.txt",
         "savescript_move_request.txt", "savescript_move.txt", "savescript_export_request.txt", "savescript_import_request.txt",
-        "savescript_transfer.txt",
+        "savescript_transfer.txt", "savescript_app_request.txt",
     ),
     // `games` writes savescript_games.txt.tmp and renames it. The log lives in /data/local/tmp/savescript; listed in case a
     // version writes it next to its files.
-    writtenFiles = listOf("savescript_games.txt.tmp", "savescript_log.txt", "savescript_move.txt.tmp", "savescript_transfer.txt.tmp"),
+    // `applist` writes savescript_apps.txt, and the long commands (snapshots, restore, copy, export, import, app backup and
+    // restore) write savescript_progress.txt, each through a .tmp and a rename.
+    writtenFiles = listOf(
+        "savescript_games.txt.tmp", "savescript_log.txt", "savescript_move.txt.tmp", "savescript_transfer.txt.tmp",
+        "savescript_apps.txt.tmp", "savescript_progress.txt", "savescript_progress.txt.tmp",
+    ),
     status = StatusSpec("savescript_status.txt", StatusFormat.AYNRAMSCRIPT),
     config = ConfigSpec("savescript.conf", example = "savescript.conf.example"),
     // `ENABLED=retroarch,ppsspp,...` picks from the `EMU_<id>="<package>|<saves>|<states>"` lines.
@@ -139,6 +154,17 @@ val SaveScriptProfile = ScriptProfile(
         steamCloudSkip = "skip",
         since = KeyedValue("savescript.conf.example", "PC_MAX_MB"),
     ),
+    // Whole app backups (save-script #88, #90): `applist`, then `appbackup request` in the background. Versions that have
+    // them have APP_KEEP in the example settings. GameHub Lite and GameNative keep game installs in their data, which a
+    // backup leaves out unless asked to keep them.
+    appBackups = AppBackupsSpec(
+        listCommandId = SaveScriptCommands.APP_LIST.id,
+        backupCommandId = SaveScriptCommands.APP_BACKUP.id,
+        requestFile = "savescript_app_request.txt",
+        progressFile = "savescript_progress.txt",
+        gameFilesApps = setOf("gamehub.lite", "app.gamenative"),
+        since = KeyedValue("savescript.conf.example", "APP_KEEP"),
+    ),
     reportFile = "savescript_report.txt",
     appsListFile = null,
     windowFile = null,
@@ -161,7 +187,7 @@ val SaveScriptProfile = ScriptProfile(
         SaveScriptCommands.START, SaveScriptCommands.STOP, SaveScriptCommands.BACKUP_NOW, SaveScriptCommands.REPORT,
         SaveScriptCommands.LIST, SaveScriptCommands.GAMES, SaveScriptCommands.RESTORE, SaveScriptCommands.MOVE_PLAN,
         SaveScriptCommands.MOVE, SaveScriptCommands.EXPORT, SaveScriptCommands.IMPORT_PLAN, SaveScriptCommands.IMPORT,
-        SaveScriptCommands.AUTOSTART_ON,
+        SaveScriptCommands.APP_LIST, SaveScriptCommands.APP_BACKUP, SaveScriptCommands.AUTOSTART_ON,
         SaveScriptCommands.AUTOSTART_OFF, SaveScriptCommands.UNINSTALL,
     ),
 )

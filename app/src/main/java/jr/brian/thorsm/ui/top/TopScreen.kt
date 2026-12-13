@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.ui.ControlViewModel
 import jr.brian.thorsm.ui.active.ActiveScreen
+import jr.brian.thorsm.ui.apps.AppBackupsViewModel
 import jr.brian.thorsm.ui.browse.BrowseIntent
 import jr.brian.thorsm.ui.browse.BrowseRoute
 import jr.brian.thorsm.ui.browse.BrowseViewModel
@@ -393,6 +394,8 @@ private fun SectionsHost(
                 val state by vm.state.collectAsStateWithLifecycle()
                 val toolsState by tools.state.collectAsStateWithLifecycle()
                 val snapshotsState by snapshots.state.collectAsStateWithLifecycle()
+                val appBackups = profileViewModel<AppBackupsViewModel, AppBackupsViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
+                val appBackupsState by appBackups.state.collectAsStateWithLifecycle()
                 ActiveScreen(
                     state = state,
                     onIntent = vm::onIntent,
@@ -402,6 +405,8 @@ private fun SectionsHost(
                     onLeaveLeft = onLeaveLeft,
                     snapshots = snapshotsState,
                     onSnapshotsIntent = snapshots::onIntent,
+                    appBackups = appBackupsState,
+                    onAppBackupsIntent = appBackups::onIntent,
                 )
             }
             TopSection.BROWSE -> BrowseRoute(onLeaveLeft)
@@ -419,9 +424,12 @@ private fun SectionsHost(
                 val state by vm.state.collectAsStateWithLifecycle()
                 val controlState by control.state.collectAsStateWithLifecycle()
                 val snapshotsState by snapshots.state.collectAsStateWithLifecycle()
+                val appBackups = profileViewModel<AppBackupsViewModel, AppBackupsViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
+                val appBackupsState by appBackups.state.collectAsStateWithLifecycle()
                 ToolsScreen(
                     state, controlState, vm::onIntent, control::onIntent, vm::reportFile, onLeaveLeft,
                     snapshots = snapshotsState, onSnapshotsIntent = snapshots::onIntent,
+                    appBackups = appBackupsState, onAppBackupsIntent = appBackups::onIntent,
                 )
             }
             TopSection.UNINSTALL -> {

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.data.alerts.SeenReleases
+import jr.brian.thorsm.data.apps.AppBackupsRepository
 import jr.brian.thorsm.data.games.GamesRepository
 import jr.brian.thorsm.data.games.SeenGames
 import jr.brian.thorsm.data.github.GitHubReleasesClient
@@ -48,6 +49,8 @@ class ProfileServices(
     val hashes: VersionHashes,
     /** The script's live CPU and memory for Performance; null when the profile can't tell its process. */
     val processStats: ProcessStatsReader?,
+    /** Whole app backups; null when the profile has none. */
+    val appBackups: AppBackupsRepository? = null,
 )
 
 /**
@@ -104,7 +107,8 @@ class ScriptRepositories @Inject constructor(
         val games = if (profile.capabilities.games) GamesRepository(folders, scripts, SeenGames(store, profile.id), root, io) else null
         val snapshots = if (profile.capabilities.snapshots) SnapshotsRepository(folders, scripts, games, root, io) else null
         val processStats = if (profile.capabilities.processStats) ProcessStatsReader(root, profile.runtime) else null
-        ProfileServices(profile, folders, history, releases, scripts, games, snapshots, hashes, processStats)
+        val appBackups = snapshots?.takeIf { profile.capabilities.appBackups }?.let { AppBackupsRepository(folders, scripts, it, root, io, scope) }
+        ProfileServices(profile, folders, history, releases, scripts, games, snapshots, hashes, processStats, appBackups)
     }
 
     /** [profileId]'s services. Throws for an id the registry doesn't know. */

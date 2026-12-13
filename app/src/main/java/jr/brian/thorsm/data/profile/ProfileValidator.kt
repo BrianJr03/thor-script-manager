@@ -1,6 +1,7 @@
 package jr.brian.thorsm.data.profile
 
 import jr.brian.thorsm.core.ShellSafe
+import jr.brian.thorsm.data.apps.AppNames
 import jr.brian.thorsm.data.conf.WatchListParser
 
 /**
@@ -103,6 +104,18 @@ object ProfileValidator {
             if (it.exportCommandId != null && profile.exportCommand(it) == null) add("${profile.id}: export command '${it.exportCommandId}' is not a restore command")
             if (it.importPlanCommandId != null && profile.importPlanCommand(it) == null) add("${profile.id}: import plan command '${it.importPlanCommandId}' is not a list command with an output file")
             if (it.importCommandId != null && profile.importCommand(it) == null) add("${profile.id}: import command '${it.importCommandId}' is not a restore command")
+        }
+        profile.appBackups?.let {
+            name("app request file", it.requestFile)
+            name("app progress file", it.progressFile)
+            if (it.requestFile !in profile.userFiles) add("${profile.id}: app request file is not a user file")
+            if (it.progressFile !in profile.writtenFiles) add("${profile.id}: app progress file is not a written file")
+            name("app backups value file", it.since.file)
+            word("app backups value key", it.since.key, CONFIG_KEY)
+            it.gameFilesApps.forEach { pkg -> if (!AppNames.isValidPackage(pkg)) add("${profile.id}: game files app '$pkg' is not a package") }
+            if (profile.snapshots == null) add("${profile.id}: app backups without snapshots")
+            if (profile.appListCommand(it) == null) add("${profile.id}: app list command '${it.listCommandId}' is not a list command with an output file")
+            if (profile.appBackupCommand(it) == null) add("${profile.id}: app backup command '${it.backupCommandId}' is not a restore command")
         }
         profile.variants.forEach { name("variant", it.key) }
         val hasPlaceholder = ScriptProfile.VARIANT_PLACEHOLDER in profile.assetPattern

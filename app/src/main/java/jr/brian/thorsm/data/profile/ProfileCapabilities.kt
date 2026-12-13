@@ -25,9 +25,11 @@ data class ProfileCapabilities(
     val snapshots: Boolean,
     /** The Uninstall section: an uninstall command. */
     val uninstall: Boolean,
+    /** Backing up a whole app: an app backups spec with its list and backup commands, next to the snapshots. */
+    val appBackups: Boolean = false,
 ) {
     /** Tools has something to show. */
-    val tools: Boolean get() = watchedApps || watchedEmulators || report || snapshots
+    val tools: Boolean get() = watchedApps || watchedEmulators || report || snapshots || appBackups
 
     /** Performance has something to show: the log's sessions, or the script's live use. */
     val performance: Boolean get() = performanceLog || processStats
@@ -45,4 +47,6 @@ val ScriptProfile.capabilities: ProfileCapabilities
         report = reportFile != null && firstCommand(CommandKind.REPORT) != null,
         snapshots = config != null && snapshots?.let { snapshotsListCommand(it) != null && restoreCommand(it) != null } == true,
         uninstall = command(AynRamScriptCommands.UNINSTALL.id) != null,
+        appBackups = config != null && snapshots != null &&
+            appBackups?.let { appListCommand(it) != null && appBackupCommand(it) != null } == true,
     )

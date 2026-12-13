@@ -46,6 +46,10 @@ import jr.brian.thorsm.ui.ControlIntent
 import jr.brian.thorsm.ui.ControlUiState
 import jr.brian.thorsm.ui.OutcomeBanner
 import jr.brian.thorsm.ui.PreviewData
+import jr.brian.thorsm.ui.apps.AppBackupsCard
+import jr.brian.thorsm.ui.apps.AppBackupsIntent
+import jr.brian.thorsm.ui.apps.AppBackupsPane
+import jr.brian.thorsm.ui.apps.AppBackupsUiState
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.ControlsCard
 import jr.brian.thorsm.ui.components.FocusCard
@@ -68,7 +72,7 @@ import jr.brian.thorsm.ui.top.SectionPane
 import java.io.File
 import kotlinx.coroutines.launch
 
-/** Report, Apps, Emulators and Snapshots tools for the active (or last run) version. */
+/** Report, Apps, Emulators, Snapshots and App backups tools for the active (or last run) version. */
 @Composable
 fun ToolsScreen(
     state: ToolsUiState,
@@ -80,6 +84,8 @@ fun ToolsScreen(
     modifier: Modifier = Modifier,
     snapshots: SnapshotsUiState = SnapshotsUiState(),
     onSnapshotsIntent: (SnapshotsIntent) -> Unit = {},
+    appBackups: AppBackupsUiState = AppBackupsUiState(),
+    onAppBackupsIntent: (AppBackupsIntent) -> Unit = {},
 ) {
     val context = LocalContext.current
     val report = state.report
@@ -92,6 +98,7 @@ fun ToolsScreen(
     val appsButton = remember { FocusRequester() }
     val emulatorsButton = remember { FocusRequester() }
     val snapshotsButton = remember { FocusRequester() }
+    val appBackupsButton = remember { FocusRequester() }
     var returnFocus by remember { mutableStateOf<FocusRequester?>(null) }
     when {
         state.local.showReport && report != null -> {
@@ -114,6 +121,10 @@ fun ToolsScreen(
             returnFocus = snapshotsButton
             SnapshotsPane(snapshots, state.snapshot.profile.name, onSnapshotsIntent, onLeaveLeft, modifier)
         }
+        appBackups.open -> {
+            returnFocus = appBackupsButton
+            AppBackupsPane(appBackups, state.snapshot.profile.name, onAppBackupsIntent, onLeaveLeft, modifier)
+        }
         apps != null -> {
             returnFocus = appsButton
             AppsPickerPane(apps, onIntent, onLeaveLeft, modifier)
@@ -125,7 +136,8 @@ fun ToolsScreen(
         else -> {
             ToolsHome(
                 state, control, onIntent, onControl, onLeaveLeft,
-                ToolsButtons(reportButton, appsButton, emulatorsButton, snapshotsButton), modifier, snapshots, onSnapshotsIntent,
+                ToolsButtons(reportButton, appsButton, emulatorsButton, snapshotsButton, appBackupsButton), modifier, snapshots, onSnapshotsIntent,
+                appBackups, onAppBackupsIntent,
             )
             returnFocus?.let { target ->
                 LaunchedEffect(target) {
@@ -149,6 +161,8 @@ private fun ToolsHome(
     modifier: Modifier = Modifier,
     snapshots: SnapshotsUiState = SnapshotsUiState(),
     onSnapshotsIntent: (SnapshotsIntent) -> Unit = {},
+    appBackups: AppBackupsUiState = AppBackupsUiState(),
+    onAppBackupsIntent: (AppBackupsIntent) -> Unit = {},
 ) {
     val colors = ThorSmTheme.colors
     val folder = state.folder
@@ -193,6 +207,13 @@ private fun ToolsHome(
                 modifier = Modifier.tourTarget(TourSpot.TOOLS),
             )
         }
+        if (appBackups.available) {
+            AppBackupsCard(
+                appBackups, state.snapshot.profile.name, enabled = folder != null && !busy,
+                onOpen = { onAppBackupsIntent(AppBackupsIntent.Open) }, openButton = buttons.appBackups,
+                modifier = Modifier.tourTarget(TourSpot.TOOLS),
+            )
+        }
         val reportFile = state.snapshot.profile.reportFile
         if (capabilities.report && reportFile != null) {
             ReportCard(
@@ -216,6 +237,7 @@ private class ToolsButtons(
     val apps: FocusRequester,
     val emulators: FocusRequester,
     val snapshots: FocusRequester,
+    val appBackups: FocusRequester,
 )
 
 @Composable

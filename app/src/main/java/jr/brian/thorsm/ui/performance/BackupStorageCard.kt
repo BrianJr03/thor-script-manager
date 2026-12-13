@@ -90,11 +90,12 @@ private fun EmulatorStorageRow(emulator: EmulatorStorage, watched: WatchedEmulat
     }
 }
 
+/** A bar filled to [fraction] (0 to 1) of its width: a size next to the largest one. */
 @Composable
-private fun SizeBar(fraction: Float) {
+fun SizeBar(fraction: Float, modifier: Modifier = Modifier) {
     val colors = ThorSmTheme.colors
     val shape = ThorSmTheme.shapes.pill
-    Box(Modifier.fillMaxWidth().height(ThorSmTheme.spacing.sizeBar).background(colors.surfaceHigh, shape)) {
+    Box(modifier.fillMaxWidth().height(ThorSmTheme.spacing.sizeBar).background(colors.surfaceHigh, shape)) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(ThorSmTheme.spacing.sizeBar).background(colors.accent, shape))
     }
 }

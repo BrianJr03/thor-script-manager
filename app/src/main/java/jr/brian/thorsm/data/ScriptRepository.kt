@@ -356,6 +356,31 @@ class ScriptRepository(
         }
     }
 
+    /**
+     * Starts [command] for the version in [folder] in the background and returns as soon as the root shell has started
+     * it, for a command that can run for minutes (an app backup); the caller follows its progress file. The file check
+     * comes first, as for [run] (asking the user when [interactive]), and the start waits for a command that runs now.
+     * Nothing is busy meanwhile: the script's own lock refuses a second snapshot or backup. Null when it started; else
+     * why it didn't (no root: there's no launcher for it).
+     */
+    suspend fun runInBackground(folder: String, command: ScriptCommandSpec, interactive: Boolean = true): CommandOutcome.Failed? =
+        commandLock.withLock {
+            val gateResult = gate.check(folder, interactive)
+            if (gateResult is GateResult.Closed) return notRun(folder, command, gateResult, banner = false)
+            if (!root.isAvailable()) return CommandOutcome.Failed(folder, command, UiText.Res(R.string.error_root_needed))
+            root.exec(CommandLines.detachedShellLine(profile, command, folders.shellPath(folder))).fold(
+                onSuccess = {
+                    AppLog.i(TAG) { "${command.args} for $folder runs in the background" }
+                    history.add(RunRecord(folder, command, System.currentTimeMillis(), viaRoot = true))
+                    null
+                },
+                onFailure = { e ->
+                    AppLog.w(TAG, e) { "${command.args} failed for $folder" }
+                    CommandOutcome.Failed(folder, command, UiText.Res(R.string.error_root_failed, listOf(e.message.orEmpty())))
+                },
+            )
+        }
+
     private suspend fun runInTurn(folder: String, asked: ScriptCommandSpec, interactive: Boolean): CommandOutcome? = commandLock.withLock {
         val command = startWithLaunchers(folder, asked)
         val gateResult = gate.check(folder, interactive)
