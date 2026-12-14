@@ -11,6 +11,7 @@
 ### Fixed
 - Choose emulators no longer squeezes emulator names to one letter per line on a single screen. The Games button moves under the emulator when there isn't room beside it.
 - Back up an app: after a search, the bottom screen shows the app you picked instead of another one.
+- App icons no longer stay on the previous app when the app shown changes.
 
 ## [1.9.2] - 2026-12-12
 
