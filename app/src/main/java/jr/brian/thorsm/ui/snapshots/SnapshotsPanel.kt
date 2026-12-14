@@ -20,6 +20,8 @@ import jr.brian.thorsm.data.snapshots.Snapshot
 import jr.brian.thorsm.data.snapshots.SnapshotReason
 import jr.brian.thorsm.ui.components.InfoCard
 import jr.brian.thorsm.ui.components.InfoRow
+import jr.brian.thorsm.ui.progress.PreviewRuns
+import jr.brian.thorsm.ui.progress.RunProgressCard
 import jr.brian.thorsm.ui.theme.BottomScreenPreviews
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
@@ -29,11 +31,12 @@ import jr.brian.thorsm.ui.tools.emulatorName
 import jr.brian.thorsm.ui.tools.formatBytes
 
 /**
- * The bottom screen while the snapshot browser is open on the top screen: the focused emulator's snapshots at a
- * glance, or the focused snapshot's details and how to put it back.
+ * The bottom screen while the snapshot browser is open on the top screen: a long run's progress on top ([progress],
+ * the shared progress card), then the focused emulator's snapshots at a glance, or the focused snapshot's details and
+ * how to put it back.
  */
 @Composable
-fun SnapshotsPanel(state: SnapshotsPanelState, modifier: Modifier = Modifier) {
+fun SnapshotsPanel(state: SnapshotsPanelState, modifier: Modifier = Modifier, progress: @Composable (Modifier) -> Unit = {}) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
     val emulator = state.emulator
@@ -42,6 +45,7 @@ fun SnapshotsPanel(state: SnapshotsPanelState, modifier: Modifier = Modifier) {
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
+        progress(details)
         val import = state.import
         if (import != null) {
             Text(stringResource(R.string.snapshots_import_title), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
@@ -185,6 +189,16 @@ private fun SnapshotsPanelSnapshotPreview() {
 private fun SnapshotsPanelEmulatorPreview() {
     PreviewSurface {
         SnapshotsPanel(SnapshotsPanelState(SnapshotsStep.EMULATORS, PreviewSnapshots.emulator, focused = null))
+    }
+}
+
+@BottomScreenPreviews
+@Composable
+private fun SnapshotsPanelRestoringPreview() {
+    PreviewSurface {
+        SnapshotsPanel(SnapshotsPanelState(SnapshotsStep.SNAPSHOTS, PreviewSnapshots.emulator, PreviewSnapshots.snapshots[1])) {
+            RunProgressCard(PreviewRuns.restoring, it)
+        }
     }
 }
 

@@ -274,11 +274,12 @@ fun CodeExplanation(focus: CodeFocus, modifier: Modifier = Modifier) {
     }
 }
 
-/** Bottom screen while the Code section is open. */
+/** Bottom screen while the Code section is open, with a long run's slim progress card on top ([progress]). */
 @Composable
-fun CodePanel(focus: CodeFocus?, modifier: Modifier = Modifier) {
+fun CodePanel(focus: CodeFocus?, modifier: Modifier = Modifier, progress: @Composable (Modifier) -> Unit = {}) {
     val spacing = ThorSmTheme.spacing
     Column(modifier.fillMaxSize().padding(spacing.lg), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+        progress(Modifier.fillMaxWidth().widthIn(max = spacing.explanationWidth))
         Text(stringResource(R.string.code_panel_title), style = ThorSmTheme.type.subtitle, color = ThorSmTheme.colors.ram)
         if (focus == null) {
             Text(stringResource(R.string.code_panel_empty), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)

@@ -55,6 +55,11 @@ data class ScriptSnapshot(
     val lastOutcome: CommandOutcome? = null,
     val manualRun: ManualRun? = null,
     val windowRun: WindowRun? = null,
+    /**
+     * A long run (a snapshot, restore, copy, export, import or app backup) goes on in the background, followed through
+     * its progress file: the commands that take SaveScript's lock wait, the others don't.
+     */
+    val longRun: Boolean = false,
     /** The script these versions belong to; its commands are the buttons screens show. */
     val profile: ScriptProfile = AynRamScriptProfile,
 ) {
@@ -571,6 +576,16 @@ class ScriptRepository(
 
     fun clearOutcome() {
         _state.update { it.copy(lastOutcome = null) }
+    }
+
+    /** Shows [outcome] on every screen, for a command that ran in the background ([runInBackground]). */
+    fun showOutcome(outcome: CommandOutcome) {
+        _state.update { it.copy(lastOutcome = outcome) }
+    }
+
+    /** A long run started ([running]) or ended in the background. */
+    fun setLongRun(running: Boolean) {
+        _state.update { it.copy(longRun = running) }
     }
 
     /** The running copy's log through root, else the last 25 lines in the active (or last run) folder's status file. */

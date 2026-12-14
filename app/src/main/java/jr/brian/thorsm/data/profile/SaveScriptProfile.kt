@@ -161,9 +161,18 @@ val SaveScriptProfile = ScriptProfile(
         listCommandId = SaveScriptCommands.APP_LIST.id,
         backupCommandId = SaveScriptCommands.APP_BACKUP.id,
         requestFile = "savescript_app_request.txt",
-        progressFile = "savescript_progress.txt",
         gameFilesApps = setOf("gamehub.lite", "app.gamenative"),
         since = KeyedValue("savescript.conf.example", "APP_KEEP"),
+    ),
+    // The long commands (save-script #97) write savescript_progress.txt through savescript_progress.sh; a version
+    // without that file writes none.
+    progress = ProgressSpec(
+        file = "savescript_progress.txt",
+        writer = "savescript_progress.sh",
+        commandIds = setOf(
+            SaveScriptCommands.BACKUP_NOW.id, SaveScriptCommands.RESTORE.id, SaveScriptCommands.MOVE.id,
+            SaveScriptCommands.EXPORT.id, SaveScriptCommands.IMPORT.id, SaveScriptCommands.APP_BACKUP.id,
+        ),
     ),
     reportFile = "savescript_report.txt",
     appsListFile = null,

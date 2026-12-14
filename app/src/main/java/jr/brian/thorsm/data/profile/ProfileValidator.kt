@@ -107,15 +107,20 @@ object ProfileValidator {
         }
         profile.appBackups?.let {
             name("app request file", it.requestFile)
-            name("app progress file", it.progressFile)
             if (it.requestFile !in profile.userFiles) add("${profile.id}: app request file is not a user file")
-            if (it.progressFile !in profile.writtenFiles) add("${profile.id}: app progress file is not a written file")
+            if (profile.progress == null) add("${profile.id}: app backups without a progress file")
             name("app backups value file", it.since.file)
             word("app backups value key", it.since.key, CONFIG_KEY)
             it.gameFilesApps.forEach { pkg -> if (!AppNames.isValidPackage(pkg)) add("${profile.id}: game files app '$pkg' is not a package") }
             if (profile.snapshots == null) add("${profile.id}: app backups without snapshots")
             if (profile.appListCommand(it) == null) add("${profile.id}: app list command '${it.listCommandId}' is not a list command with an output file")
             if (profile.appBackupCommand(it) == null) add("${profile.id}: app backup command '${it.backupCommandId}' is not a restore command")
+        }
+        profile.progress?.let {
+            name("progress file", it.file)
+            name("progress writer", it.writer)
+            if (it.file !in profile.writtenFiles) add("${profile.id}: progress file is not a written file")
+            it.commandIds.forEach { id -> if (profile.command(id) == null) add("${profile.id}: progress command '$id' is unknown") }
         }
         profile.variants.forEach { name("variant", it.key) }
         val hasPlaceholder = ScriptProfile.VARIANT_PLACEHOLDER in profile.assetPattern

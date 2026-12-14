@@ -47,6 +47,6 @@ val ScriptProfile.capabilities: ProfileCapabilities
         report = reportFile != null && firstCommand(CommandKind.REPORT) != null,
         snapshots = config != null && snapshots?.let { snapshotsListCommand(it) != null && restoreCommand(it) != null } == true,
         uninstall = command(AynRamScriptCommands.UNINSTALL.id) != null,
-        appBackups = config != null && snapshots != null &&
+        appBackups = config != null && snapshots != null && progress != null &&
             appBackups?.let { appListCommand(it) != null && appBackupCommand(it) != null } == true,
     )

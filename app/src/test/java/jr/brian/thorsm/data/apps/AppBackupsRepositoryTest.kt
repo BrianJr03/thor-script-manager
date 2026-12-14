@@ -10,6 +10,7 @@ import jr.brian.thorsm.data.integrity.TrustAnswer
 import jr.brian.thorsm.data.integrity.VersionHashes
 import jr.brian.thorsm.data.profile.SaveScriptCommands
 import jr.brian.thorsm.data.profile.SaveScriptProfile
+import jr.brian.thorsm.data.progress.RunProgressRepository
 import jr.brian.thorsm.data.root.RootCommands
 import jr.brian.thorsm.data.script.CommandLines
 import jr.brian.thorsm.data.settings.TestDataStores
@@ -95,8 +96,8 @@ class AppBackupsRepositoryTest {
         // A second start while it runs does nothing.
         assertNull(repository.start(VERSION, AppBackupRequest("other.app")))
         assertEquals(1, root.commands.count { it == detachedBackup() })
-        val ended = repository.run.first { it?.result != null }!!
-        assertEquals(AppBackupResult.Done("2026-12-13_101500", 1_300), ended.result)
+        val ended = repository.run.first { it?.end != null }!!
+        assertEquals(AppBackupResult.Done("2026-12-13_101500", 1_300), ended.appBackupResult)
         // The snapshots list is made again, quietly, so the new backup shows.
         assertTrue(line("list") in root.commands)
         repository.dismiss()
@@ -126,7 +127,8 @@ class AppBackupsRepositoryTest {
             val scripts = ScriptRepository(root, folders, RunHistoryStore(store, profile), gate, scope)
             val snapshots = SnapshotsRepository(folders, scripts, games = null, root, Dispatchers.Unconfined)
             // The free space is the folder's path length, so the test can tell which folder was asked.
-            val repository = AppBackupsRepository(folders, scripts, snapshots, root, Dispatchers.Unconfined, scope) { it.path.length.toLong() }
+            val progress = RunProgressRepository(folders, scripts, root, scope, pollMs = POLL_MS)
+            val repository = AppBackupsRepository(folders, scripts, snapshots, progress, root, Dispatchers.Unconfined) { it.path.length.toLong() }
             withTimeout(TIMEOUT_MS) { block(repository, root) }
         }
     }
@@ -152,5 +154,6 @@ class AppBackupsRepositoryTest {
         const val APPS = "savescript_apps.txt"
         const val PROGRESS = "savescript_progress.txt"
         const val TIMEOUT_MS = 10_000L
+        const val POLL_MS = 50L
     }
 }

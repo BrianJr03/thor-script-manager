@@ -75,6 +75,11 @@ import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.focus.PaddedBringIntoView
 import jr.brian.thorsm.ui.focus.focusWhenShown
 import jr.brian.thorsm.ui.profileViewModel
+import jr.brian.thorsm.ui.progress.PreviewRuns
+import jr.brian.thorsm.ui.progress.RunProgressCard
+import jr.brian.thorsm.ui.progress.RunProgressIntent
+import jr.brian.thorsm.ui.progress.RunProgressSlot
+import jr.brian.thorsm.ui.progress.RunProgressViewModel
 import jr.brian.thorsm.ui.snapshots.SnapshotsPanel
 import jr.brian.thorsm.ui.snapshots.SnapshotsPanelViewModel
 import jr.brian.thorsm.ui.theme.BottomScreenPreviews
@@ -117,19 +122,26 @@ fun ControlPanelRoute(modifier: Modifier = Modifier, requestInitialFocus: Boolea
     val appBackups: AppBackupsPanelViewModel = hiltViewModel()
     val appBackupsPanel by appBackups.panel.collectAsStateWithLifecycle()
     val shownAppBackups = appBackupsPanel
+    // A long run's progress card, on top of whatever the bottom screen (or the side panel) shows.
+    val runs = profileViewModel<RunProgressViewModel, RunProgressViewModel.Factory>(profile.id) { factory, id -> factory.create(id) }
+    val runCard by runs.card.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { runs.onIntent(RunProgressIntent.Check) }
+    val progress: @Composable (Modifier) -> Unit = { cardModifier -> RunProgressSlot(runCard, cardModifier) }
     // While the top screen's Code section is open, the bottom screen explains its focused line.
     if (state.codeOpen && !inline) {
-        CodePanel(state.codeFocus, modifier.background(ThorSmTheme.colors.bg))
+        CodePanel(state.codeFocus, modifier.background(ThorSmTheme.colors.bg)) { RunProgressSlot(runCard, it, compact = true) }
     } else if (shownGames != null && !inline) {
-        GamesPanel(shownGames, modifier.background(ThorSmTheme.colors.bg))
+        GamesPanel(shownGames, modifier.background(ThorSmTheme.colors.bg), progress)
     } else if (shownSnapshots != null && !inline) {
-        SnapshotsPanel(shownSnapshots, modifier.background(ThorSmTheme.colors.bg))
+        SnapshotsPanel(shownSnapshots, modifier.background(ThorSmTheme.colors.bg), progress)
     } else if (shownAppBackups != null && !inline) {
-        AppBackupsPanel(shownAppBackups, modifier.background(ThorSmTheme.colors.bg))
+        AppBackupsPanel(shownAppBackups, modifier.background(ThorSmTheme.colors.bg), progress)
     } else {
         ControlPanel(
             state, vm::onIntent, scripts, switcher::onIntent, modifier, requestInitialFocus,
             gamesNote = { GamesNoteRoute(profile.id, it) },
+            progress = progress,
+            runShowing = runCard != null,
         )
     }
 }
@@ -141,7 +153,9 @@ fun ControlPanelRoute(modifier: Modifier = Modifier, requestInitialFocus: Boolea
  * the 4th go under More….
  *
  * [gamesNote] is the gold note about games that aren't backed up (SaveScript), above the graph and buttons; it draws
- * nothing while there's nothing to say.
+ * nothing while there's nothing to say. [progress] is a long run's progress card, first under the accordion; while it
+ * shows ([runShowing]) the busy line under the buttons stays hidden, so the run isn't told twice. [progress] draws
+ * nothing while no run shows.
  */
 @Composable
 fun ControlPanel(
@@ -152,6 +166,8 @@ fun ControlPanel(
     modifier: Modifier = Modifier,
     requestInitialFocus: Boolean = false,
     gamesNote: @Composable (Modifier) -> Unit = {},
+    progress: @Composable (Modifier) -> Unit = {},
+    runShowing: Boolean = false,
 ) {
     val spacing = ThorSmTheme.spacing
     val snapshot = state.snapshot
@@ -187,6 +203,7 @@ fun ControlPanel(
                         snapshot.loaded && !snapshot.storageGranted -> PanelNote(stringResource(R.string.panel_need_access))
                         snapshot.loaded && folder == null -> PanelNote(stringResource(R.string.panel_need_install))
                         else -> {
+                            progress(Modifier.widthIn(max = spacing.panelGraphMaxWidth).fillMaxWidth().padding(bottom = spacing.lg))
                             if (snapshot.active.stoppedUnexpectedly) {
                                 StoppedUnexpectedlyCard(
                                     onStartAgain = { onIntent(ControlIntent.StartAgain) },
@@ -204,7 +221,7 @@ fun ControlPanel(
                                 val columns = if (wide) WIDE_COLUMNS else NARROW_COLUMNS
                                 PanelButtons(folder, snapshot.profile, state.startMode, snapshot.busy != null, onIntent, startFocus, columns)
                             }
-                            PanelOutcome(snapshot.lastOutcome, snapshot.busy, state.appNames)
+                            PanelOutcome(snapshot.lastOutcome, snapshot.busy.takeUnless { runShowing }, state.appNames)
                         }
                     }
                 }
@@ -444,6 +461,18 @@ private fun ControlPanelBusyEstimatePreview() {
     PreviewSurface {
         val busy = Busy("v0.1.0", SaveScriptCommands.BACKUP_NOW, CommandEstimate(1, CommandEstimate.Scale.MINUTES))
         ControlPanel(ControlUiState(PREVIEW_SAVE_SNAPSHOT.copy(busy = busy)), {}, ScriptSwitcherUiState("savescript", PREVIEW_SCRIPTS), {})
+    }
+}
+
+@BottomScreenPreviews
+@Composable
+private fun ControlPanelRunProgressPreview() {
+    PreviewSurface {
+        ControlPanel(
+            ControlUiState(PREVIEW_SAVE_SNAPSHOT), {}, ScriptSwitcherUiState("savescript", PREVIEW_SCRIPTS), {},
+            progress = { RunProgressCard(PreviewRuns.backingUp, it) },
+            runShowing = true,
+        )
     }
 }
 

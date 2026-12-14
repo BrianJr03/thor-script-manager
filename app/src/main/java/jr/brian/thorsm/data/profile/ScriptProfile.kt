@@ -69,6 +69,8 @@ data class ScriptProfile(
     val pcBackup: PcBackupSpec? = null,
     /** Backing up a whole app (SaveScript's `applist` and `appbackup request`); null when the script can't. */
     val appBackups: AppBackupsSpec? = null,
+    /** How far the script's long commands are (SaveScript's savescript_progress.txt); null when it writes none. */
+    val progress: ProgressSpec? = null,
     /**
      * The script's new-issue link for a device report (its issue template), which the Report card fills in from
      * [reportFile]; null when the script asks for none.
@@ -256,18 +258,28 @@ data class SnapshotsSpec(
 
 /**
  * Whole app backups: the [listCommandId] list command writes the user apps to its output file, and the
- * [backupCommandId] command backs up the app named in [requestFile], writing how far it is to [progressFile] while it
- * runs (it can take minutes, so ThorSM starts it in the background and reads that file). The backups go to the
- * snapshots folder. [gameFilesApps] are the apps whose data holds game installs a backup leaves out unless asked to
- * keep them. Only versions whose [since] line exists know the commands.
+ * [backupCommandId] command backs up the app named in [requestFile], writing how far it is to the profile's progress
+ * file ([ProgressSpec]) while it runs (it can take minutes, so ThorSM starts it in the background and reads that file).
+ * The backups go to the snapshots folder. [gameFilesApps] are the apps whose data holds game installs a backup leaves
+ * out unless asked to keep them. Only versions whose [since] line exists know the commands.
  */
 data class AppBackupsSpec(
     val listCommandId: String,
     val backupCommandId: String,
     val requestFile: String,
-    val progressFile: String,
     val gameFilesApps: Set<String>,
     val since: KeyedValue,
+)
+
+/**
+ * The script's long commands write how far they are to [file], one line rewritten as they go. ThorSM starts the
+ * [commandIds] commands in the background and follows that file, in versions that ship [writer] (older ones write no
+ * progress, so they run and are waited for as before).
+ */
+data class ProgressSpec(
+    val file: String,
+    val writer: String,
+    val commandIds: Set<String>,
 )
 
 /** A `KEY=value` line in one of the script's files, e.g. `VERSION=` in dropcache_body.sh. */
