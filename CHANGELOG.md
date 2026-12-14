@@ -10,6 +10,9 @@
 ### Changed
 - Browse lists SaveScript first.
 
+### Fixed
+- Updating AynRamScript from its own menu no longer locks that version in ThorSM. If the new files match the official release, ThorSM shows it as the new version and lets you know.
+
 ## [1.10.0] - 2026-12-14
 
 ### Added

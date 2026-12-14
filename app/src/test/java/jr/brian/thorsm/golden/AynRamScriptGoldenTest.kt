@@ -167,7 +167,7 @@ class AynRamScriptGoldenTest {
             listOf(
                 "dropcache_run_plus.sh", "dropcache_run.sh", "dropcache_run_basic.sh", "dropcache_stop.sh",
                 "dropcache_report.sh", "dropcache_apps.sh", "dropcache_autostart_on.sh", "dropcache_autostart_off.sh",
-                "dropcache_uninstall.sh",
+                "dropcache_uninstall.sh", "dropcache_update.sh",
             ),
             ScriptFiles.LAUNCHERS,
         )

@@ -76,6 +76,8 @@ data class ScriptProfile(
      * [reportFile]; null when the script asks for none.
      */
     val deviceReportUrl: String? = null,
+    /** How the script updates a version folder in place from its own menu; null when it can't. */
+    val selfUpdate: SelfUpdateSpec? = null,
 ) {
     /**
      * The variant an asset name stands for, matched the way ThorSM always has: the name must end with the text after
@@ -291,6 +293,19 @@ data class ProgressSpec(
     val writer: String,
     val commandIds: Set<String>,
 )
+
+/**
+ * The script updates a version folder in place from its own menu (AynRamScript 9.1's `update`): it downloads the newest
+ * release's zip for the folder's package and replaces each file [fileList] names, and [fileList] itself. The list's
+ * first line is [header] with `{package}` and `{version}` filled in, then one `<sha256>  <name>` line per file. ThorSM
+ * accepts such an update when every file matches the release's own list (`SelfUpdateCheck`).
+ */
+data class SelfUpdateSpec(val fileList: String, val header: String) {
+    companion object {
+        const val PACKAGE_PLACEHOLDER = "{package}"
+        const val VERSION_PLACEHOLDER = "{version}"
+    }
+}
 
 /** A `KEY=value` line in one of the script's files, e.g. `VERSION=` in dropcache_body.sh. */
 data class KeyedValue(val file: String, val key: String)
