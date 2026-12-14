@@ -32,6 +32,9 @@ class BrowseNavigationTest {
     private fun withNavigator(block: suspend (ActiveProfileStore, BrowseNavigator, List<String>) -> Unit) {
         TestDataStores.use(tmp.root.resolve("thorsm.preferences_pb")) { store, scope ->
             val active = ActiveProfileStore(store, registry, scope)
+            // Start on AynRamScript, not the default, so browsing SaveScript would show a switch.
+            active.select(ayn.id)
+            withTimeout(TIMEOUT_MS) { active.active.first { it.id == ayn.id } }
             val selected = mutableListOf<String>()
             val navigator = BrowseNavigator { id ->
                 selected += id

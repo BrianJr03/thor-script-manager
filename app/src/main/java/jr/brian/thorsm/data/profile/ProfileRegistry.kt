@@ -15,8 +15,11 @@ class ProfileRegistry(val profiles: List<ScriptProfile>) {
         check(problems.isEmpty()) { "invalid script profiles:\n" + problems.joinToString("\n") }
     }
 
-    /** The profile selected when nothing else is: the first one. */
-    val default: ScriptProfile get() = profiles.first()
+    /**
+     * The profile selected when nothing else is (a fresh install, or a stored id no longer here): SaveScript when this
+     * registry has it, else the first one.
+     */
+    val default: ScriptProfile get() = get(SaveScriptProfile.id) ?: profiles.first()
 
     fun get(id: String?): ScriptProfile? = profiles.firstOrNull { it.id == id }
 

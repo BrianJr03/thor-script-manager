@@ -207,6 +207,9 @@ class ScriptAccordionTest {
         TestDataStores.use(tmp.root.resolve("thorsm.preferences_pb")) { store, scope ->
             val registry = ProfileRegistry(profiles)
             val activeStore = ActiveProfileStore(store, registry, scope)
+            // Start on the first script, whatever the registry's default is, so stepping reads in registry order.
+            activeStore.select(profiles.first().id)
+            withTimeout(TIMEOUT_MS) { activeStore.active.first { it.id == profiles.first().id } }
             val statuses = FakeStatuses(profiles.associate { it.id to ScriptStatus(running = true, version = null) })
             val games = object : GamesWarningSource {
                 override val profiles: StateFlow<Set<String>> = warnings

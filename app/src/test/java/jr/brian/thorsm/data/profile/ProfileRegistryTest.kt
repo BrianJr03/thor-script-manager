@@ -13,13 +13,18 @@ class ProfileRegistryTest {
     private fun problems(profile: ScriptProfile) = ProfileValidator.problems(profile)
 
     @Test
-    fun `built-in profiles are valid and AynRamScript is the default`() {
+    fun `built-in profiles are valid and SaveScript is the default`() {
         assertEquals(emptyList<String>(), ProfileValidator.problems(ProfileRegistry.BUILT_IN))
         val registry = ProfileRegistry()
-        assertEquals("aynramscript", registry.default.id)
+        assertEquals("savescript", registry.default.id)
         assertSame(AynRamScriptProfile, registry.get("aynramscript"))
         assertNull(registry.get("nope"))
         assertNull(registry.get(null))
+    }
+
+    @Test
+    fun `without SaveScript the first profile is the default`() {
+        assertSame(aynramscript, ProfileRegistry(listOf(aynramscript, TestProfiles.OTHER)).default)
     }
 
     @Test

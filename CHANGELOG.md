@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- On a fresh install, ThorSM opens on SaveScript. Switch to AynRamScript any time from the script switcher.
+
 ### Fixed
 - Choose emulators no longer squeezes emulator names to one letter per line on a single screen. The Games button moves under the emulator when there isn't room beside it.
 

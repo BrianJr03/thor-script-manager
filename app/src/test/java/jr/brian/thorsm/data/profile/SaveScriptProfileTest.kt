@@ -19,11 +19,11 @@ class SaveScriptProfileTest {
     private val profile = SaveScriptProfile
 
     @Test
-    fun `SaveScript is built in, valid, and not the default`() {
+    fun `SaveScript is built in, valid, and the default`() {
         assertEquals(listOf("aynramscript", "savescript"), ProfileRegistry.BUILT_IN.map { it.id })
         assertEquals(emptyList<String>(), ProfileValidator.problems(profile))
         val registry = ProfileRegistry()
-        assertSame(AynRamScriptProfile, registry.default)
+        assertSame(profile, registry.default)
         assertSame(profile, registry.get("savescript"))
     }
 
