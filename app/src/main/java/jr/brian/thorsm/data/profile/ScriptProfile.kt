@@ -147,6 +147,9 @@ data class ScriptProfile(
     /** [spec]'s backup command, when this profile has it as a restore command (it runs like one, in the background). */
     fun appBackupCommand(spec: AppBackupsSpec): ScriptCommandSpec? = command(spec.backupCommandId)?.takeIf { it.kind == CommandKind.RESTORE }
 
+    /** [spec]'s app restore command, when this profile has it as a restore command (in the background too). */
+    fun appRestoreCommand(spec: AppBackupsSpec): ScriptCommandSpec? = command(spec.restoreCommandId)?.takeIf { it.kind == CommandKind.RESTORE }
+
     /** The toggle command that turns its setting [on] or off. */
     fun toggleCommand(on: Boolean): ScriptCommandSpec? =
         commands.firstOrNull { it.kind == CommandKind.TOGGLE && it.turnsOn == on }
@@ -258,16 +261,21 @@ data class SnapshotsSpec(
 
 /**
  * Whole app backups: the [listCommandId] list command writes the user apps to its output file, and the
- * [backupCommandId] command backs up the app named in [requestFile], writing how far it is to the profile's progress
- * file ([ProgressSpec]) while it runs (it can take minutes, so ThorSM starts it in the background and reads that file).
- * The backups go to the snapshots folder. [gameFilesApps] are the apps whose data holds game installs a backup leaves
- * out unless asked to keep them. Only versions whose [since] line exists know the commands.
+ * [backupCommandId] command backs up the app named in [requestFile] and [restoreCommandId] puts a backup named there
+ * back, each writing how far it is to the profile's progress file ([ProgressSpec]) while it runs (it can take minutes,
+ * so ThorSM starts it in the background and reads that file). The backups go to the snapshots folder, [keepKey] in the
+ * settings file saying how many are kept per app ([defaultKeep] without a valid line). [gameFilesApps] are the apps
+ * whose data holds game installs a backup leaves out unless asked to keep them. Only versions whose [since] line exists
+ * know the commands.
  */
 data class AppBackupsSpec(
     val listCommandId: String,
     val backupCommandId: String,
+    val restoreCommandId: String,
     val requestFile: String,
     val gameFilesApps: Set<String>,
+    val keepKey: String,
+    val defaultKeep: Int,
     val since: KeyedValue,
 )
 

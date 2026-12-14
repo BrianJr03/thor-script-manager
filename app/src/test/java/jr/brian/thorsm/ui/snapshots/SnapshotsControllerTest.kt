@@ -5,6 +5,7 @@ import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.Busy
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ScriptSnapshot
+import jr.brian.thorsm.data.apps.AppBackup
 import jr.brian.thorsm.data.profile.SaveScriptCommands
 import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.snapshots.CopyRequest
@@ -481,6 +482,21 @@ class SnapshotsControllerTest {
         override suspend fun importSnapshot(folder: String, request: ImportRequest): ImportRun {
             imports += request
             return importRun
+        }
+
+        override var appsAvailable = false
+        override val appRestoreCommandId = SaveScriptCommands.APP_RESTORE.id
+        var appsInfo = AppsInfo(keep = 3)
+        val appRestores = mutableListOf<Pair<String, AppBackup>>()
+        var appRestoreGate: CompletableDeferred<Unit>? = null
+
+        override suspend fun appsInfo(folder: String, packages: Set<String>): AppsInfo =
+            appsInfo.copy(installed = appsInfo.installed.filterKeys { it in packages })
+
+        override suspend fun restoreApp(folder: String, backup: AppBackup): CommandOutcome? {
+            appRestores += folder to backup
+            appRestoreGate?.await()
+            return CommandOutcome.Done(folder, SaveScriptCommands.APP_RESTORE, null)
         }
     }
 }

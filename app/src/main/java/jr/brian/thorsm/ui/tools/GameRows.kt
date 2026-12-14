@@ -208,8 +208,14 @@ private const val BYTES_PER_GB = BYTES_PER_MB * 1024
 /** An emulator's app icon when it's installed, else a game controller. Decorative: its name is next to it. */
 @Composable
 fun EmulatorIcon(emulator: WatchedEmulator, modifier: Modifier = Modifier) {
-    if (emulator.installed) {
-        AppIcon(emulator.packageName, modifier)
+    PackageIcon(emulator.packageName, emulator.installed, modifier)
+}
+
+/** [packageName]'s launcher icon when it's [installed]; a game controller in its place when it isn't. */
+@Composable
+fun PackageIcon(packageName: String, installed: Boolean, modifier: Modifier = Modifier) {
+    if (installed) {
+        AppIcon(packageName, modifier)
     } else {
         Box(modifier.size(ThorSmTheme.spacing.appIcon), contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.SportsEsports, contentDescription = null, tint = ThorSmTheme.colors.textTertiary)

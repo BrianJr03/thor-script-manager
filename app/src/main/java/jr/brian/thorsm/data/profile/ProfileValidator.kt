@@ -115,6 +115,9 @@ object ProfileValidator {
             if (profile.snapshots == null) add("${profile.id}: app backups without snapshots")
             if (profile.appListCommand(it) == null) add("${profile.id}: app list command '${it.listCommandId}' is not a list command with an output file")
             if (profile.appBackupCommand(it) == null) add("${profile.id}: app backup command '${it.backupCommandId}' is not a restore command")
+            word("app backups keep key", it.keepKey, CONFIG_KEY)
+            if (it.defaultKeep < 1) add("${profile.id}: app backups keep at least one")
+            if (profile.appRestoreCommand(it) == null) add("${profile.id}: app restore command '${it.restoreCommandId}' is not a restore command")
         }
         profile.progress?.let {
             name("progress file", it.file)

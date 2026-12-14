@@ -4,6 +4,7 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ScriptSnapshot
+import jr.brian.thorsm.data.apps.AppBackup
 import jr.brian.thorsm.data.games.containerLabel
 import jr.brian.thorsm.data.snapshots.CopyRequest
 import jr.brian.thorsm.data.snapshots.EXPORT_SUFFIX
@@ -92,6 +93,18 @@ sealed interface SnapshotsIntent {
 
     /** The snapshot row [SnapshotsUiState.focusSnapshot] names has focus. */
     data object SnapshotFocusDone : SnapshotsIntent
+
+    /** A on an app row: opens its backups. */
+    data class SelectApp(val packageName: String) : SnapshotsIntent
+    data class FocusApp(val packageName: String) : SnapshotsIntent
+    data class FocusAppBackup(val id: String) : SnapshotsIntent
+
+    /** Opens the confirmation for one of the selected app's backups. Ignored while something runs. */
+    data class AskAppRestore(val id: String) : SnapshotsIntent
+    data object CancelAppRestore : SnapshotsIntent
+
+    /** Puts the confirmed app backup back, then makes the list again. */
+    data object ConfirmAppRestore : SnapshotsIntent
 }
 
 /** What the snapshot browser needs from a script ([ServicesSnapshotsSource] in the app); a test passes its own. */
@@ -142,6 +155,18 @@ interface SnapshotsSource {
 
     /** Runs [request]: SaveScript adds the snapshot to this device's backups. */
     suspend fun importSnapshot(folder: String, request: ImportRequest): ImportRun
+
+    /** The script has whole app backups. */
+    val appsAvailable: Boolean
+
+    /** The app restore command's id, to tell its results from other commands'; null without app backups. */
+    val appRestoreCommandId: String?
+
+    /** Whether [folder]'s version has app backups, how many it keeps, and which of [packages] are installed here. */
+    suspend fun appsInfo(folder: String, packages: Set<String>): AppsInfo
+
+    /** Puts [backup] back and waits for it; its result goes on every screen. */
+    suspend fun restoreApp(folder: String, backup: AppBackup): CommandOutcome?
 }
 
 /**
@@ -156,7 +181,9 @@ class SnapshotsController(
     started: SharingStarted = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
 ) {
     private val browser = MutableStateFlow(
-        SnapshotsBrowser(sharedKey = source.sharedKey, pcEmulators = source.pcEmulators, transferable = source.transferable),
+        SnapshotsBrowser(
+            sharedKey = source.sharedKey, pcEmulators = source.pcEmulators, transferable = source.transferable, appsAvailable = source.appsAvailable,
+        ),
     )
 
     val state: StateFlow<SnapshotsUiState> = combine(source.scripts, browser, ::uiState)
@@ -184,7 +211,7 @@ class SnapshotsController(
             SnapshotsIntent.Close -> browser.update { it.closed() }
             SnapshotsIntent.Back -> browser.update { it.back() }
             is SnapshotsIntent.SelectEmulator -> browser.update { it.selecting(intent.emulator) }
-            is SnapshotsIntent.FocusEmulator -> browser.update { it.copy(focusedEmulator = intent.emulator) }
+            is SnapshotsIntent.FocusEmulator -> browser.update { it.copy(focusedEmulator = intent.emulator, focusedApp = null) }
             is SnapshotsIntent.FocusSnapshot -> browser.update { it.copy(focused = intent.id) }
             is SnapshotsIntent.AskRestore -> if (current().canRestore) browser.update { it.asking(intent.id) }
             SnapshotsIntent.CancelRestore -> browser.update { it.copy(confirm = null) }
@@ -201,7 +228,33 @@ class SnapshotsController(
             SnapshotsIntent.CancelCopy -> updateCopy { it.copy(confirm = false) }
             SnapshotsIntent.ConfirmCopy -> confirmCopy()
             SnapshotsIntent.DismissCopyResult -> browser.update { it.copy(copyResult = null) }
+            is SnapshotsIntent.SelectApp -> browser.update { it.selectingApp(intent.packageName) }
+            is SnapshotsIntent.FocusApp -> browser.update { it.copy(focusedApp = intent.packageName, focusedEmulator = null) }
+            is SnapshotsIntent.FocusAppBackup -> browser.update { it.copy(focusedAppBackup = intent.id) }
+            is SnapshotsIntent.AskAppRestore -> if (current().canRestore) browser.update { it.askingAppRestore(intent.id) }
+            SnapshotsIntent.CancelAppRestore -> browser.update { it.copy(confirmApp = null) }
+            SnapshotsIntent.ConfirmAppRestore -> confirmAppRestore()
             else -> onTransferIntent(intent)
+        }
+    }
+
+    /** Puts the confirmed app backup back, then makes the list again (it may hold the backup taken first). */
+    private fun confirmAppRestore() {
+        val asked = browser.value
+        val folder = asked.folder ?: return
+        val backup = asked.app(asked.selectedApp)?.backup(asked.confirmApp) ?: return
+        if (!current().canRestore) {
+            browser.update { it.copy(confirmApp = null) }
+            return
+        }
+        browser.update { it.copy(confirmApp = null, restoringApp = backup) }
+        scope.launch {
+            try {
+                source.restoreApp(folder, backup)
+            } finally {
+                browser.update { it.copy(restoringApp = null) }
+            }
+            refresh(quiet = true)
         }
     }
 
@@ -405,7 +458,9 @@ class SnapshotsController(
     private fun uiState(scripts: ScriptSnapshot, browser: SnapshotsBrowser): SnapshotsUiState = browser.uiState(
         busy = scripts.busy != null,
         rootMissing = scripts.rootAvailable == false,
-        outcome = scripts.lastOutcome?.takeIf { it.command.id == source.restoreCommandId && it.folder == browser.folder },
+        outcome = scripts.lastOutcome?.takeIf {
+            (it.command.id == source.restoreCommandId || it.command.id == source.appRestoreCommandId) && it.folder == browser.folder
+        },
         longRun = scripts.longRun,
     )
 
@@ -416,8 +471,13 @@ class SnapshotsController(
     private suspend fun load(folder: String) {
         val names = source.emulators(folder)
         val data = source.read(folder)
-        browser.update { b -> if (b.folder == folder && !b.loading) b.copy(names = names).withData(data, b.error) else b }
+        val apps = appsInfo(folder, data)
+        browser.update { b -> if (b.folder == folder && !b.loading) b.copy(names = names).withData(data, b.error, apps) else b }
     }
+
+    /** What the browser shows about [data]'s app backups; nothing to look up for a script without them. */
+    private suspend fun appsInfo(folder: String, data: SnapshotsData): AppsInfo =
+        if (source.appsAvailable) source.appsInfo(folder, data.appBackups.mapTo(mutableSetOf()) { it.packageName }) else AppsInfo()
 
     /** Makes the list again and reads it; ignored while it's already being made. */
     private fun refresh(quiet: Boolean) {
@@ -431,7 +491,8 @@ class SnapshotsController(
         browser.update { it.copy(loading = true, error = null) }
         val names = source.emulators(folder)
         val read = source.refresh(folder, quiet)
-        browser.update { b -> if (b.folder == folder) b.copy(names = names).withData(read.data, read.error) else b.copy(loading = false) }
+        val apps = appsInfo(folder, read.data)
+        browser.update { b -> if (b.folder == folder) b.copy(names = names).withData(read.data, read.error, apps) else b.copy(loading = false) }
     }
 
     private fun confirmRestore() {

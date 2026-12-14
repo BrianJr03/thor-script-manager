@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Whole app backups in Snapshots (SaveScript): the Apps rows, one app's backups, the bottom screen and the restore confirmation. -->
+<resources>
+    <!-- The emulators step -->
+    <string name="app_snapshots_apps">Apps</string>
+    <string name="app_snapshots_none">No app backups yet. Back up an app in Tools.</string>
+    <plurals name="app_snapshots_row">
+        <item quantity="one">%1$d backup · newest %2$s</item>
+        <item quantity="other">%1$d backups · newest %2$s</item>
+    </plurals>
+    <string name="app_snapshots_not_installed">Not installed</string>
+
+    <!-- One app's backups -->
+    <string name="app_snapshots_title">%1$s backups</string>
+    <plurals name="app_snapshots_count">
+        <item quantity="one">%1$d backup.</item>
+        <item quantity="other">%1$d backups.</item>
+    </plurals>
+    <plurals name="app_snapshots_keep">
+        <item quantity="one">The last one is kept.</item>
+        <item quantity="other">The last %1$d are kept.</item>
+    </plurals>
+    <string name="app_snapshots_subtitle">%1$s %2$s</string>
+    <string name="snapshots_all">All snapshots</string>
+    <string name="app_snapshots_row_installed">Version %1$s · Installed now %2$s</string>
+    <string name="app_snapshots_row_not_installed">Version %1$s · Not installed</string>
+    <string name="app_snapshots_panel_empty">Move to a backup to see what it holds.</string>
+
+    <!-- Details -->
+    <string name="app_snapshots_detail_package">Package</string>
+    <string name="app_snapshots_detail_installed_version">Installed version</string>
+    <string name="app_snapshots_detail_count">Backups</string>
+    <string name="app_snapshots_detail_backup_version">Backup version</string>
+    <string name="app_snapshots_detail_installed_now">Installed now</string>
+
+    <!-- The restore -->
+    <string name="app_restore_title">Restore %1$s from this backup?</string>
+    <string name="app_restore_when">Backup from %1$s</string>
+    <string name="app_restore_installed">%1$s is closed, then reinstalled from this backup with its data and its Android/data and obb folders.</string>
+    <string name="app_restore_not_installed">%1$s isn\'t installed. It\'s installed from this backup first.</string>
+    <string name="app_restore_older">This backup has version %1$s and you have %2$s now, so you may get an older version.</string>
+    <string name="app_restore_replaces">The app\'s current data and its Android/data and obb folders are replaced. Nothing else changes.</string>
+    <string name="app_restore_safety">A backup of %1$s as it is now is taken first, so you can put it back.</string>
+    <string name="app_restore_sign_in">You may need to sign in again in %1$s.</string>
+    <string name="app_restore_invalid">That isn\'t an app backup SaveScript can restore.</string>
+    <string name="app_restoring">Restoring %1$s from %2$s…</string>
+    <string name="app_restoring_body">%1$s is closed first, and a backup of it as it is now is taken first.</string>
+</resources>

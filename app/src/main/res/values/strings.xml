@@ -93,6 +93,7 @@
     <string name="command_import">Import snapshot</string>
     <string name="command_app_list">List apps</string>
     <string name="command_app_backup">Back up app</string>
+    <string name="command_app_restore">Restore app</string>
     <string name="outcome_done">%1$s done for %2$s</string>
     <string name="outcome_failed">%1$s failed for %2$s</string>
     <!-- The command ran but didn't do it all: busy, files still changing, or nothing to back up. The advice below says what to do. -->

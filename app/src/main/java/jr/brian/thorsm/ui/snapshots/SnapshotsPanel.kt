@@ -52,6 +52,11 @@ fun SnapshotsPanel(state: SnapshotsPanelState, modifier: Modifier = Modifier, pr
             ImportPanelBody(import, details)
             return@Column
         }
+        val app = state.app
+        if (app != null) {
+            AppPanelBody(state, app, details)
+            return@Column
+        }
         PanelTitle(state)
         val focused = state.focused
         when {

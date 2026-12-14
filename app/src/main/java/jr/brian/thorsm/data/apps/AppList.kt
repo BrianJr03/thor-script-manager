@@ -1,6 +1,8 @@
 package jr.brian.thorsm.data.apps
 
+import jr.brian.thorsm.data.conf.ConfEditor
 import jr.brian.thorsm.data.games.SkippedLine
+import jr.brian.thorsm.data.profile.AppBackupsSpec
 
 /** A flag SaveScript puts on an app in savescript_apps.txt or on an app backup in the snapshots list. */
 enum class AppFlag(val word: String) {
@@ -83,6 +85,25 @@ object AppNames {
 
     /** Letters, digits, `_` and `.`, not starting or ending with `.` and no `..`: safe in a request file and a path. */
     fun isValidPackage(name: String): Boolean = name.length <= MAX_LENGTH && PACKAGE.matches(name)
+
+    private val BACKUP_ID = Regex("""\d{4}-\d{2}-\d{2}_\d{6}""")
+
+    /** An app backup's id as SaveScript makes and checks it (`app_id_ok`): `YYYY-MM-DD_HHMMSS`. */
+    fun isValidBackupId(id: String): Boolean = BACKUP_ID.matches(id)
+}
+
+/** How many backups SaveScript keeps per app ([AppBackupsSpec.keepKey]). */
+object AppKeep {
+    private val WHOLE_NUMBER = Regex("""\d{1,9}""")
+
+    /**
+     * The count in [conf] the way SaveScript's `conf_int` and `app_prune` read it: a whole number, at least 1 (0 keeps
+     * one); [AppBackupsSpec.defaultKeep] without a valid line or settings file.
+     */
+    fun of(conf: String?, spec: AppBackupsSpec): Int {
+        val value = conf?.let { ConfEditor.value(it, spec.keepKey) }?.trim()
+        return value?.takeIf { WHOLE_NUMBER.matches(it) }?.toInt()?.coerceAtLeast(1) ?: spec.defaultKeep
+    }
 }
 
 /**

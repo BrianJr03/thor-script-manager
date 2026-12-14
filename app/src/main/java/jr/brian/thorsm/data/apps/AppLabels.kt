@@ -12,6 +12,9 @@ import javax.inject.Singleton
 /** An app the script can watch: its package name and the name people know it by. */
 data class AppEntry(val packageName: String, val label: String)
 
+/** An app installed here: its [label] (null when it has no name of its own) and its [versionName], when it has one. */
+data class InstalledAppInfo(val label: String?, val versionName: String?)
+
 /**
  * Looks up app names. Every installed app is visible to ThorSM (QUERY_ALL_PACKAGES in the manifest, for the app backup
  * picker); one that still can't be seen keeps its package name as the label.
@@ -39,6 +42,20 @@ class AppLabels @Inject constructor(
                 AppEntry(pkg, pm.getApplicationLabel(info).toString().ifBlank { pkg })
             }
         }
+    }
+
+    /**
+     * The [packages] installed here (and visible to ThorSM), by package: each one's name (null when it has none of its
+     * own) and version name.
+     */
+    suspend fun installedApps(packages: Collection<String>): Map<String, InstalledAppInfo> = withContext(io) {
+        val pm = context.packageManager
+        packages.mapNotNull { pkg ->
+            runCatching { pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0)) }.getOrNull()?.let { info ->
+                val label = info.applicationInfo?.let { pm.getApplicationLabel(it).toString() }?.takeIf { it.isNotBlank() && it != pkg }
+                pkg to InstalledAppInfo(label, info.versionName?.takeIf { it.isNotBlank() })
+            }
+        }.toMap()
     }
 
     /** App names for the [packages] installed here (and visible to ThorSM). Others, and blank names, are left out. */

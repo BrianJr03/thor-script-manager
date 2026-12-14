@@ -62,6 +62,13 @@ object SaveScriptCommands {
      */
     val APP_BACKUP = ScriptCommandSpec("APP_BACKUP", "appbackup request", emptyList(), CommandKind.RESTORE)
 
+    /**
+     * Puts back the app backup named in savescript_app_request.txt (`APP` and `ID`): reinstalls its APKs (a downgrade
+     * is allowed), then its data, Android/data, obb and permissions, backing up an installed app first. In the
+     * background like [APP_BACKUP], following savescript_progress.txt. No launcher ships for it.
+     */
+    val APP_RESTORE = ScriptCommandSpec("APP_RESTORE", "apprestore request", emptyList(), CommandKind.RESTORE)
+
     /** [RESTORE] for [emulator]'s snapshot [snapshot]; null when either isn't a safe id (see [ScriptCommandSpec.withValues]). */
     fun restore(emulator: String, snapshot: String): ScriptCommandSpec? = RESTORE.withValues(listOf(emulator, snapshot))
     val AUTOSTART_ON = ScriptCommandSpec(
@@ -154,14 +161,17 @@ val SaveScriptProfile = ScriptProfile(
         steamCloudSkip = "skip",
         since = KeyedValue("savescript.conf.example", "PC_MAX_MB"),
     ),
-    // Whole app backups (save-script #88, #90): `applist`, then `appbackup request` in the background. Versions that have
-    // them have APP_KEEP in the example settings. GameHub Lite and GameNative keep game installs in their data, which a
-    // backup leaves out unless asked to keep them.
+    // Whole app backups (save-script #88, #90, #94): `applist`, then `appbackup request` or `apprestore request` in the
+    // background. Versions that have them have APP_KEEP (backups kept per app, 3 by default) in the example settings.
+    // GameHub Lite and GameNative keep game installs in their data, which a backup leaves out unless asked to keep them.
     appBackups = AppBackupsSpec(
         listCommandId = SaveScriptCommands.APP_LIST.id,
         backupCommandId = SaveScriptCommands.APP_BACKUP.id,
+        restoreCommandId = SaveScriptCommands.APP_RESTORE.id,
         requestFile = "savescript_app_request.txt",
         gameFilesApps = setOf("gamehub.lite", "app.gamenative"),
+        keepKey = "APP_KEEP",
+        defaultKeep = 3,
         since = KeyedValue("savescript.conf.example", "APP_KEEP"),
     ),
     // The long commands (save-script #97) write savescript_progress.txt through savescript_progress.sh; a version
@@ -172,6 +182,7 @@ val SaveScriptProfile = ScriptProfile(
         commandIds = setOf(
             SaveScriptCommands.BACKUP_NOW.id, SaveScriptCommands.RESTORE.id, SaveScriptCommands.MOVE.id,
             SaveScriptCommands.EXPORT.id, SaveScriptCommands.IMPORT.id, SaveScriptCommands.APP_BACKUP.id,
+            SaveScriptCommands.APP_RESTORE.id,
         ),
     ),
     reportFile = "savescript_report.txt",
@@ -196,7 +207,7 @@ val SaveScriptProfile = ScriptProfile(
         SaveScriptCommands.START, SaveScriptCommands.STOP, SaveScriptCommands.BACKUP_NOW, SaveScriptCommands.REPORT,
         SaveScriptCommands.LIST, SaveScriptCommands.GAMES, SaveScriptCommands.RESTORE, SaveScriptCommands.MOVE_PLAN,
         SaveScriptCommands.MOVE, SaveScriptCommands.EXPORT, SaveScriptCommands.IMPORT_PLAN, SaveScriptCommands.IMPORT,
-        SaveScriptCommands.APP_LIST, SaveScriptCommands.APP_BACKUP, SaveScriptCommands.AUTOSTART_ON,
-        SaveScriptCommands.AUTOSTART_OFF, SaveScriptCommands.UNINSTALL,
+        SaveScriptCommands.APP_LIST, SaveScriptCommands.APP_BACKUP, SaveScriptCommands.APP_RESTORE,
+        SaveScriptCommands.AUTOSTART_ON, SaveScriptCommands.AUTOSTART_OFF, SaveScriptCommands.UNINSTALL,
     ),
 )

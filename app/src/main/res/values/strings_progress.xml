@@ -35,6 +35,12 @@
     <string name="progress_phase_perms">Restoring permissions</string>
     <string name="progress_phase_finishing">Finishing up</string>
     <string name="progress_phase_other">Working</string>
+    <string name="progress_phase_app_check">Checking the backup</string>
+    <string name="progress_phase_app_copy">Copying the backup</string>
+    <string name="progress_phase_app_prebackup">Backing up the app first</string>
+    <string name="progress_phase_app_prebackup_inner">Backup first: %1$s</string>
+    <string name="progress_phase_app_data">Putting its data back</string>
+    <string name="progress_phase_app_ext">Putting back Android/data and obb</string>
 
     <!-- How far it is -->
     <string name="progress_part">Emulator %1$d of %2$d</string>
