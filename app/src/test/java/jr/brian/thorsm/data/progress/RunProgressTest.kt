@@ -152,6 +152,8 @@ class RunProgressTest {
         assertEquals(23751, instead.progress?.pid)
         assertTrue(instead.running)
         assertTrue(instead.resumed)
+        // It knows the run that was refused, so the screen that asked for it can say it didn't start.
+        assertEquals(run.copy(end = refused), instead.insteadOf)
         // Nothing else runs, it already ended, or the run wasn't refused: the end stands.
         assertNull(RunTracker.followInstead(run, refused, null))
         assertNull(RunTracker.followInstead(run, refused, live.copy(phase = "done", exit = 0)))

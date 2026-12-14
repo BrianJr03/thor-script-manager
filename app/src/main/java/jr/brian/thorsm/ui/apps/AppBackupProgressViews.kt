@@ -24,7 +24,7 @@ import jr.brian.thorsm.ui.tools.formatBytes
 /**
  * The backup running in the background, or how the last one ended: while it runs the app, the phase, a bar of how much
  * it read, the amount and the time left, and that it can't be stopped; once it ended, done or why not, with Dismiss.
- * [label] names the app (its package when the picker doesn't list it). [startError] is why the last one didn't start.
+ * [label] names the app (its package when the picker doesn't list it). [startError] says the last one didn't start, and why.
  */
 @Composable
 fun AppBackupStatusCard(
@@ -40,7 +40,7 @@ fun AppBackupStatusCard(
     ControlsCard(modifier.fillMaxWidth().testTag(AppBackupsTags.PROGRESS)) {
         val result = run?.appBackupResult
         when {
-            startError != null -> RunEndLine(stringResource(R.string.app_backups_start_failed, startError.resolve()), failed = true)
+            startError != null -> RunEndLine(startError.resolve(), failed = true)
             run != null && result == null -> RunProgressBody(run, runTitle(run.command, name), elapsedSeconds = null)
             result is AppBackupResult.Done -> RunEndLine(doneText(name, result), failed = false)
             result is AppBackupResult.Failed -> RunEndLine(stringResource(R.string.app_backups_failed, name, result.reason.resolve()), failed = true)
@@ -74,4 +74,10 @@ private fun AppBackupStatusDonePreview() {
 @Composable
 private fun AppBackupStatusFailedPreview() {
     PreviewSurface { AppBackupStatusCard(PreviewAppBackups.failed, "GameHub Lite", startError = null, onDismiss = {}) }
+}
+
+@ThemePreviews
+@Composable
+private fun AppBackupStatusRefusedPreview() {
+    PreviewSurface { AppBackupStatusCard(run = null, label = null, startError = UiText.Res(R.string.progress_end_refused), onDismiss = {}) }
 }

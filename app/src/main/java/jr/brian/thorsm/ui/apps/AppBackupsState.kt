@@ -71,7 +71,7 @@ data class AppBackupsUiState(
     /** The package of the focused row, for the bottom screen. */
     val focused: String? = null,
     val confirm: AppConfirm? = null,
-    /** Why the last backup didn't start. */
+    /** That the last backup didn't start, and why. */
     val startError: UiText? = null,
     /** The backup started last: running, or ended until dismissed. */
     val run: ProgressRun? = null,
