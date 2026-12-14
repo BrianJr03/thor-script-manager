@@ -312,6 +312,11 @@ how long they're kept, and restore. Commands:
   pre-restore snapshot and copies the snapshot back. With a SaveScript version newer than 0.1.7, a restore, a copy, an
   export or an import runs in the background and shows its progress on the bottom screen's progress card. On the Thor the
   bottom screen shows the focused snapshot.
+  With SaveScript 0.1.8 or newer, app backups are listed under Apps after the emulators (from the `APP` lines of
+  `list`), each app with its backups, newest first, including apps that aren't installed anymore. Restore asks first
+  (focus on Cancel), writes `savescript_app_request.txt` and runs `apprestore request` in the background: SaveScript
+  backs up the app as it is now, reinstalls the APK from the backup if needed (an older version is allowed) and puts its
+  data, Android/data, obb and permissions back.
 - **Copy save to…** (X on a GameHub Lite or GameNative snapshot) copies one game's save from that snapshot into
   another PC app, or another container of the same app. Pick the game, the app and the container (those that already
   have the game first, marked Has this game), then review: each file is New, Overwrite, Same or Target newer, with the
