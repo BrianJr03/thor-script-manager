@@ -9,6 +9,7 @@ import org.junit.Test
 class ProfileRegistryTest {
     private val aynramscript = AynRamScriptProfile
     private val pcSpec = requireNotNull(SaveScriptProfile.pcBackup)
+    private val appSpec = requireNotNull(SaveScriptProfile.appBackups)
 
     private fun problems(profile: ScriptProfile) = ProfileValidator.problems(profile)
 
@@ -64,6 +65,10 @@ class ProfileRegistryTest {
             aynramscript.copy(pcBackup = pcSpec.copy(sizeChoicesMb = listOf(0, 50))),
             aynramscript.copy(pcBackup = pcSpec.copy(defaultSizeMb = 75)),
             SaveScriptProfile.copy(config = null),
+            SaveScriptProfile.copy(appBackups = appSpec.copy(keepKey = "APP KEEP")),
+            SaveScriptProfile.copy(appBackups = appSpec.copy(keepChoices = listOf(0, 3))),
+            SaveScriptProfile.copy(appBackups = appSpec.copy(keepChoices = listOf(1, 5))),
+            SaveScriptProfile.copy(appBackups = appSpec.copy(defaultKeep = 0, keepChoices = listOf(0))),
         ).forEach { profile -> assertTrue(profile.toString(), problems(profile).isNotEmpty()) }
     }
 

@@ -172,6 +172,7 @@ val SaveScriptProfile = ScriptProfile(
         gameFilesApps = setOf("gamehub.lite", "app.gamenative"),
         keepKey = "APP_KEEP",
         defaultKeep = 3,
+        keepChoices = listOf(1, 2, 3, 5, 10),
         since = KeyedValue("savescript.conf.example", "APP_KEEP"),
     ),
     // The long commands (save-script #97) write savescript_progress.txt through savescript_progress.sh; a version

@@ -328,6 +328,21 @@
         <item quantity="one">%1$s · %2$d snapshot</item>
         <item quantity="other">%1$s · %2$d snapshots</item>
     </plurals>
+    <string name="backup_storage_total_all">%1$s in %2$s and %3$s</string>
+    <plurals name="backup_storage_snapshots">
+        <item quantity="one">%1$d snapshot</item>
+        <item quantity="other">%1$d snapshots</item>
+    </plurals>
+    <plurals name="backup_storage_app_backups">
+        <item quantity="one">%1$d app backup</item>
+        <item quantity="other">%1$d app backups</item>
+    </plurals>
+    <string name="backup_storage_emulators">Emulators</string>
+    <string name="backup_storage_apps">Apps</string>
+    <plurals name="backup_storage_app_row">
+        <item quantity="one">%1$s · %2$d backup</item>
+        <item quantity="other">%1$s · %2$d backups</item>
+    </plurals>
     <string name="session_chip">%1$s · v%2$s</string>
     <string name="summary_title">Session</string>
     <string name="summary_open">Still running</string>
@@ -568,6 +583,8 @@
     <string name="settings_pc_size_cap_body">Games whose saves are bigger than this are listed but not backed up.</string>
     <string name="settings_pc_size_value">%1$d MB</string>
     <string name="settings_pc_size_no_limit">No limit</string>
+    <string name="settings_app_keep">App backups to keep</string>
+    <string name="settings_app_keep_body">How many backups %1$s keeps of each app. Older ones are deleted after each new backup. Saved in the settings file of %2$s; applies to the next backup.</string>
     <string name="settings_pc_steam_cloud">Back up games with Steam Cloud</string>
     <string name="settings_pc_steam_cloud_body">Steam Cloud already keeps a copy of these saves. Off leaves them out of backups.</string>
     <string name="settings_start_without_menu_body">Start runs %1$s right away with the apps and autostart already saved, instead of opening its menu first. Only versions that support it (8.8 or later) skip the menu, and only when ThorSM starts them with root.</string>

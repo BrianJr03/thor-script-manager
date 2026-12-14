@@ -129,6 +129,38 @@ fun PcBackupCard(
     }
 }
 
+/**
+ * How many backups [scriptName] keeps of each app, as [option]'s version folder has it in its settings file. Older ones
+ * are deleted after each new backup. Only shown when that version has app backups ([ScriptOptions.appKeep]).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AppKeepCard(scriptName: String, option: AppKeepOption, onSet: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val colors = ThorSmTheme.colors
+    val spacing = ThorSmTheme.spacing
+    ControlsCard(modifier) {
+        Text(stringResource(R.string.settings_app_keep), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
+        Text(stringResource(R.string.settings_app_keep_body, scriptName, option.folder), style = ThorSmTheme.type.body, color = colors.textSecondary)
+        FlowRow(
+            Modifier.rightFocusTrap(),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
+        ) {
+            option.choices.forEach { count ->
+                ChoiceChip(count.toString(), option.count == count, { onSet(count) }, Modifier.testTag(SettingsTags.appKeep(count)))
+            }
+        }
+        option.error?.let { Text(it.resolve(), style = ThorSmTheme.type.body, color = colors.danger) }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun AppKeepCardPreview() {
+    val spec = requireNotNull(SaveScriptProfile.appBackups)
+    PreviewSurface { AppKeepCard(SaveScriptProfile.name, AppKeepOption.of("v0.1.8", spec.keepChoices, spec.defaultKeep), onSet = {}) }
+}
+
 @Composable
 private fun PcSettingLabel(title: String, body: String) {
     val colors = ThorSmTheme.colors
