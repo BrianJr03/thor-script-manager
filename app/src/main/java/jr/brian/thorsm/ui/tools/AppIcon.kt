@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -25,14 +26,17 @@ fun AppIcon(packageName: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val size = ThorSmTheme.spacing.appIcon
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    val key = "$packageName@$sizePx"
-    // Cached, so an icon seen before draws in the first frame instead of popping in when a section opens again.
-    val icon by produceState(iconCache[key], key) {
-        if (value != null) return@produceState
-        value = withContext(Dispatchers.IO) {
-            runCatching { context.packageManager.getApplicationIcon(packageName).toBitmap(sizePx, sizePx).asImageBitmap() }
-                .getOrNull()
-                ?.also { iconCache.put(key, it) }
+    val iconKey = "$packageName@$sizePx"
+    // Cached, so an icon seen before draws in the first frame instead of popping in when a section opens again. The
+    // state is made again per key: a changed app never keeps the previous app's icon.
+    val icon by key(iconKey) {
+        produceState(iconCache[iconKey]) {
+            if (value != null) return@produceState
+            value = withContext(Dispatchers.IO) {
+                runCatching { context.packageManager.getApplicationIcon(packageName).toBitmap(sizePx, sizePx).asImageBitmap() }
+                    .getOrNull()
+                    ?.also { iconCache.put(iconKey, it) }
+            }
         }
     }
     Box(modifier.size(size)) {

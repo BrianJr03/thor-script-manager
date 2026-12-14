@@ -216,12 +216,51 @@ class AppBackupsControllerTest {
         controller.onIntent(AppBackupsIntent.Open)
         assertNull(focus.panel.value)
         controller.onIntent(AppBackupsIntent.PaneShown(true))
-        assertEquals(AppBackupsPanelState(row = null, gameFiles = false), focus.panel.value)
+        // Nothing focused yet: the first row, by name.
+        assertEquals("a.unnamed.app", focus.panel.value?.row?.packageName)
+        assertFalse(focus.panel.value!!.gameFiles)
         controller.onIntent(AppBackupsIntent.Focus("gamehub.lite"))
         assertEquals("gamehub.lite", focus.panel.value?.row?.packageName)
         assertTrue(focus.panel.value!!.gameFiles)
         controller.onIntent(AppBackupsIntent.PaneShown(false))
         assertNull(focus.panel.value)
+    }
+
+    @Test
+    fun `a search that hides the focused app shows the first app found, and none when nothing is found`() =
+        withController { controller, _, focus ->
+            controller.onIntent(AppBackupsIntent.Open)
+            controller.onIntent(AppBackupsIntent.PaneShown(true))
+            controller.onIntent(AppBackupsIntent.Focus("gamehub.lite"))
+            controller.onIntent(AppBackupsIntent.Search("dolphin"))
+            assertEquals("org.dolphinemu.dolphinemu", controller.state.value.focusedRow?.packageName)
+            assertEquals("org.dolphinemu.dolphinemu", focus.panel.value?.row?.packageName)
+            controller.onIntent(AppBackupsIntent.Search("zzz"))
+            assertNull(focus.panel.value?.row)
+            // Clearing the search shows the focused app again.
+            controller.onIntent(AppBackupsIntent.Search(""))
+            assertEquals("gamehub.lite", focus.panel.value?.row?.packageName)
+        }
+
+    @Test
+    fun `a filter that hides the focused app shows the first app it lets through`() = withController { controller, _, _ ->
+        controller.onIntent(AppBackupsIntent.Open)
+        controller.onIntent(AppBackupsIntent.Focus("gamehub.lite"))
+        controller.onIntent(AppBackupsIntent.Filter(AppsFilter.NOT_BACKED_UP))
+        assertEquals("a.unnamed.app", controller.state.value.focusedRow?.packageName)
+        controller.onIntent(AppBackupsIntent.Filter(AppsFilter.BACKED_UP))
+        assertEquals("gamehub.lite", controller.state.value.focusedRow?.packageName)
+    }
+
+    @Test
+    fun `tapping an app to back it up shows that app on the bottom screen`() = withController { controller, _, focus ->
+        controller.onIntent(AppBackupsIntent.Open)
+        controller.onIntent(AppBackupsIntent.PaneShown(true))
+        controller.onIntent(AppBackupsIntent.Focus("gamehub.lite"))
+        // A touch tap asks for the backup without moving controller focus.
+        controller.onIntent(AppBackupsIntent.AskBackup("org.dolphinemu.dolphinemu"))
+        assertEquals("org.dolphinemu.dolphinemu", focus.panel.value?.row?.packageName)
+        assertEquals("org.dolphinemu.dolphinemu", controller.state.value.confirm?.row?.packageName)
     }
 
     @Test
