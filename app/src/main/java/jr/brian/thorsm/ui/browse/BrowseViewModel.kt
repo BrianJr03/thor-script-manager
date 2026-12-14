@@ -78,6 +78,7 @@ class BrowseViewModel @Inject constructor(
         // The bottom screen's line explanation belongs to the other script's file.
         activeStore.select(id).also { selected -> if (selected) codeFocus.focus(null) }
     }
+    private val cardOrder = BrowseCards.order(registry)
     private val snapshots = MutableStateFlow(registry.profiles.associate { it.id to repositories.repository(it.id).state.value })
     private val reads = mutableMapOf<String, Job>()
     private val starts = mutableMapOf<String, Job>()
@@ -104,12 +105,12 @@ class BrowseViewModel @Inject constructor(
         hiddenTags,
         navigator.state,
     ) { active, s, r, hidden, nav ->
-        BrowseUiState(BrowseCards.of(registry.profiles, active.id, s, r, hidden), nav)
+        BrowseUiState(BrowseCards.of(cardOrder, active.id, s, r, hidden), nav)
     }.stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
         BrowseUiState(
-            BrowseCards.of(registry.profiles, activeStore.activeId, snapshots.value, releasesNow()).map { it.copy(notRunningYet = null) },
+            BrowseCards.of(cardOrder, activeStore.activeId, snapshots.value, releasesNow()).map { it.copy(notRunningYet = null) },
             navigator.state.value,
         ),
     )
