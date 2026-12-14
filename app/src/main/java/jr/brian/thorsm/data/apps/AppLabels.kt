@@ -13,8 +13,8 @@ import javax.inject.Singleton
 data class AppEntry(val packageName: String, val label: String)
 
 /**
- * Looks up app names. Only apps with a launcher icon are visible to ThorSM (see `<queries>` in the manifest); others
- * keep their package name as the label.
+ * Looks up app names. Every installed app is visible to ThorSM (QUERY_ALL_PACKAGES in the manifest, for the app backup
+ * picker); one that still can't be seen keeps its package name as the label.
  */
 @Singleton
 class AppLabels @Inject constructor(

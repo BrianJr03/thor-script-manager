@@ -12,6 +12,11 @@
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
+    <!-- App names and icons in the app backup picker, which lists every app the user installed, not only those with a
+         launcher icon. ThorSM is sideloaded, not on Play. -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
 
     <!-- App names and icons for the watched-apps picker: apps with a launcher icon (games, emulators, frontends). -->
     <queries>

@@ -67,6 +67,8 @@ data class ScriptProfile(
     val notification: ConfSwitch? = null,
     /** The size cap and Steam Cloud choice for PC emulator save backups in [config]; null when the script has neither. */
     val pcBackup: PcBackupSpec? = null,
+    /** Backing up a whole app (SaveScript's `applist` and `appbackup request`); null when the script can't. */
+    val appBackups: AppBackupsSpec? = null,
     /**
      * The script's new-issue link for a device report (its issue template), which the Report card fills in from
      * [reportFile]; null when the script asks for none.
@@ -135,6 +137,13 @@ data class ScriptProfile(
 
     /** [spec]'s restore command, when this profile has it as a restore command. */
     fun restoreCommand(spec: SnapshotsSpec): ScriptCommandSpec? = command(spec.restoreCommandId)?.takeIf { it.kind == CommandKind.RESTORE }
+
+    /** [spec]'s app list command, when this profile has it as a list command with an output file. */
+    fun appListCommand(spec: AppBackupsSpec): ScriptCommandSpec? =
+        command(spec.listCommandId)?.takeIf { it.kind == CommandKind.LIST && it.outputFile != null }
+
+    /** [spec]'s backup command, when this profile has it as a restore command (it runs like one, in the background). */
+    fun appBackupCommand(spec: AppBackupsSpec): ScriptCommandSpec? = command(spec.backupCommandId)?.takeIf { it.kind == CommandKind.RESTORE }
 
     /** The toggle command that turns its setting [on] or off. */
     fun toggleCommand(on: Boolean): ScriptCommandSpec? =
@@ -243,6 +252,22 @@ data class SnapshotsSpec(
     val importRequestFile: String? = null,
     val importPlanCommandId: String? = null,
     val importCommandId: String? = null,
+)
+
+/**
+ * Whole app backups: the [listCommandId] list command writes the user apps to its output file, and the
+ * [backupCommandId] command backs up the app named in [requestFile], writing how far it is to [progressFile] while it
+ * runs (it can take minutes, so ThorSM starts it in the background and reads that file). The backups go to the
+ * snapshots folder. [gameFilesApps] are the apps whose data holds game installs a backup leaves out unless asked to
+ * keep them. Only versions whose [since] line exists know the commands.
+ */
+data class AppBackupsSpec(
+    val listCommandId: String,
+    val backupCommandId: String,
+    val requestFile: String,
+    val progressFile: String,
+    val gameFilesApps: Set<String>,
+    val since: KeyedValue,
 )
 
 /** A `KEY=value` line in one of the script's files, e.g. `VERSION=` in dropcache_body.sh. */

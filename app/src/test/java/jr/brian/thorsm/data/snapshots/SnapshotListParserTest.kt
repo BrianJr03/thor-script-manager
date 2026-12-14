@@ -1,5 +1,7 @@
 package jr.brian.thorsm.data.snapshots
 
+import jr.brian.thorsm.data.apps.AppBackup
+import jr.brian.thorsm.data.apps.AppFlag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -111,5 +113,31 @@ class SnapshotListParserTest {
         assertEquals(listOf("dolphin", "psp"), sorted.keys.toList())
         // The same time: the later id first.
         assertEquals(listOf("c", "b", "a"), sorted.getValue("dolphin").map { it.id })
+    }
+
+    @Test
+    fun `app backup lines are read apart from the snapshots, not skipped as junk`() {
+        val list = SnapshotListParser.parse(
+            """
+            SNAP dolphin 2026-12-09_222144 1796872904 28648292 186 2609b 0
+            APP gamehub.lite 2026-12-13_101500 1796990000 1300000000 5.1.2 split
+            APP gamehub.lite 2026-12-12_090000 1796900000 1200000000 5.1.1 -
+            APP org.ppsspp.ppsspp 2026-12-13_110000 0 5000 - debuggable,newflag
+            APP ../evil 2026-12-13_110000 0 5000 - -
+            APP a.b 2026-12-13_110000 0 5000 -
+            APP gamehub.lite 2026-12-13_101500 1796990000 1300000000 5.1.2 split
+            """.trimIndent(),
+        )
+        assertEquals(listOf("dolphin"), list.snapshots.map { it.emulator })
+        assertEquals(
+            listOf(
+                AppBackup("gamehub.lite", "2026-12-13_101500", 1_796_990_000, 1_300_000_000, "5.1.2", setOf(AppFlag.SPLIT)),
+                AppBackup("gamehub.lite", "2026-12-12_090000", 1_796_900_000, 1_200_000_000, "5.1.1"),
+                AppBackup("org.ppsspp.ppsspp", "2026-12-13_110000", 0, 5_000, null, setOf(AppFlag.DEBUGGABLE)),
+            ),
+            list.appBackups,
+        )
+        // A bad package, a short line and a second line for the same backup.
+        assertEquals(listOf(5, 6, 7), list.skipped.map { it.number })
     }
 }

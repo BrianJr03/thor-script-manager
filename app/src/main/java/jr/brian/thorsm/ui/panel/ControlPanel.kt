@@ -64,6 +64,8 @@ import jr.brian.thorsm.ui.ControlViewModel
 import jr.brian.thorsm.ui.PreviewData
 import jr.brian.thorsm.ui.active.autostartLabel
 import jr.brian.thorsm.ui.active.modeLabel
+import jr.brian.thorsm.ui.apps.AppBackupsPanel
+import jr.brian.thorsm.ui.apps.AppBackupsPanelViewModel
 import jr.brian.thorsm.ui.code.CodePanel
 import jr.brian.thorsm.ui.commandEstimateText
 import jr.brian.thorsm.ui.commandLabel
@@ -111,6 +113,10 @@ fun ControlPanelRoute(modifier: Modifier = Modifier, requestInitialFocus: Boolea
     val snapshots: SnapshotsPanelViewModel = hiltViewModel()
     val snapshotsPanel by snapshots.panel.collectAsStateWithLifecycle()
     val shownSnapshots = snapshotsPanel
+    // While the app backup picker is open on the top screen, the bottom screen shows the focused app.
+    val appBackups: AppBackupsPanelViewModel = hiltViewModel()
+    val appBackupsPanel by appBackups.panel.collectAsStateWithLifecycle()
+    val shownAppBackups = appBackupsPanel
     // While the top screen's Code section is open, the bottom screen explains its focused line.
     if (state.codeOpen && !inline) {
         CodePanel(state.codeFocus, modifier.background(ThorSmTheme.colors.bg))
@@ -118,6 +124,8 @@ fun ControlPanelRoute(modifier: Modifier = Modifier, requestInitialFocus: Boolea
         GamesPanel(shownGames, modifier.background(ThorSmTheme.colors.bg))
     } else if (shownSnapshots != null && !inline) {
         SnapshotsPanel(shownSnapshots, modifier.background(ThorSmTheme.colors.bg))
+    } else if (shownAppBackups != null && !inline) {
+        AppBackupsPanel(shownAppBackups, modifier.background(ThorSmTheme.colors.bg))
     } else {
         ControlPanel(
             state, vm::onIntent, scripts, switcher::onIntent, modifier, requestInitialFocus,

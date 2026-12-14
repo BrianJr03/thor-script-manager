@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Whole app backups (SaveScript): the card in Active and Tools, the app picker, the confirmation, the running backup and the bottom screen's details. -->
+<resources>
+    <!-- The card -->
+    <string name="app_backups_title">App backups</string>
+    <string name="app_backups_card_body">Back up a whole app you installed with %1$s: its APK, its data, and its Android/data and obb folders.</string>
+    <string name="app_backups_private_note">App backups hold the app\'s private data, including sign-ins. Keep the backup folder somewhere safe.</string>
+    <string name="app_backups_open">Back up an app</string>
+    <string name="app_backups_card_not_listed">Open it to list the apps you installed.</string>
+    <string name="app_backups_card_none">No app backups yet.</string>
+    <plurals name="app_backups_card_summary">
+        <item quantity="one">%1$d app backed up.</item>
+        <item quantity="other">%1$d apps backed up.</item>
+    </plurals>
+    <string name="app_backups_needs_update">This needs a newer %1$s. Update it in Browse.</string>
+
+    <!-- The picker -->
+    <string name="app_backups_subtitle">The apps you installed, from %1$s</string>
+    <string name="app_backups_filter_all">All (%1$d)</string>
+    <string name="app_backups_filter_backed_up">Backed up (%1$d)</string>
+    <string name="app_backups_filter_not_backed_up">Not backed up (%1$d)</string>
+    <string name="app_backups_search">Search apps</string>
+    <string name="app_backups_search_placeholder">Name or package</string>
+    <string name="app_backups_loading">Listing your apps…</string>
+    <string name="app_backups_no_list">No app list yet. Press Refresh to make one.</string>
+    <string name="app_backups_empty">No apps you installed were found.</string>
+    <string name="app_backups_no_match">No app matches.</string>
+    <string name="app_backups_row_last">Last backup %1$s</string>
+    <string name="app_backups_row_never">Never backed up</string>
+    <string name="app_backups_row_details">%1$s · %2$s</string>
+    <string name="app_backups_block_thorsm">ThorSM can\'t back itself up</string>
+    <string name="app_backups_block_shared">Shares its data with other apps, so it can\'t be backed up on its own</string>
+    <string name="app_backups_row_can_back_up">Can be backed up</string>
+    <string name="hint_back_up">Back up</string>
+    <string name="hint_jump_apps">Jump 20 apps</string>
+
+    <!-- The confirmation -->
+    <string name="app_backups_confirm_title">Back up %1$s?</string>
+    <string name="app_backups_confirm_body">%1$s closes %2$s, then saves its APK, its data, and its Android/data and obb folders. About %3$s, maybe more.</string>
+    <string name="app_backups_confirm">Back up</string>
+    <string name="app_backups_skip_games">Skip game installs</string>
+    <string name="app_backups_skip_games_note">Leaves out the Steam and Windows games installed inside the app. Saves and settings are kept.</string>
+    <string name="app_backups_free">%1$s free where backups go.</string>
+    <string name="app_backups_low_space">There may not be enough free space: about %1$s needed, %2$s free. %3$s checks again before it starts.</string>
+
+    <!-- The running backup -->
+    <string name="app_backups_running_title">Backing up %1$s</string>
+    <string name="app_backups_phase_stop">Closing the app and measuring its files</string>
+    <string name="app_backups_phase_apk">Copying the APK</string>
+    <string name="app_backups_phase_data">Saving its data</string>
+    <string name="app_backups_phase_ext">Saving Android/data and obb</string>
+    <string name="app_backups_phase_finish">Finishing</string>
+    <string name="app_backups_phase_other">Working</string>
+    <string name="app_backups_progress_amount">%1$s of %2$s</string>
+    <string name="app_backups_time_left">About %1$s left</string>
+    <string name="app_backups_no_cancel">A backup can\'t be stopped once it starts. You can leave this screen: it carries on.</string>
+    <string name="app_backups_done">%1$s is backed up.</string>
+    <string name="app_backups_done_size">%1$s is backed up (%2$s).</string>
+    <string name="app_backups_failed">%1$s wasn\'t backed up: %2$s</string>
+    <string name="app_backups_start_failed">The backup didn\'t start: %1$s</string>
+    <string name="app_backups_card_running">Backing up %1$s: %2$d%%</string>
+
+    <!-- Errors -->
+    <string name="app_backups_needs_root">Listing and backing up apps needs the Thor\'s root shell.</string>
+    <string name="app_backups_list_missing">%1$s wasn\'t written. Is this %2$s version up to date?</string>
+    <string name="app_backups_invalid">That isn\'t an app SaveScript can back up.</string>
+    <string name="app_backups_no_answer">SaveScript stopped answering, so the backup may have stopped.</string>
+
+    <!-- The bottom screen -->
+    <string name="app_backups_panel_pick">Move to an app to see its details.</string>
+    <string name="app_backups_panel_hint">Press A to back it up.</string>
+    <string name="app_backups_panel_games">Game installs inside this app are left out by default. Uncheck Skip game installs in the confirmation to keep them.</string>
+    <string name="app_backups_detail_package">Package</string>
+    <string name="app_backups_detail_version">Version</string>
+    <string name="app_backups_detail_installer">Installed by</string>
+    <string name="app_backups_detail_apk">APK</string>
+    <string name="app_backups_detail_data">Data</string>
+    <string name="app_backups_detail_cache">Cache (left out)</string>
+    <string name="app_backups_detail_total">Total</string>
+    <string name="app_backups_detail_last">Last backup</string>
+    <string name="app_backups_detail_never">Never</string>
+    <string name="app_backups_detail_ext_note">Android/data and obb are measured when the backup starts.</string>
+    <string name="app_backups_installer_none">By hand</string>
+</resources>

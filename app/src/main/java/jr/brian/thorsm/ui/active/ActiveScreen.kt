@@ -35,6 +35,10 @@ import jr.brian.thorsm.ui.ControlUiState
 import jr.brian.thorsm.ui.commandEstimateText
 import jr.brian.thorsm.ui.OutcomeBanner
 import jr.brian.thorsm.ui.PreviewData
+import jr.brian.thorsm.ui.apps.AppBackupsCard
+import jr.brian.thorsm.ui.apps.AppBackupsIntent
+import jr.brian.thorsm.ui.apps.AppBackupsPane
+import jr.brian.thorsm.ui.apps.AppBackupsUiState
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.ControlsCard
 import jr.brian.thorsm.ui.components.InfoCard
@@ -68,9 +72,9 @@ import java.time.LocalDateTime
 
 /**
  * Which version is active, which ran last, whether it runs, and the controls for it. The watched apps come first,
- * then the controls, then the watched emulators and the snapshots (longer cards, so they don't push the controls
- * down). A picker or the snapshot browser replaces the pane, and closing it puts focus back on the button that opened
- * it.
+ * then the controls, then the watched emulators, the snapshots and the app backups (longer cards, so they don't push
+ * the controls down). A picker, the snapshot browser or the app backup picker replaces the pane, and closing it puts
+ * focus back on the button that opened it.
  */
 @Composable
 fun ActiveScreen(
@@ -83,12 +87,15 @@ fun ActiveScreen(
     modifier: Modifier = Modifier,
     snapshots: SnapshotsUiState = SnapshotsUiState(),
     onSnapshotsIntent: (SnapshotsIntent) -> Unit = {},
+    appBackups: AppBackupsUiState = AppBackupsUiState(),
+    onAppBackupsIntent: (AppBackupsIntent) -> Unit = {},
 ) {
     val snapshot = state.snapshot
     val capabilities = snapshot.profile.capabilities
     val appsButton = remember { FocusRequester() }
     val emulatorsButton = remember { FocusRequester() }
     val snapshotsButton = remember { FocusRequester() }
+    val appBackupsButton = remember { FocusRequester() }
     var returnFocus by remember { mutableStateOf<FocusRequester?>(null) }
     val appsPicker = tools.local.apps
     val emulatorsPicker = tools.local.emulators
@@ -101,6 +108,12 @@ fun ActiveScreen(
     if (snapshots.open) {
         returnFocus = snapshotsButton
         SnapshotsPane(snapshots, snapshot.profile.name, onSnapshotsIntent, onLeaveLeft, modifier)
+        CommandDialogs(state, onIntent)
+        return
+    }
+    if (appBackups.open) {
+        returnFocus = appBackupsButton
+        AppBackupsPane(appBackups, snapshot.profile.name, onAppBackupsIntent, onLeaveLeft, modifier)
         CommandDialogs(state, onIntent)
         return
     }
@@ -162,6 +175,12 @@ fun ActiveScreen(
                     SnapshotsCard(
                         snapshots, snapshot.profile.name, enabled = snapshot.busy == null,
                         onOpen = { onSnapshotsIntent(SnapshotsIntent.Open) }, openButton = snapshotsButton,
+                    )
+                }
+                if (appBackups.available) {
+                    AppBackupsCard(
+                        appBackups, snapshot.profile.name, enabled = snapshot.busy == null,
+                        onOpen = { onAppBackupsIntent(AppBackupsIntent.Open) }, openButton = appBackupsButton,
                     )
                 }
             }

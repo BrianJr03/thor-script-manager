@@ -1,6 +1,7 @@
 package jr.brian.thorsm.data.profile
 
 import jr.brian.thorsm.data.github.ReleaseJsonParser
+import jr.brian.thorsm.data.integrity.FolderHashes
 import jr.brian.thorsm.data.script.ScriptPackage
 import jr.brian.thorsm.data.script.SinglePackage
 import jr.brian.thorsm.data.script.StatusFile
@@ -32,7 +33,7 @@ class SaveScriptProfileTest {
         assertEquals(
             ProfileCapabilities(
                 watchedApps = false, watchedEmulators = true, games = true, liveMemory = false, modes = false,
-                performanceLog = false, processStats = true, report = true, snapshots = true, uninstall = true,
+                performanceLog = false, processStats = true, report = true, snapshots = true, uninstall = true, appBackups = true,
             ),
             profile.capabilities,
         )
@@ -51,7 +52,7 @@ class SaveScriptProfileTest {
         assertEquals(
             listOf(
                 "START", "STOP", "BACKUP_NOW", "REPORT", "LIST", "GAMES", "RESTORE", "MOVE_PLAN", "MOVE", "EXPORT", "IMPORT_PLAN", "IMPORT",
-                "AUTOSTART_ON", "AUTOSTART_OFF", "UNINSTALL",
+                "APP_LIST", "APP_BACKUP", "AUTOSTART_ON", "AUTOSTART_OFF", "UNINSTALL",
             ),
             profile.commands.map { it.id },
         )
@@ -140,5 +141,23 @@ class SaveScriptProfileTest {
         assertTrue(ProfileValidator.problems(profile.copy(assetPattern = "SaveScript-{variant}.zip")).isNotEmpty())
         assertTrue(ProfileValidator.problems(profile.copy(assetPattern = "Save Script.zip")).isNotEmpty())
         assertTrue(ProfileValidator.problems(AynRamScriptProfile.copy(assetPattern = "AynRamScript.zip")).isNotEmpty())
+    }
+
+    @Test
+    fun `app backups read a request file and write files the folder check leaves out`() {
+        val apps = requireNotNull(profile.appBackups)
+        assertSame(SaveScriptCommands.APP_LIST, profile.appListCommand(apps))
+        assertSame(SaveScriptCommands.APP_BACKUP, profile.appBackupCommand(apps))
+        assertEquals(KeyedValue("savescript.conf.example", "APP_KEEP"), apps.since)
+        assertEquals(setOf("gamehub.lite", "app.gamenative"), apps.gameFilesApps)
+        val excluded = FolderHashes.excludedNames(profile)
+        listOf(
+            "savescript_app_request.txt", "savescript_apps.txt", "savescript_apps.txt.tmp", "savescript_progress.txt",
+            "savescript_progress.txt.tmp",
+        ).forEach { assertTrue(it, it in excluded) }
+        // Without the snapshots it backs up next to, or with a request file that isn't a user file, it isn't valid.
+        assertTrue(ProfileValidator.problems(profile.copy(snapshots = null)).isNotEmpty())
+        assertTrue(ProfileValidator.problems(profile.copy(userFiles = profile.userFiles - apps.requestFile)).isNotEmpty())
+        assertFalse(AynRamScriptProfile.capabilities.appBackups)
     }
 }

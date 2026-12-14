@@ -155,7 +155,10 @@ class VersionFolders(
     suspend fun scriptVersion(folder: String): String? = withContext(io) { valueOf(folder(folder), runtime.version) }
 
     /** [folder]'s version knows [switch]: the file its `since` line belongs in has that line. */
-    suspend fun knows(folder: String, switch: ConfSwitch): Boolean = withContext(io) { valueOf(folder(folder), switch.since) != null }
+    suspend fun knows(folder: String, switch: ConfSwitch): Boolean = knows(folder, switch.since)
+
+    /** [folder]'s copy of [value]'s file has its line: how a feature tells versions that have it from older ones. */
+    suspend fun knows(folder: String, value: KeyedValue): Boolean = withContext(io) { valueOf(folder(folder), value) != null }
 
     /** [switch] in [folder]'s settings file: on unless the file turns it off ([ConfEditor.isOn]). */
     suspend fun switchOn(folder: String, switch: ConfSwitch): Boolean =

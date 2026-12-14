@@ -60,12 +60,12 @@ content pane. The rail only shows the sections the active script can use.
 
 | Section | What it does |
 |---|---|
-| Active | The active script's controls (AynRamScript: Start, Stop, Autostart on/off; SaveScript: Start, Stop, Back up, Autostart on/off), then the active version, the one that ran last, running state, process and autostart. For AynRamScript also the watched apps (Choose apps), the mode (plus/basic) and a live memory strip; for SaveScript the watched emulators (Choose emulators, and each one's games) and Snapshots (browse, restore, export and import). |
+| Active | The active script's controls (AynRamScript: Start, Stop, Autostart on/off; SaveScript: Start, Stop, Back up, Autostart on/off), then the active version, the one that ran last, running state, process and autostart. For AynRamScript also the watched apps (Choose apps), the mode (plus/basic) and a live memory strip; for SaveScript the watched emulators (Choose emulators, and each one's games), Snapshots (browse, restore, export and import) and App backups (back up a whole app). |
 | Browse | Every script ThorSM supports (AynRamScript, SaveScript): what it does, its repo, the latest release, what's installed, whether an update is out and whether it runs. A opens its page: installed version folders and the GitHub releases with date and notes. A on a release shows its full notes (they scroll with touch or the right stick) and installs it with the package you pick. Install a release and package, start a version, delete a folder, or Make active. Opening a page doesn't switch scripts. |
 | Code | Any installed version's scripts, a line at a time: the launcher, the control script, the files the running copy is made from, and the settings example. The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
 | Performance | For AynRamScript, its log split into sessions. Charts over time for free memory, file cache, memory pressure and free memory outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. For every script, its own CPU and memory, live, over the last 5 minutes (a SaveScript backup shows as a spike). Read with root only while Performance is on screen. For SaveScript, the space its backups take: the total and a bar per emulator with its snapshot count, largest first. |
 | Settings | Package to install by default (for scripts with packages), Start mode (Plus or Basic, for scripts with modes), Start without the menu and Notification (AynRamScript 8.8 or later), PC save backups (size limit per game and Steam Cloud games, SaveScript versions that have them), live memory refresh rate, second display on/off, new release notifications for the active script, root and storage status, install folder, app updates, Replay tour. |
-| Tools | The watched-apps picker (AynRamScript), the watched-emulators and games pickers and Snapshots (SaveScript) and Report: runs the script's report, shows it, Share, and for AynRamScript, Send device report (opens the script's Device report issue on GitHub, filled in; the full report is also copied for you to paste if needed). |
+| Tools | The watched-apps picker (AynRamScript), the watched-emulators and games pickers, Snapshots and App backups (SaveScript) and Report: runs the script's report, shows it, Share, and for AynRamScript, Send device report (opens the script's Device report issue on GitHub, filled in; the full report is also copied for you to paste if needed). |
 | Uninstall | What uninstalling the active script does, and the button for it (after a confirmation). Version folders stay. |
 
 **Bottom screen** (the first non-zero display): a compact control panel for the active script, with its running
@@ -316,6 +316,15 @@ how long they're kept, and restore. Commands:
   the app it goes to and, for Eden, the profile; Import then adds it to the list as Imported. Nothing is restored
   until you restore it. ThorSM writes `savescript_export_request.txt` or `savescript_import_request.txt`, runs
   `export request`, `import request plan` and `import request` (root), and reads `savescript_transfer.txt` as data.
+- **App backups** (Back up an app, in Active or Tools; SaveScript versions that have `APP_KEEP` in `savescript.conf.example`; an older one shows "This needs a newer SaveScript. Update it in Browse." on the card) backs up a whole app
+  you installed: its APKs, its private data and its `Android/data` and `obb` folders, to `_apps` in the snapshots
+  folder. These backups hold the app's private data, sign-ins included. The picker lists every user app (ThorSM
+  runs `applist` with root and reads `savescript_apps.txt`) with its name, icon, size and last backup; filters,
+  search and L2/R2 work as in the games picker, and ThorSM itself and apps that share their user id are listed but
+  can't be picked. The confirmation (focus starts on Cancel) gives the size and the free space, and for GameHub Lite
+  and GameNative, Skip game installs (on by default). The backup runs in the background (`appbackup request`,
+  reading `savescript_app_request.txt`) while ThorSM follows `savescript_progress.txt`: phase, amount and time
+  left. It can't be stopped once started. On the Thor the bottom screen shows the focused app's size per part.
 
 Its settings live in `savescript.conf` in the version folder; without one, the values in `savescript.conf.example`
 apply. The first save in Watched emulators creates `savescript.conf` as a copy of the example, comments and all, with
@@ -339,6 +348,7 @@ way.
 | `MANAGE_EXTERNAL_STORAGE` (all files access) | Install each script into its folder in Download (where Run script as Root can pick the files) and read the status and report files there. Requested on first run. With the root shell, "Grant with root" sets the appop in both package and uid mode, like the Settings toggle (MediaProvider checks the package mode). |
 | `INTERNET` | The GitHub releases API (public, no auth, 60 requests an hour) and the release zips, for each script and for ThorSM itself. |
 | `POST_NOTIFICATIONS` | Only when New script releases is turned on in Settings, which is set per script: a notification when a new release of that script is out. ThorSM checks GitHub every 6 hours in the background (WorkManager, only with a network), and tapping the notification opens that script's page in Browse. |
+| `QUERY_ALL_PACKAGES` | Names and icons in the app backup picker, which lists every app you installed, not only those with a launcher icon. ThorSM is sideloaded, not on Play. |
 
 ## Build
 

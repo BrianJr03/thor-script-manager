@@ -5,6 +5,7 @@ import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ScriptRepository
+import jr.brian.thorsm.data.apps.AppBackup
 import jr.brian.thorsm.data.games.GamesRepository
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
@@ -23,6 +24,8 @@ data class SnapshotsData(
     val snapshots: List<Snapshot> = emptyList(),
     /** Game names by emulator and key, from the games list; a key without one shows as itself. */
     val gameNames: Map<String, Map<String, String>> = emptyMap(),
+    /** The whole app backups in the list, in its order (SaveScript with app backups). */
+    val appBackups: List<AppBackup> = emptyList(),
 )
 
 /** A copy's dry run or run: SaveScript's answer for the request, or why there's none. */
@@ -79,7 +82,7 @@ class SnapshotsRepository(
                 withMeta(snapshot, meta)
             }
         }
-        return SnapshotsData(listed = true, snapshots = snapshots, gameNames = gameNames(folder))
+        return SnapshotsData(listed = true, snapshots = snapshots, gameNames = gameNames(folder), appBackups = list.appBackups)
     }
 
     /**
