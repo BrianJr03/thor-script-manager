@@ -192,6 +192,8 @@ class AppBackupsController(
         val now = current()
         val folder = now.folder ?: return
         val row = now.apps.firstOrNull { it.packageName == packageName } ?: return
+        // A touch tap opens the prompt without moving focus: the bottom screen shows the app asked for.
+        picker.update { it.copy(focused = packageName) }
         if (!now.canStart || !row.app.canBackUp) return
         val gameFiles = if (packageName in source.gameFilesApps) true else null
         picker.update { it.copy(confirm = AppConfirm(row, skipGameFiles = gameFiles), startError = null) }

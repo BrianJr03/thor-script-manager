@@ -94,8 +94,15 @@ data class AppBackupsUiState(
 
     fun count(filter: AppsFilter): Int = apps.count { it.passes(filter) }
 
-    /** The focused app, or null. */
-    val focusedRow: AppRow? get() = apps.firstOrNull { it.packageName == focused }
+    /**
+     * The focused app among the [visible] ones. When the filter or search hides it, or nothing was focused yet, the
+     * first visible app; null when none is visible.
+     */
+    val focusedRow: AppRow?
+        get() {
+            val shown = visible
+            return shown.firstOrNull { it.packageName == focused } ?: shown.firstOrNull()
+        }
 
     /** The app of the run, as the picker names it. */
     val runRow: AppRow? get() = run?.let { r -> apps.firstOrNull { it.packageName == r.packageName } }
