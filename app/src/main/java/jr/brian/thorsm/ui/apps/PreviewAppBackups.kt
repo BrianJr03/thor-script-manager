@@ -2,17 +2,18 @@ package jr.brian.thorsm.ui.apps
 
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.apps.AppBackup
-import jr.brian.thorsm.data.apps.AppBackupPhase
-import jr.brian.thorsm.data.apps.AppBackupProgress
-import jr.brian.thorsm.data.apps.AppBackupResult
-import jr.brian.thorsm.data.apps.AppBackupRun
 import jr.brian.thorsm.data.apps.AppFlag
 import jr.brian.thorsm.data.apps.InstalledApp
+import jr.brian.thorsm.data.progress.ProgressRun
+import jr.brian.thorsm.data.progress.RunCommand
+import jr.brian.thorsm.data.progress.RunEnd
+import jr.brian.thorsm.data.progress.RunProgress
 
 /** Previews only: a few listed apps and backups at each stage. */
 internal object PreviewAppBackups {
     private const val MB = 1024L * 1024L
     private const val NOW = 1_796_872_904L
+    private const val PID = 4242
 
     private val gameHub = InstalledApp(
         "gamehub.lite", 10_231, 52, "5.1.2", "com.android.vending", 182 * MB, 19_400 * MB, 310 * MB, setOf(AppFlag.SPLIT),
@@ -28,15 +29,18 @@ internal object PreviewAppBackups {
 
     val gameHubRow: AppRow get() = rows[1]
 
-    val running = AppBackupRun(
-        "v0.1.8", "gamehub.lite", NOW,
-        progress = AppBackupProgress(NOW + 60, "0.1.8", "gamehub.lite", "2026-12-13_101500", AppBackupPhase.DATA, 640 * MB, 1_900 * MB),
-        first = AppBackupProgress(NOW + 10, "0.1.8", "gamehub.lite", "2026-12-13_101500", AppBackupPhase.APK, 40 * MB, 1_900 * MB),
+    val running = ProgressRun(
+        "v0.1.8", RunCommand.APP_BACKUP, "gamehub.lite", NOW,
+        progress = progress("data", 640 * MB, NOW + 60),
+        first = progress("apk", 40 * MB, NOW + 10),
     )
 
-    val done = running.copy(result = AppBackupResult.Done("2026-12-13_101500", 1_240 * MB))
+    val done = running.copy(end = RunEnd.Done("appbackup: gamehub.lite backed up (2026-12-13_101500, ${1_240 * MB} bytes)"))
 
-    val failed = running.copy(result = AppBackupResult.Failed(UiText.Raw("not enough free space in /sdcard/SaveBackups")))
+    val failed = running.copy(end = RunEnd.Failed(UiText.Raw("not enough free space in /sdcard/SaveBackups")))
+
+    private fun progress(phase: String, done: Long, time: Long) =
+        RunProgress(time, "0.1.8", PID, RunCommand.APP_BACKUP, "gamehub.lite", "2026-12-13_101500", phase, done, 1_900 * MB)
 
     fun state(open: Boolean = true) = AppBackupsUiState(
         available = true,

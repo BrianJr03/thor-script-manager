@@ -5,17 +5,17 @@ import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.Busy
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.apps.AppBackup
-import jr.brian.thorsm.data.apps.AppBackupPhase
-import jr.brian.thorsm.data.apps.AppBackupProgress
 import jr.brian.thorsm.data.apps.AppBackupRequest
-import jr.brian.thorsm.data.apps.AppBackupResult
-import jr.brian.thorsm.data.apps.AppBackupRun
 import jr.brian.thorsm.data.apps.AppFlag
 import jr.brian.thorsm.data.apps.AppList
 import jr.brian.thorsm.data.apps.AppsRead
 import jr.brian.thorsm.data.apps.InstalledApp
 import jr.brian.thorsm.data.profile.SaveScriptCommands
 import jr.brian.thorsm.data.profile.SaveScriptProfile
+import jr.brian.thorsm.data.progress.ProgressRun
+import jr.brian.thorsm.data.progress.RunCommand
+import jr.brian.thorsm.data.progress.RunEnd
+import jr.brian.thorsm.data.progress.RunProgress
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -140,12 +140,16 @@ class AppBackupsControllerTest {
         controller.onIntent(AppBackupsIntent.Open)
         controller.onIntent(AppBackupsIntent.AskBackup("jr.brian.thorsm"))
         assertNull(controller.state.value.confirm)
-        source.run.value = AppBackupRun("v0.1.8", "org.dolphinemu.dolphinemu", 1)
+        source.run.value = ProgressRun("v0.1.8", RunCommand.APP_BACKUP, "org.dolphinemu.dolphinemu", 1)
         assertTrue(controller.state.value.running)
         controller.onIntent(AppBackupsIntent.AskBackup("gamehub.lite"))
         assertNull(controller.state.value.confirm)
         source.run.value = null
         source.scripts.update { it.copy(busy = Busy("v0.1.8", SaveScriptCommands.BACKUP_NOW)) }
+        controller.onIntent(AppBackupsIntent.AskBackup("gamehub.lite"))
+        assertNull(controller.state.value.confirm)
+        // Another long run (a restore in the background) blocks it too.
+        source.scripts.update { it.copy(busy = null, longRun = true) }
         controller.onIntent(AppBackupsIntent.AskBackup("gamehub.lite"))
         assertNull(controller.state.value.confirm)
     }
@@ -156,8 +160,36 @@ class AppBackupsControllerTest {
         controller.onIntent(AppBackupsIntent.Open)
         controller.onIntent(AppBackupsIntent.AskBackup("org.dolphinemu.dolphinemu"))
         controller.onIntent(AppBackupsIntent.ConfirmBackup)
-        assertEquals(UiText.Res(R.string.app_backups_needs_root), controller.state.value.startError)
+        assertEquals(UiText.Res(R.string.app_backups_start_failed, listOf(UiText.Res(R.string.app_backups_needs_root))), controller.state.value.startError)
         controller.onIntent(AppBackupsIntent.DismissResult)
+        assertNull(controller.state.value.startError)
+    }
+
+    @Test
+    fun `a backup refused while a run started elsewhere holds the lock says it didn't start`() = withController { controller, source, _ ->
+        controller.onIntent(AppBackupsIntent.Open)
+        controller.onIntent(AppBackupsIntent.AskBackup("org.dolphinemu.dolphinemu"))
+        controller.onIntent(AppBackupsIntent.ConfirmBackup)
+        val mine = ProgressRun("v0.1.8", RunCommand.APP_BACKUP, "org.dolphinemu.dolphinemu", 100)
+        source.run.value = mine
+        assertNull(controller.state.value.startError)
+        // SaveScript refused it, and the watcher's backup that held the lock is followed instead.
+        val refused = mine.copy(end = RunEnd.Refused(UiText.Raw("appbackup: another snapshot is in progress")))
+        source.run.value = ProgressRun("v0.1.8", RunCommand.NOW, null, 98, resumed = true, insteadOf = refused)
+        assertEquals(UiText.Res(R.string.progress_end_refused), controller.state.value.startError)
+        assertNull(controller.state.value.run)
+        controller.onIntent(AppBackupsIntent.DismissResult)
+        assertNull(controller.state.value.startError)
+        // The followed run ending doesn't bring it back.
+        source.run.value = source.run.value?.copy(end = RunEnd.Done("now: 1 backed up"))
+        assertNull(controller.state.value.startError)
+    }
+
+    @Test
+    fun `a refusal of a backup this picker didn't ask for says nothing`() = withController { controller, source, _ ->
+        controller.onIntent(AppBackupsIntent.Open)
+        val other = ProgressRun("v0.1.8", RunCommand.APP_BACKUP, "gamehub.lite", 100, end = RunEnd.Refused(UiText.Raw("busy")))
+        source.run.value = ProgressRun("v0.1.8", RunCommand.NOW, null, 98, resumed = true, insteadOf = other)
         assertNull(controller.state.value.startError)
     }
 
@@ -166,14 +198,16 @@ class AppBackupsControllerTest {
         source.backups = listOf(oldBackup)
         source.scripts.update { it.copy(active = it.active.copy(activeFolder = "v0.1.9")) }
         assertEquals(oldBackup, controller.state.value.apps.first { it.packageName == "gamehub.lite" }.lastBackup)
-        val progress = AppBackupProgress(2, "0.1.8", "gamehub.lite", newBackup.id, AppBackupPhase.DATA, 5, 10)
-        source.run.value = AppBackupRun("v0.1.9", "gamehub.lite", 1, progress)
+        val progress = RunProgress(2, "0.1.8", 4242, RunCommand.APP_BACKUP, "gamehub.lite", newBackup.id, "data", 5, 10)
+        source.run.value = ProgressRun("v0.1.9", RunCommand.APP_BACKUP, "gamehub.lite", 1).withProgress(progress)
         assertEquals("GameHub Lite", controller.state.value.runRow?.label)
         source.backups = listOf(oldBackup, newBackup)
-        source.run.value = source.run.value?.copy(result = AppBackupResult.Done(newBackup.id, 1_300))
+        source.run.value = source.run.value?.copy(end = RunEnd.Done("appbackup: gamehub.lite backed up (${newBackup.id}, 1300 bytes)"))
         assertEquals(newBackup, controller.state.value.apps.first { it.packageName == "gamehub.lite" }.lastBackup)
-        // Another version's run doesn't show.
-        source.run.value = AppBackupRun("v0.1.7", "gamehub.lite", 1)
+        // Another version's run, or another command's, doesn't show.
+        source.run.value = ProgressRun("v0.1.7", RunCommand.APP_BACKUP, "gamehub.lite", 1)
+        assertNull(controller.state.value.run)
+        source.run.value = ProgressRun("v0.1.9", RunCommand.RESTORE, "dolphin", 1)
         assertNull(controller.state.value.run)
     }
 
@@ -188,8 +222,6 @@ class AppBackupsControllerTest {
         controller.onIntent(AppBackupsIntent.Focus("gamehub.lite"))
         assertEquals("gamehub.lite", focus.panel.value?.row?.packageName)
         assertTrue(focus.panel.value!!.gameFiles)
-        source.run.value = AppBackupRun("v0.1.8", "org.dolphinemu.dolphinemu", 1)
-        assertEquals("Dolphin", focus.panel.value?.runLabel)
         controller.onIntent(AppBackupsIntent.PaneShown(false))
         assertNull(focus.panel.value)
     }
@@ -262,7 +294,7 @@ class AppBackupsControllerTest {
                 profile = SaveScriptProfile,
             ),
         )
-        override val run = MutableStateFlow<AppBackupRun?>(null)
+        override val run = MutableStateFlow<ProgressRun?>(null)
         override val gameFilesApps = setOf("gamehub.lite", "app.gamenative")
         val refreshes = mutableListOf<String>()
         val resumed = mutableListOf<String>()

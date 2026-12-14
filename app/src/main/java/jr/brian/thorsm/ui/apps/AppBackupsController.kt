@@ -1,13 +1,16 @@
 package jr.brian.thorsm.ui.apps
 
+import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.apps.AppBackup
 import jr.brian.thorsm.data.apps.AppBackupRequest
 import jr.brian.thorsm.data.apps.AppBackupResult
-import jr.brian.thorsm.data.apps.AppBackupRun
 import jr.brian.thorsm.data.apps.AppList
 import jr.brian.thorsm.data.apps.AppsRead
+import jr.brian.thorsm.data.apps.appBackupResult
+import jr.brian.thorsm.data.progress.ProgressRun
+import jr.brian.thorsm.data.progress.RunCommand
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,8 +54,8 @@ interface AppBackupsSource {
     /** The script's shared state: the version the screens act on and whether a command runs. */
     val scripts: StateFlow<ScriptSnapshot>
 
-    /** The backup started last (the app backups repository's run). */
-    val run: StateFlow<AppBackupRun?>
+    /** The long run started last (the app backups repository's run): a backup, or another command's run. */
+    val run: StateFlow<ProgressRun?>
 
     /** The apps whose data holds game installs a backup can leave out. */
     val gameFilesApps: Set<String>
@@ -94,6 +97,9 @@ class AppBackupsController(
 ) {
     private val picker = MutableStateFlow(AppBackupsUiState(available = true, gameFilesApps = source.gameFilesApps))
 
+    /** The backup confirmed last, in its folder, until it's known whether SaveScript refused it. */
+    private var confirmed: Pair<String, String>? = null
+
     val state: StateFlow<AppBackupsUiState> = combine(source.scripts, source.run, picker, ::uiState)
         .stateIn(scope, started, uiState(source.scripts.value, source.run.value, picker.value))
 
@@ -106,8 +112,17 @@ class AppBackupsController(
         }
         scope.launch {
             // A backup that just ended added one: read the backups again.
-            source.run.map { it?.result is AppBackupResult.Done }.distinctUntilChanged().collect { done ->
+            source.run.map { it?.appBackupResult is AppBackupResult.Done }.distinctUntilChanged().collect { done ->
                 if (done) picker.value.folder?.let { reloadBackups(it) }
+            }
+        }
+        scope.launch {
+            // The backup asked for was refused, and the run that held the lock is followed instead: say it didn't start.
+            source.run.map { it?.insteadOf }.distinctUntilChanged().collect { refused ->
+                if (refused != null && refused.command == RunCommand.APP_BACKUP && confirmed == (refused.folder to refused.subject)) {
+                    confirmed = null
+                    picker.update { it.copy(startError = UiText.Res(R.string.progress_end_refused)) }
+                }
             }
         }
         scope.launch {
@@ -210,14 +225,19 @@ class AppBackupsController(
         if (!now.canStart) return
         picker.update { it.copy(confirm = null, startError = null) }
         source.dismiss()
+        confirmed = folder to asked.row.packageName
         scope.launch {
             val error = source.start(folder, AppBackupRequest(asked.row.packageName, keepGameFiles = asked.skipGameFiles == false))
-            if (error != null) picker.update { it.copy(startError = error) }
+            if (error != null) picker.update { it.copy(startError = UiText.Res(R.string.app_backups_start_failed, listOf(error))) }
         }
     }
 
-    private fun uiState(scripts: ScriptSnapshot, run: AppBackupRun?, picker: AppBackupsUiState): AppBackupsUiState =
-        picker.copy(run = run?.takeIf { it.folder == picker.folder }, busy = scripts.busy != null)
+    private fun uiState(scripts: ScriptSnapshot, run: ProgressRun?, picker: AppBackupsUiState): AppBackupsUiState =
+        picker.copy(
+            run = run?.takeIf { it.folder == picker.folder && it.command == RunCommand.APP_BACKUP },
+            busy = scripts.busy != null,
+            longRun = scripts.longRun,
+        )
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

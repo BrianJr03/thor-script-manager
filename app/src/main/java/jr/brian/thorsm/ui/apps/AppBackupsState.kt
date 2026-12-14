@@ -2,8 +2,8 @@ package jr.brian.thorsm.ui.apps
 
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.apps.AppBackup
-import jr.brian.thorsm.data.apps.AppBackupRun
 import jr.brian.thorsm.data.apps.InstalledApp
+import jr.brian.thorsm.data.progress.ProgressRun
 
 /** Which apps the picker shows. */
 enum class AppsFilter {
@@ -71,12 +71,14 @@ data class AppBackupsUiState(
     /** The package of the focused row, for the bottom screen. */
     val focused: String? = null,
     val confirm: AppConfirm? = null,
-    /** Why the last backup didn't start. */
+    /** That the last backup didn't start, and why. */
     val startError: UiText? = null,
     /** The backup started last: running, or ended until dismissed. */
-    val run: AppBackupRun? = null,
+    val run: ProgressRun? = null,
     /** The script runs another command (a backup, a restore), so nothing starts now. */
     val busy: Boolean = false,
+    /** A long run (a backup, restore, copy, export or import) goes on in the background, so no backup starts now. */
+    val longRun: Boolean = false,
     /** The apps whose data holds game installs a backup can leave out. */
     val gameFilesApps: Set<String> = emptySet(),
     /** The pane is on screen (not another section). */
@@ -85,7 +87,7 @@ data class AppBackupsUiState(
     val running: Boolean get() = run?.running == true
 
     /** A backup can start: a version that has the commands, nothing running, and the list not being made. */
-    val canStart: Boolean get() = folder != null && supported == true && !running && !busy && !loading
+    val canStart: Boolean get() = folder != null && supported == true && !running && !busy && !longRun && !loading
 
     /** The apps the filter and search let through, in [apps] order. */
     val visible: List<AppRow> get() = shownApps(apps, filter, query)
@@ -105,21 +107,21 @@ data class AppBackupsUiState(
         }
 
     /** The app of the run, as the picker names it. */
-    val runRow: AppRow? get() = run?.let { r -> apps.firstOrNull { it.packageName == r.packageName } }
+    val runRow: AppRow? get() = run?.let { r -> apps.firstOrNull { it.packageName == r.shownSubject } }
 
     /** What the bottom screen shows while the pane is on screen; null otherwise. */
     fun panelState(): AppBackupsPanelState? =
-        if (!open || !shown) null else AppBackupsPanelState(focusedRow, focusedRow?.packageName in gameFilesApps, run, runRow?.label)
+        if (!open || !shown) null else AppBackupsPanelState(focusedRow, focusedRow?.packageName in gameFilesApps)
 }
 
-/** What the bottom screen shows while the app backup picker is open: the focused app's details, and the running backup. */
+/**
+ * What the bottom screen shows while the app backup picker is open: the focused app's details. A running backup shows
+ * on the shared progress card above them.
+ */
 data class AppBackupsPanelState(
     val row: AppRow?,
     /** The focused app has game installs a backup can leave out. */
     val gameFiles: Boolean,
-    val run: AppBackupRun?,
-    /** The name of the app the run backs up, when the picker lists it. */
-    val runLabel: String? = null,
 )
 
 private fun AppRow.passes(filter: AppsFilter): Boolean = when (filter) {

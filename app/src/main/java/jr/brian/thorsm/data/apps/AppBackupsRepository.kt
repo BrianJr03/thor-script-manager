@@ -6,24 +6,19 @@ import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ScriptRepository
-import jr.brian.thorsm.data.StatusOutcome
 import jr.brian.thorsm.data.games.GameNames
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.profile.AppBackupsSpec
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
+import jr.brian.thorsm.data.progress.ProgressRun
+import jr.brian.thorsm.data.progress.RunCommand
+import jr.brian.thorsm.data.progress.RunEnd
+import jr.brian.thorsm.data.progress.RunProgressRepository
 import jr.brian.thorsm.data.root.RootCommands
-import jr.brian.thorsm.data.script.StatusFile
 import jr.brian.thorsm.data.snapshots.SnapshotsFolder
 import jr.brian.thorsm.data.snapshots.SnapshotsRepository
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -38,29 +33,19 @@ sealed interface AppBackupResult {
     data class Failed(val reason: UiText) : AppBackupResult
 }
 
-/**
- * One app backup ThorSM started (or found running): its last [progress] reading, the first reading that had read
- * something ([first], for the time left), and once it ended its [result].
- */
-data class AppBackupRun(
-    val folder: String,
-    val packageName: String,
-    /** Seconds since 1970 when ThorSM started it, or when it was found running. */
-    val startedAt: Long,
-    val progress: AppBackupProgress? = null,
-    val first: AppBackupProgress? = null,
-    val result: AppBackupResult? = null,
-) {
-    val running: Boolean get() = result == null
+/** `appbackup: <package> backed up (<id>, <bytes> bytes)`. */
+private val BACKED_UP = Regex("""backed up \(([^,]+), (\d{1,18}) bytes\)""")
 
-    /** About how many seconds are left; null until the speed is known. */
-    val secondsLeft: Long?
-        get() {
-            val last = progress ?: return null
-            val from = first ?: return null
-            return if (last.finished) null else AppBackupEta.secondsLeft(from, last)
+/** How this app backup ended, from its last reading and status line; null while it runs. */
+val ProgressRun.appBackupResult: AppBackupResult?
+    get() = when (val end = end) {
+        null -> null
+        is RunEnd.Done -> {
+            val backedUp = end.status?.let { BACKED_UP.find(it) }?.groupValues
+            AppBackupResult.Done(progress?.id ?: backedUp?.get(1), backedUp?.get(2)?.toLongOrNull())
         }
-}
+        else -> AppBackupResult.Failed(end.failure ?: UiText.Res(R.string.app_backups_no_answer))
+    }
 
 /**
  * One profile's whole app backups ([AppBackupsSpec]): makes and reads the app list, and backs up an app in the
@@ -71,11 +56,9 @@ class AppBackupsRepository(
     private val folders: VersionFolders,
     private val scripts: ScriptRepository,
     private val snapshots: SnapshotsRepository,
+    private val progress: RunProgressRepository,
     private val root: RootCommands,
     private val io: CoroutineDispatcher,
-    private val scope: CoroutineScope,
-    /** Milliseconds since 1970; a test passes its own. */
-    private val clock: () -> Long = System::currentTimeMillis,
     /** Free bytes on the storage that holds [File]; a test passes its own. */
     private val freeSpace: (File) -> Long? = ::statFsFree,
 ) {
@@ -85,11 +68,16 @@ class AppBackupsRepository(
     private val backupCommand: ScriptCommandSpec = requireNotNull(profile.appBackupCommand(spec)) { "${profile.id} has no app backup" }
     private val listFile: String = requireNotNull(listCommand.outputFile)
 
-    private val _run = MutableStateFlow<AppBackupRun?>(null)
+    /**
+     * The long run started last, while it runs and after it ended until [dismiss] ([RunProgressRepository.run]): an
+     * app backup's when [ProgressRun.command] is [RunCommand.APP_BACKUP].
+     */
+    val run: StateFlow<ProgressRun?> = progress.run
 
-    /** The backup started last, while it runs and after it ended until [dismiss]; null before the first. */
-    val run: StateFlow<AppBackupRun?> = _run.asStateFlow()
-    private var watch: Job? = null
+    init {
+        // The snapshots list has the new backup before the screens hear it's done, so they read it there.
+        progress.beforeEnd(RunCommand.APP_BACKUP) { ended -> if (ended.end is RunEnd.Done) snapshots.refresh(ended.folder, quiet = true) }
+    }
 
     /** [folder]'s version has the app commands (older SaveScript versions don't). */
     suspend fun supported(folder: String): Boolean = folders.knows(folder, spec.since)
@@ -133,121 +121,39 @@ class AppBackupsRepository(
 
     /**
      * Backs up [request] with [folder]'s version: writes the request file, starts the backup in the background and
-     * follows it in [run]. Null when it started; else why not. Ignored (null) while another one runs.
+     * follows it in [run]. Null when it started; else why not. Ignored (null) while another long run starts or goes on:
+     * the run is claimed ([RunProgressRepository.claim]) before anything async.
      */
     suspend fun start(folder: String, request: AppBackupRequest): UiText? {
-        if (_run.value?.running == true) return null
+        if (!progress.claim()) return null
+        progress.whileClaimed { writeRequest(folder, request) }?.let { error ->
+            progress.release()
+            return error
+        }
+        AppLog.i(TAG) { "backing up ${request.packageName} with $folder (game files ${if (request.keepGameFiles) "kept" else "skipped"})" }
+        return progress.start(folder, backupCommand, request.packageName, claimed = true)?.message
+    }
+
+    /** Writes [request] for [folder]'s version; null when it's written, else why not. */
+    private suspend fun writeRequest(folder: String, request: AppBackupRequest): UiText? {
         val text = request.requestText() ?: return UiText.Res(R.string.app_backups_invalid)
         if (!root.isAvailable()) return UiText.Res(R.string.app_backups_needs_root)
         folders.writeUserFile(folder, spec.requestFile, text).onFailure { e ->
             AppLog.w(TAG, e) { "cannot write ${spec.requestFile} in $folder" }
             return UiText.Res(R.string.settings_save_failed, listOf(spec.requestFile, e.message.orEmpty()))
         }
-        val baseline = folders.statusOf(folder)
-        val startedAt = clock() / MS_PER_S
-        AppLog.i(TAG) { "backing up ${request.packageName} with $folder (game files ${if (request.keepGameFiles) "kept" else "skipped"})" }
-        scripts.runInBackground(folder, backupCommand)?.let { return it.message }
-        follow(AppBackupRun(folder, request.packageName, startedAt), baseline)
         return null
     }
 
-    /**
-     * Picks up a backup that runs now in [folder] (started before ThorSM was opened again): its progress file names an
-     * app, isn't finished and changed lately. Nothing when a backup is followed already.
-     */
-    suspend fun resume(folder: String) {
-        if (_run.value?.running == true) return
-        val progress = readProgress(folder) ?: return
-        val now = clock() / MS_PER_S
-        if (progress.finished || now - progress.time > STALL_MS / MS_PER_S) return
-        AppLog.i(TAG) { "a backup of ${progress.packageName} runs in $folder; following it" }
-        follow(AppBackupRun(folder, progress.packageName, progress.time, progress, progress.takeIf { it.done > 0 }), folders.statusOf(folder))
-    }
+    /** Picks up a long run that goes on now in [folder], started before ThorSM was opened again. */
+    suspend fun resume(folder: String) = progress.resume(folder)
 
-    /** Forgets a backup that ended, so its result no longer shows. */
-    fun dismiss() {
-        _run.update { if (it?.running == false) null else it }
-    }
+    /** Forgets a run that ended, so its result no longer shows. */
+    fun dismiss() = progress.dismiss()
 
-    private fun follow(start: AppBackupRun, baseline: StatusFile?) {
-        _run.value = start
-        watch?.cancel()
-        watch = scope.launch { watchProgress(start, baseline) }
-    }
-
-    /**
-     * Reads the progress file every [POLL_MS] until it says done or failed. A status line SaveScript wrote without
-     * progress (the request was refused) ends it too, and so does [STALL_MS] with nothing new.
-     */
-    private suspend fun watchProgress(start: AppBackupRun, baseline: StatusFile?) {
-        var lastChange = clock()
-        var last: AppBackupProgress? = start.progress
-        while (true) {
-            delay(POLL_MS)
-            val progress = readProgress(start.folder)?.takeIf { it.packageName == start.packageName && it.time >= start.startedAt - CLOCK_SLACK_S }
-            if (progress != null && progress != last) {
-                last = progress
-                lastChange = clock()
-                _run.update { run -> run?.copy(progress = progress, first = run.first ?: progress.takeIf { it.done > 0 }) }
-            }
-            val status = folders.statusOf(start.folder)?.takeIf { it.time != null && it.time != baseline?.time && it.state.startsWith(STATUS_PREFIX) }
-            val result = resultOf(progress, status) ?: if (clock() - lastChange > STALL_MS) {
-                AppBackupResult.Failed(UiText.Res(R.string.app_backups_no_answer))
-            } else {
-                null
-            }
-            if (result != null) {
-                AppLog.i(TAG) { "backup of ${start.packageName} ended: $result" }
-                // The snapshots list has the new backup before the screens hear it's done, so they read it there.
-                if (result is AppBackupResult.Done) snapshots.refresh(start.folder, quiet = true)
-                _run.update { it?.copy(result = result) }
-                return
-            }
-        }
-    }
-
-    private suspend fun readProgress(folder: String): AppBackupProgress? =
-        folders.readFile(folder, spec.progressFile)?.let(AppProgressParser::parse)
-
-    companion object {
-        private const val TAG = "AppBackupsRepository"
-        private const val MAX_LOGGED_LINES = 10
-        private const val MS_PER_S = 1_000L
-        private const val POLL_MS = 1_500L
-
-        /**
-         * With nothing new for this long the backup counts as stopped. Long: measuring a big app's data before the
-         * first byte is read writes nothing for minutes.
-         */
-        private const val STALL_MS = 20 * 60_000L
-
-        /** The seconds ThorSM's start and SaveScript's `date +%s` may differ by. */
-        private const val CLOCK_SLACK_S = 5L
-        private const val STATUS_PREFIX = "appbackup"
-
-        /** `appbackup: <package> backed up (<id>, <bytes> bytes)`. */
-        private val BACKED_UP = Regex("""backed up \(([^,]+), (\d{1,18}) bytes\)""")
-
-        /** How a backup ended from its last [progress] and a fresh `appbackup` [status] line; null while it runs. */
-        fun resultOf(progress: AppBackupProgress?, status: StatusFile?): AppBackupResult? {
-            val state = status?.state
-            return when {
-                progress?.phase == AppBackupPhase.DONE -> {
-                    val bytes = state?.let { BACKED_UP.find(it) }?.groupValues?.get(2)?.toLongOrNull()
-                    AppBackupResult.Done(progress.id, bytes)
-                }
-                progress?.phase == AppBackupPhase.FAILED ->
-                    AppBackupResult.Failed(UiText.Raw(progress.message ?: state ?: progress.phase.word))
-                state == null -> null
-                StatusOutcome.isFailure(state) -> AppBackupResult.Failed(UiText.Raw(state))
-                // A status line without the progress saying so: the run ended, so trust the line.
-                BACKED_UP.containsMatchIn(state) -> AppBackupResult.Done(
-                    BACKED_UP.find(state)?.groupValues?.get(1),
-                    BACKED_UP.find(state)?.groupValues?.get(2)?.toLongOrNull(),
-                )
-                else -> null
-            }
-        }
+    private companion object {
+        const val TAG = "AppBackupsRepository"
+        const val MAX_LOGGED_LINES = 10
     }
 }
 

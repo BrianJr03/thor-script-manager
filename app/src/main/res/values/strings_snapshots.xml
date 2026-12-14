@@ -94,7 +94,6 @@
     <string name="snapshots_restore">Restore</string>
 
     <!-- Copy save to… (PC apps) -->
-    <string name="copy_save_action">Copy save to…</string>
     <string name="copy_save_title">Copy %1$s\'s save</string>
     <string name="copy_save_step">Step %1$d of %2$d</string>
     <string name="copy_save_pick_game">Pick the game</string>

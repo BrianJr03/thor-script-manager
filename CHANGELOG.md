@@ -3,9 +3,10 @@
 ## [Unreleased]
 
 ### Added
-- SaveScript: back up a whole app you installed. Press Back up an app in Active or Tools, pick the app, and it backs up in the background with its progress and time left. For GameHub Lite and GameNative you can skip the games installed inside them.
+- SaveScript: back up a whole app you installed. Press Back up an app in Active or Tools, pick the app, and it backs up in the background, with its progress and time left on the bottom screen. For GameHub Lite and GameNative you can skip the games installed inside them.
 
 ### Changed
+- SaveScript: Back up, Restore, Copy save, Export and Import now run in the background and show their progress and time left on the bottom screen, so Start and Stop stay free (needs a SaveScript version newer than 0.1.7).
 - On a fresh install, ThorSM opens on SaveScript. Switch to AynRamScript any time from the script switcher.
 
 ### Fixed

@@ -55,7 +55,7 @@ private fun appBackupsSummary(state: AppBackupsUiState): String {
     return when {
         run != null && run.running -> stringResource(
             R.string.app_backups_card_running,
-            state.runRow?.label ?: run.packageName,
+            state.runRow?.label ?: run.shownSubject.orEmpty(),
             ((run.progress?.fraction ?: 0f) * PERCENT).toInt(),
         )
         !state.listed -> stringResource(R.string.app_backups_card_not_listed)
