@@ -98,7 +98,8 @@ class DropcacheLogParser(private val now: LocalDateTime = LocalDateTime.now()) {
                 cacheBeforeKb = g[4].toLong(),
                 cacheAfterKb = g[5].toLong(),
                 psiFull10 = g[6].toDouble(),
-                normalFreeKb = g[7].toLongOrNull(),
+                normalFreeKb = DROP_NORMAL_FREE.find(g[7])?.groupValues?.get(1)?.toLongOrNull(),
+                poolsKb = DROP_POOLS.find(g[7])?.groupValues?.get(1)?.toLongOrNull(),
             )
         }
         APP_STARTED.matchEntire(body)?.let { m ->
@@ -116,7 +117,10 @@ class DropcacheLogParser(private val now: LocalDateTime = LocalDateTime.now()) {
         return LogEvent.Other(time, body)
     }
 
-    /** `hb free 7777688kB filecache 3222320kB psi_full10 0.00 stall 0ms ...`: key/value pairs after `hb`. */
+    /**
+     * `hb free 7777688kB filecache 3222320kB psi_full10 0.00 stall 0ms ...`: key/value pairs after `hb`. 9.1 adds
+     * `pools <n>kB`, or `pools unknown`, which reads as null.
+     */
     private fun parseHeartbeat(time: LocalDateTime, body: String): LogEvent.Heartbeat? {
         val tokens = body.removePrefix(HB_PREFIX).trim().split(WHITESPACE)
         val fields = HashMap<String, String>()
@@ -136,6 +140,7 @@ class DropcacheLogParser(private val now: LocalDateTime = LocalDateTime.now()) {
             offlineBlocks = num("offline_blocks")?.toIntOrNull(),
             normalFreeKb = num("normal_free")?.toLongOrNull(),
             ioSome10 = num("io_some10")?.toDoubleOrNull(),
+            poolsKb = num("pools")?.toLongOrNull(),
         )
     }
 
@@ -236,9 +241,13 @@ class DropcacheLogParser(private val now: LocalDateTime = LocalDateTime.now()) {
         val START = Regex("""^start v(\S+)(?: ([A-Za-z0-9]+)(?= |$))?(.*)$""")
         const val SWIPED_AWAY = "closed (notification swiped away)"
         val STOPPED = Regex("""^stopped(?: \(pid (\d+)\))?$""")
+        /** The fields after `psi_full10` are read from the rest of the line: 9.1 puts `pools` before `normal_free`. */
         val DROP = Regex(
-            """^drop\((\w+)\): free (\d+)kB -> (\d+)kB\s+filecache (\d+)kB -> (\d+)kB\s+psi_full10 ([\d.]+)(?: normal_free (\d+)kB)?.*$""",
+            """^drop\((\w+)\): free (\d+)kB -> (\d+)kB\s+filecache (\d+)kB -> (\d+)kB\s+psi_full10 ([\d.]+)(.*)$""",
         )
+        val DROP_NORMAL_FREE = Regex("""(?:^|\s)normal_free (\d+)kB""")
+        /** `pools <n>kB`. `pools unknown` (the kernel doesn't show it) doesn't match and reads as null. */
+        val DROP_POOLS = Regex("""(?:^|\s)pools (\d+)kB""")
         val APP_STARTED = Regex("""^(\S+) started \(pid (\d+)\)(.*)$""")
         val APP_CLOSED = Regex("""^(\S+) closed: put (\d+) blocks back in Movable \((\d+) refused.*$""")
         val RETRY = Regex("""^retry: put (\d+) more blocks back in Movable \((\d+) still in Normal\).*$""")

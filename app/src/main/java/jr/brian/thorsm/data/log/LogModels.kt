@@ -21,7 +21,7 @@ sealed interface LogEvent {
     /** `stopped`, `stopped (pid N)`, or 8.8's `closed (notification swiped away)`. */
     data class Stopped(override val time: LocalDateTime, val pid: Int?) : LogEvent
 
-    /** The once-a-minute `hb ...` line. Fields that older versions don't log are null. */
+    /** The once-a-minute `hb ...` line. Fields that older versions don't log are null ([poolsKb] is new in 9.1). */
     data class Heartbeat(
         override val time: LocalDateTime,
         val freeKb: Long,
@@ -32,9 +32,13 @@ sealed interface LogEvent {
         val offlineBlocks: Int?,
         val normalFreeKb: Long?,
         val ioSome10: Double?,
+        val poolsKb: Long?,
     ) : LogEvent
 
-    /** `drop(cache|low|floor): free X -> Y filecache A -> B psi_full10 P normal_free N`. */
+    /**
+     * `drop(cache|low|floor): free X -> Y filecache A -> B psi_full10 P normal_free N`. 9.1 adds `pools Q` before
+     * `normal_free`; [poolsKb] is null for `pools unknown` and for older versions.
+     */
     data class Drop(
         override val time: LocalDateTime,
         val rule: String,
@@ -44,6 +48,7 @@ sealed interface LogEvent {
         val cacheAfterKb: Long,
         val psiFull10: Double,
         val normalFreeKb: Long?,
+        val poolsKb: Long?,
     ) : LogEvent {
         val freedKb: Long get() = freeAfterKb - freeBeforeKb
     }

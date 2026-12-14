@@ -139,6 +139,83 @@ class DropcacheLogParserTest {
     }
 
     @Test
+    fun `9_0 drop line has normal_free and no pools`() {
+        val drop = parser.parseEvents(
+            "12-12 18:04:11 drop(low): free 412332kB -> 2903116kB  filecache 3120488kB -> 640212kB  psi_full10 0.42 normal_free 98304kB",
+        ).single() as LogEvent.Drop
+        assertEquals("low", drop.rule)
+        assertEquals(0.42, drop.psiFull10, 0.0)
+        assertEquals(98304L, drop.normalFreeKb)
+        assertNull(drop.poolsKb)
+    }
+
+    @Test
+    fun `9_1 drop line reads pools and normal_free`() {
+        val drop = parser.parseEvents(
+            "12-13 21:17:52 drop(floor): free 61204kB -> 3988420kB  filecache 5112804kB -> 1203316kB  psi_full10 1.07 pools 524288kB normal_free 47112kB",
+        ).single() as LogEvent.Drop
+        assertEquals("floor", drop.rule)
+        assertEquals(3988420L - 61204L, drop.freedKb)
+        assertEquals(1.07, drop.psiFull10, 0.0)
+        assertEquals(524288L, drop.poolsKb)
+        assertEquals(47112L, drop.normalFreeKb)
+    }
+
+    @Test
+    fun `9_1 drop line with unknown pools still reads normal_free`() {
+        val drop = parser.parseEvents(
+            "12-13 21:18:30 drop(cache): free 902112kB -> 2440876kB  filecache 4410020kB -> 2871256kB  psi_full10 0.00 pools unknown normal_free 51200kB",
+        ).single() as LogEvent.Drop
+        assertNull(drop.poolsKb)
+        assertEquals(51200L, drop.normalFreeKb)
+    }
+
+    @Test
+    fun `drop line with a field after normal_free`() {
+        val drop = parser.parseEvents(
+            "12-13 21:19:00 drop(cache): free 902112kB -> 2440876kB  filecache 4410020kB -> 2871256kB  psi_full10 0.00 pools 1024kB normal_free 51200kB later 3",
+        ).single() as LogEvent.Drop
+        assertEquals(1024L, drop.poolsKb)
+        assertEquals(51200L, drop.normalFreeKb)
+    }
+
+    @Test
+    fun `9_1 drop line feeds normal_free into the samples`() {
+        val session = parser.parse(
+            "12-13 21:17:52 drop(floor): free 61204kB -> 3988420kB  filecache 5112804kB -> 1203316kB  psi_full10 1.07 pools 524288kB normal_free 47112kB",
+        ).sessions.single()
+        assertEquals(47112L, session.samples.first().normalFreeKb)
+    }
+
+    @Test
+    fun `9_1 heartbeat reads pools`() {
+        val hb = parser.parseEvents(
+            "12-13 21:16:52 hb free 2231004kB filecache 4870112kB psi_full10 0.12 stall 48ms drops 2 offline_blocks 0 pools 524288kB normal_free 61440kB io_some10 0.31",
+        ).single() as LogEvent.Heartbeat
+        assertEquals(524288L, hb.poolsKb)
+        assertEquals(61440L, hb.normalFreeKb)
+        assertEquals(0.31, hb.ioSome10!!, 0.0)
+    }
+
+    @Test
+    fun `9_1 heartbeat with unknown pools`() {
+        val hb = parser.parseEvents(
+            "12-13 21:16:52 hb free 2231004kB filecache 4870112kB psi_full10 0.12 stall 48ms drops 2 offline_blocks 0 pools unknown normal_free 61440kB io_some10 0.31",
+        ).single() as LogEvent.Heartbeat
+        assertNull(hb.poolsKb)
+        assertEquals(61440L, hb.normalFreeKb)
+    }
+
+    @Test
+    fun `9_0 heartbeat has no pools`() {
+        val hb = parser.parseEvents(
+            "12-12 18:03:11 hb free 2231004kB filecache 4870112kB psi_full10 0.12 stall 48ms drops 2 offline_blocks 0 normal_free 61440kB io_some10 0.31",
+        ).single() as LogEvent.Heartbeat
+        assertNull(hb.poolsKb)
+        assertEquals(61440L, hb.normalFreeKb)
+    }
+
+    @Test
     fun `back after sleep is a plus run`() {
         val event = parser.parseEvents(
             "12-07 10:00:00 back after 412 s: onlined 3 blocks as Normal and 1 as Movable, moved 2 from Movable to Normal (0 refused), offline now 0",
