@@ -3,6 +3,7 @@ package jr.brian.thorsm.data.install
 import android.os.Environment
 import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.ShellSafe
+import jr.brian.thorsm.data.apps.AppKeep
 import jr.brian.thorsm.data.conf.AppsListParser
 import jr.brian.thorsm.data.conf.ConfEditor
 import jr.brian.thorsm.data.conf.PcBackupConf
@@ -253,6 +254,25 @@ class VersionFolders(
         runCatching {
             val spec = requireNotNull(profile.pcBackup) { "${profile.id} has no PC backup settings" }
             editSettings(folder) { PcBackupConf.withSizeMb(it, spec, mb) }
+        }
+    }
+
+    /**
+     * How many app backups [folder]'s version keeps per app (its settings file, else the default); null when the
+     * profile has no app backups or that version doesn't know them (no `since` line).
+     */
+    suspend fun appKeep(folder: String): Int? = withContext(io) {
+        val spec = profile.appBackups ?: return@withContext null
+        val dir = folder(folder)
+        if (valueOf(dir, spec.since) == null) return@withContext null
+        AppKeep.of(settingsFile(dir)?.let(::readText), spec)
+    }
+
+    /** Sets how many app backups [folder]'s settings file keeps per app to [count]; see [editSettings]. */
+    suspend fun writeAppKeep(folder: String, count: Int): Result<Unit> = withContext(io) {
+        runCatching {
+            val spec = requireNotNull(profile.appBackups) { "${profile.id} has no app backups" }
+            editSettings(folder) { AppKeep.with(it, spec, count) }
         }
     }
 

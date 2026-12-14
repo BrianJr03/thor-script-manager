@@ -117,6 +117,9 @@ object ProfileValidator {
             if (profile.appBackupCommand(it) == null) add("${profile.id}: app backup command '${it.backupCommandId}' is not a restore command")
             word("app backups keep key", it.keepKey, CONFIG_KEY)
             if (it.defaultKeep < 1) add("${profile.id}: app backups keep at least one")
+            if (it.keepChoices.isEmpty() || it.keepChoices.any { n -> n < 1 } || it.defaultKeep !in it.keepChoices) {
+                add("${profile.id}: app backups keep choices must be positive and hold the default")
+            }
             if (profile.appRestoreCommand(it) == null) add("${profile.id}: app restore command '${it.restoreCommandId}' is not a restore command")
         }
         profile.progress?.let {

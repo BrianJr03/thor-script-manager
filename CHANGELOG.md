@@ -4,6 +4,8 @@
 
 ### Added
 - SaveScript: Snapshots now lists your app backups under Apps, next to the emulators, with each backup's date, size and version. Pick one to restore the app, even if it isn't installed anymore. A backup of the app as it is now is taken first (needs SaveScript 0.1.8 or newer).
+- Performance > Backup storage now counts app backups too, with a bar per app, and the total includes them.
+- Settings: choose how many backups SaveScript keeps of each app (3 unless you change it).
 
 ### Changed
 - Browse lists SaveScript first.

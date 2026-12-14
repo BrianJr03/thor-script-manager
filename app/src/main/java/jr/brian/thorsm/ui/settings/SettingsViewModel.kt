@@ -46,7 +46,23 @@ data class ScriptOptions(
     val notification: NotificationOption? = null,
     /** PC save backups' size cap and Steam Cloud choice in the target version; null when that version has neither. */
     val pcBackup: PcBackupOption? = null,
+    /** How many app backups the target version keeps per app; null when that version has no app backups. */
+    val appKeep: AppKeepOption? = null,
 )
+
+/**
+ * The App backups to keep card: [count] (one of [choices], or what [folder]'s settings file has), plus why the last
+ * change wasn't saved, if it wasn't.
+ */
+data class AppKeepOption(val folder: String, val choices: List<Int>, val count: Int, val error: UiText? = null) {
+    /** Choosing [count] changes the file: not the count already set. */
+    fun changes(count: Int): Boolean = count != this.count
+
+    companion object {
+        /** The card for [folder] keeping [count]: a count set by hand that isn't one of [offered] still shows as its own chip. */
+        fun of(folder: String, offered: List<Int>, count: Int): AppKeepOption = AppKeepOption(folder, (offered + count).distinct().sorted(), count)
+    }
+}
 
 /** The Notification card: [on] as [folder]'s settings file has it, and why the last change wasn't saved, if it wasn't. */
 data class NotificationOption(val folder: String, val on: Boolean, val error: UiText? = null)
@@ -76,6 +92,7 @@ sealed interface SettingsIntent {
     data class SetNotification(val enabled: Boolean) : SettingsIntent
     data class SetPcSizeMb(val mb: Int) : SettingsIntent
     data class SetPcSteamCloud(val backup: Boolean) : SettingsIntent
+    data class SetAppKeep(val count: Int) : SettingsIntent
     data class SetLivePoll(val seconds: Int) : SettingsIntent
     data class SetSecondDisplay(val enabled: Boolean) : SettingsIntent
     data class SetReleaseAlerts(val enabled: Boolean) : SettingsIntent
@@ -100,6 +117,7 @@ class SettingsViewModel @AssistedInject constructor(
     private val confWrites = MutableStateFlow(0)
     private val notificationError = MutableStateFlow<UiText?>(null)
     private val pcBackupError = MutableStateFlow<UiText?>(null)
+    private val appKeepError = MutableStateFlow<UiText?>(null)
 
     /** Read again only when the installed versions, the target version or its settings file change, not on every poll. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -113,11 +131,13 @@ class SettingsViewModel @AssistedInject constructor(
                     skipMenu = names.any { folders.takesWindowSkip(it) },
                     notification = notificationOf(target),
                     pcBackup = pcBackupOf(target),
+                    appKeep = appKeepOf(target),
                 )
             }
             .onStart { emit(ScriptOptions()) }
             .combine(notificationError) { options, error -> options.copy(notification = options.notification?.copy(error = error)) }
             .combine(pcBackupError) { options, error -> options.copy(pcBackup = options.pcBackup?.copy(error = error)) }
+            .combine(appKeepError) { options, error -> options.copy(appKeep = options.appKeep?.copy(error = error)) }
 
     val state: StateFlow<SettingsUiState> = combine(store.settingsFor(profileId), repository.state, options) { s, snapshot, options ->
         SettingsUiState(s, snapshot, folders.root.absolutePath, root.lastError, options)
@@ -143,6 +163,7 @@ class SettingsViewModel @AssistedInject constructor(
                 is SettingsIntent.SetPcSteamCloud -> if (state.value.options.pcBackup?.changesSteamCloud(intent.backup) == true) {
                     setPcBackup("Steam Cloud ${if (intent.backup) "backup" else "skip"}") { folders.writePcSteamCloud(it, intent.backup) }
                 }
+                is SettingsIntent.SetAppKeep -> if (state.value.options.appKeep?.changes(intent.count) == true) setAppKeep(intent.count)
                 is SettingsIntent.SetLivePoll -> store.setLivePollSeconds(intent.seconds)
                 is SettingsIntent.SetSecondDisplay -> store.setUseSecondDisplay(intent.enabled)
                 is SettingsIntent.SetReleaseAlerts -> store.setReleaseAlerts(intent.enabled, profileId)
@@ -194,6 +215,28 @@ class SettingsViewModel @AssistedInject constructor(
                 AppLog.w(TAG, e) { "could not save the PC $what in $folder" }
                 val file = profile.config?.file.orEmpty()
                 pcBackupError.value = UiText.Res(R.string.settings_save_failed, listOf(file, e.message.orEmpty()))
+            }
+        confWrites.update { it + 1 }
+        // A new settings file changes what the version folder holds.
+        repository.refresh()
+    }
+
+    /** The App backups to keep card for [folder]: shown when its version has app backups. */
+    private suspend fun appKeepOf(folder: String?): AppKeepOption? {
+        val spec = profile.appBackups ?: return null
+        val count = folder?.let { folders.appKeep(it) } ?: return null
+        return AppKeepOption.of(folder, spec.keepChoices, count)
+    }
+
+    /** Writes how many app backups to keep into the target version's settings file; it applies to the next backup. */
+    private suspend fun setAppKeep(count: Int) {
+        val folder = state.value.options.appKeep?.folder ?: return
+        folders.writeAppKeep(folder, count)
+            .onSuccess { appKeepError.value = null }
+            .onFailure { e ->
+                AppLog.w(TAG, e) { "could not save app backups to keep ($count) in $folder" }
+                val file = profile.config?.file.orEmpty()
+                appKeepError.value = UiText.Res(R.string.settings_save_failed, listOf(file, e.message.orEmpty()))
             }
         confWrites.update { it + 1 }
         // A new settings file changes what the version folder holds.

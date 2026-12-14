@@ -104,6 +104,12 @@ object AppKeep {
         val value = conf?.let { ConfEditor.value(it, spec.keepKey) }?.trim()
         return value?.takeIf { WHOLE_NUMBER.matches(it) }?.toInt()?.coerceAtLeast(1) ?: spec.defaultKeep
     }
+
+    /** [conf] keeping [count] backups per app; only that line is rewritten. Fails on a count under 1. */
+    fun with(conf: String, spec: AppBackupsSpec, count: Int): String {
+        require(count >= 1) { "app backups to keep must be at least 1, was $count" }
+        return ConfEditor.withValue(conf, spec.keepKey, count.toString())
+    }
 }
 
 /**

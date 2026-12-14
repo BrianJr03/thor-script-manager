@@ -24,6 +24,8 @@ object SettingsTags {
 
     fun pcSteamCloud(on: Boolean): String = "$CHIP.pc_steam_cloud_${onOff(on)}"
 
+    fun appKeep(count: Int): String = "$CHIP.app_keep_$count"
+
     fun livePoll(seconds: Int): String = "$CHIP.live_poll_$seconds"
 
     fun secondDisplay(on: Boolean): String = "$CHIP.second_display_${onOff(on)}"

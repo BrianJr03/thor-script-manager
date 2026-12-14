@@ -40,7 +40,7 @@ data class PerformanceLocal(
     val error: String? = null,
 )
 
-/** The backup storage card: SaveScript's snapshots summed per emulator, from its snapshot list. */
+/** The backup storage card: SaveScript's snapshots per emulator and app backups per app, from its snapshot list. */
 data class StorageCard(
     val loading: Boolean = true,
     /** A list was read (made now, or the last one); before that there is nothing to sum. */
@@ -48,6 +48,8 @@ data class StorageCard(
     val storage: BackupStorage = BackupStorage(),
     /** Emulators by id, named after the apps installed here; an emulator not in the watch list shows its id. */
     val emulators: Map<String, WatchedEmulator> = emptyMap(),
+    /** App names by package, for the backed-up apps installed here; an app without one shows its package. */
+    val appNames: Map<String, String> = emptyMap(),
     /** Why the list couldn't be made now (the last one may still show), or why there is none. */
     val error: UiText? = null,
 )
@@ -168,11 +170,13 @@ class PerformanceViewModel @AssistedInject constructor(
                 return@launch
             }
             val read = snapshots.refresh(folder, quiet = true)
+            val appBackups = read.data.appBackups
             storage.value = StorageCard(
                 loading = false,
                 listed = read.data.listed,
-                storage = withContext(io) { BackupStorage.of(read.data.snapshots) },
+                storage = withContext(io) { BackupStorage.of(read.data.snapshots, appBackups) },
                 emulators = emulators(folder),
+                appNames = labels.names(appBackups.mapTo(mutableSetOf()) { it.packageName }),
                 error = read.error,
             )
         }

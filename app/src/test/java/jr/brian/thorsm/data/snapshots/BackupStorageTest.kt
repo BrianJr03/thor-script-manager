@@ -1,6 +1,7 @@
 package jr.brian.thorsm.data.snapshots
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -67,5 +68,34 @@ class BackupStorageTest {
             """.trimIndent(),
         )
         assertEquals(listOf("citra", "ppsspp"), BackupStorage.of(list.snapshots).emulators.map { it.emulator })
+    }
+
+    @Test
+    fun `app backups are summed per app, largest first, and count in the total and the bars`() {
+        val list = SnapshotListParser.parse(
+            """
+            SNAP dolphin 20261201-100000 1764583200 5000 3 2509 1
+            APP org.ppsspp.ppsspp 2026-12-13_110000 1796990000 3000 1.17 -
+            APP gamehub.lite 2026-12-13_101500 1796990000 4000 5.1.2 split
+            APP gamehub.lite 2026-12-12_090000 1796900000 3500 5.1.1 -
+            APP dev.zed 2026-12-13_110000 1796990000 3000 1 -
+            """.trimIndent(),
+        )
+        val storage = BackupStorage.of(list.snapshots, list.appBackups)
+        assertEquals(
+            listOf(AppStorage("gamehub.lite", 7_500, 2), AppStorage("dev.zed", 3_000, 1), AppStorage("org.ppsspp.ppsspp", 3_000, 1)),
+            storage.apps,
+        )
+        assertEquals(5_000L, storage.snapshotBytes)
+        assertEquals(13_500L, storage.appBytes)
+        assertEquals(18_500L, storage.bytes)
+        assertEquals(1, storage.snapshots)
+        assertEquals(4, storage.appBackups)
+        // An app larger than every emulator is the full length of a bar.
+        assertEquals(7_500L, storage.largestBytes)
+        assertFalse(storage.isEmpty)
+        assertTrue(BackupStorage.of(emptyList(), emptyList()).isEmpty)
+        // App backups alone are something to show.
+        assertFalse(BackupStorage.of(emptyList(), list.appBackups).isEmpty)
     }
 }

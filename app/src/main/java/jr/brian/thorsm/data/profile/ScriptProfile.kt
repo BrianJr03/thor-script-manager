@@ -264,7 +264,8 @@ data class SnapshotsSpec(
  * [backupCommandId] command backs up the app named in [requestFile] and [restoreCommandId] puts a backup named there
  * back, each writing how far it is to the profile's progress file ([ProgressSpec]) while it runs (it can take minutes,
  * so ThorSM starts it in the background and reads that file). The backups go to the snapshots folder, [keepKey] in the
- * settings file saying how many are kept per app ([defaultKeep] without a valid line). [gameFilesApps] are the apps
+ * settings file saying how many are kept per app ([defaultKeep] without a valid line; Settings offers [keepChoices]).
+ * [gameFilesApps] are the apps
  * whose data holds game installs a backup leaves out unless asked to keep them. Only versions whose [since] line exists
  * know the commands.
  */
@@ -276,6 +277,7 @@ data class AppBackupsSpec(
     val gameFilesApps: Set<String>,
     val keepKey: String,
     val defaultKeep: Int,
+    val keepChoices: List<Int>,
     val since: KeyedValue,
 )
 
