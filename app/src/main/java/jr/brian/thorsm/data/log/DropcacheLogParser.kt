@@ -103,10 +103,17 @@ class DropcacheLogParser(private val now: LocalDateTime = LocalDateTime.now()) {
             )
         }
         APP_STARTED.matchEntire(body)?.let { m ->
-            return LogEvent.AppStarted(time, m.groupValues[1], m.groupValues[2].toInt(), parsePlus(m.groupValues[3]))
+            val name = m.groupValues[1]
+            return LogEvent.AppStarted(
+                time = time,
+                app = packageOf(name),
+                process = processSuffixOf(name),
+                pid = m.groupValues[2].toInt(),
+                plus = parsePlus(m.groupValues[3]),
+            )
         }
         APP_CLOSED.matchEntire(body)?.let { m ->
-            return LogEvent.AppClosed(time, m.groupValues[1], m.groupValues[2].toInt(), m.groupValues[3].toInt())
+            return LogEvent.AppClosed(time, packageOf(m.groupValues[1]), m.groupValues[2].toInt(), m.groupValues[3].toInt())
         }
         RETRY.matchEntire(body)?.let { m ->
             return LogEvent.RestoreRetry(time, m.groupValues[1].toInt(), m.groupValues[2].toInt())
@@ -197,7 +204,8 @@ class DropcacheLogParser(private val now: LocalDateTime = LocalDateTime.now()) {
                     samples += MemSample(event.time, event.freeAfterKb, event.cacheAfterKb, null, null)
                 }
                 is LogEvent.AppStarted -> {
-                    // The same pid logged again means the script restarted while the app stayed open.
+                    // The same pid logged again means the script restarted while the app stayed open. The app is
+                    // the package, so `pkg` and `pkg:game` count as the same app here.
                     if (open == null || open.pid != event.pid || open.app != event.app) {
                         open?.let { apps += AppSession(it.app, it.pid, it.time, event.time, closedByLog = false) }
                         open = event
@@ -234,6 +242,7 @@ class DropcacheLogParser(private val now: LocalDateTime = LocalDateTime.now()) {
 
     private companion object {
         const val HB_PREFIX = "hb "
+        const val PROCESS_SEPARATOR = ':'
         /** A month jump bigger than this, reading backward, is a new year (December before January), not a bad clock. */
         const val YEAR_WRAP_MONTHS = 6
         val WHITESPACE = Regex("\\s+")
@@ -258,6 +267,16 @@ class DropcacheLogParser(private val now: LocalDateTime = LocalDateTime.now()) {
         val MOVED = Regex("""moved (\d+) from Movable to Normal \((\d+) refused\)""")
         val OFFLINE_NOW = Regex("""offline now (\d+)""")
         val KEY_VALUE = Regex("""(\w+)=(\S*)""")
+
+        /**
+         * 9.1 logs the process name, which for a game in a second process is the package with a suffix
+         * (`dev.nxnative.android.peanuts:game`). The package is the part before the first `:`.
+         */
+        fun packageOf(processName: String): String = processName.substringBefore(PROCESS_SEPARATOR)
+
+        /** The suffix after the first `:` (`game`), or null for a process named like its package. */
+        fun processSuffixOf(processName: String): String? =
+            processName.substringAfter(PROCESS_SEPARATOR, missingDelimiterValue = "").ifEmpty { null }
 
         fun keyValues(text: String): Map<String, String> =
             KEY_VALUE.findAll(text).associate { it.groupValues[1] to it.groupValues[2] }

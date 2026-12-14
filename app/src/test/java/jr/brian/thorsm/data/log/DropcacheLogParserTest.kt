@@ -241,6 +241,75 @@ class DropcacheLogParserTest {
     }
 
     @Test
+    fun `app start keeps the package and no process suffix`() {
+        val event = parser.parseEvents("12-07 10:00:00 com.droiddeck.launcher started (pid 42)").single() as LogEvent.AppStarted
+        assertEquals("com.droiddeck.launcher", event.app)
+        assertNull(event.process)
+    }
+
+    @Test
+    fun `9_1 game in a second process is its package with the process suffix`() {
+        val event = parser.parseEvents(
+            "12-07 21:20:05 dev.nxnative.android.peanuts:game started (pid 18412): onlined 4 blocks as Normal and 0 as Movable, moved 2 from Movable to Normal (0 refused), offline now 0",
+        ).single() as LogEvent.AppStarted
+        assertEquals("dev.nxnative.android.peanuts", event.app)
+        assertEquals("game", event.process)
+        assertEquals(18412, event.pid)
+        assertEquals(4, event.plus?.onlinedNormal)
+    }
+
+    @Test
+    fun `9_1 app closed in a second process is its package`() {
+        val event = parser.parseEvents(
+            "12-07 21:40:05 dev.nxnative.android.peanuts:game closed: put 4 blocks back in Movable (0 refused)",
+        ).single() as LogEvent.AppClosed
+        assertEquals("dev.nxnative.android.peanuts", event.app)
+        assertEquals(4, event.restored)
+    }
+
+    @Test
+    fun `9_1 app session shows the package of a second process`() {
+        val session = parser.parse(
+            """
+            12-07 21:20:00 start v9.1 16gb plus=1 zone=normal restore=1 pid=900
+            12-07 21:20:05 dev.nxnative.android.peanuts:game started (pid 18412)
+            12-07 21:40:05 dev.nxnative.android.peanuts:game closed: put 4 blocks back in Movable (0 refused)
+            """.trimIndent(),
+        ).sessions.single()
+        val app = session.appSessions.single()
+        assertEquals("dev.nxnative.android.peanuts", app.app)
+        assertEquals(18412, app.pid)
+        assertTrue(app.closedByLog)
+    }
+
+    @Test
+    fun `the same pid logged again under the package or the process name is one app session`() {
+        val session = parser.parse(
+            """
+            12-07 21:20:00 start v9.1 16gb plus=1 zone=normal restore=1 pid=900
+            12-07 21:20:05 dev.nxnative.android.peanuts:game started (pid 18412)
+            12-07 21:30:05 dev.nxnative.android.peanuts started (pid 18412)
+            """.trimIndent(),
+        ).sessions.single()
+        val app = session.appSessions.single()
+        assertEquals("dev.nxnative.android.peanuts", app.app)
+        assertEquals(LocalDateTime.of(2026, 12, 7, 21, 20, 5), app.start)
+        assertNull(app.end)
+    }
+
+    @Test
+    fun `a new pid of the same package starts a new app session`() {
+        val session = parser.parse(
+            """
+            12-07 21:20:05 dev.nxnative.android.peanuts started (pid 18400)
+            12-07 21:20:35 dev.nxnative.android.peanuts:game started (pid 18412)
+            """.trimIndent(),
+        ).sessions.single()
+        assertEquals(listOf(18400, 18412), session.appSessions.map { it.pid })
+        assertEquals(listOf("dev.nxnative.android.peanuts", "dev.nxnative.android.peanuts"), session.appSessions.map { it.app })
+    }
+
+    @Test
     fun `years roll back across new year`() {
         val events = DropcacheLogParser(LocalDateTime.of(2027, 1, 2, 9, 0)).parseEvents(
             "12-31 23:59:00 stopped\n01-01 00:01:00 stopped",

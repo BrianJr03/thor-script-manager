@@ -53,10 +53,14 @@ sealed interface LogEvent {
         val freedKb: Long get() = freeAfterKb - freeBeforeKb
     }
 
-    /** `<app> started (pid N)`, with the plus result when plus is on. */
+    /**
+     * `<app> started (pid N)`, with the plus result when plus is on. 9.1 logs the process name: for a game in a second
+     * process (`dev.nxnative.android.peanuts:game`), [app] is the package and [process] the suffix (`game`).
+     */
     data class AppStarted(
         override val time: LocalDateTime,
         val app: String,
+        val process: String?,
         val pid: Int,
         val plus: PlusResult?,
     ) : LogEvent
@@ -64,7 +68,7 @@ sealed interface LogEvent {
     /** Plus ran without an app start, e.g. `back after 412 s: onlined ...`. */
     data class PlusRun(override val time: LocalDateTime, val reason: String, val plus: PlusResult) : LogEvent
 
-    /** `<app> closed: put N blocks back in Movable (M refused ...)`. */
+    /** `<app> closed: put N blocks back in Movable (M refused ...)`. [app] is the package, as in [AppStarted]. */
     data class AppClosed(override val time: LocalDateTime, val app: String, val restored: Int, val refused: Int) : LogEvent
 
     /** `retry: put N more blocks back in Movable (M still in Normal)`. */
