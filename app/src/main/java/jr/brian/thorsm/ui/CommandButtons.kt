@@ -44,6 +44,7 @@ private val COMMAND_LABELS: Map<String, Int> = mapOf(
     SaveScriptCommands.IMPORT.id to R.string.command_import,
     SaveScriptCommands.APP_LIST.id to R.string.command_app_list,
     SaveScriptCommands.APP_BACKUP.id to R.string.command_app_backup,
+    SaveScriptCommands.APP_RESTORE.id to R.string.command_app_restore,
 )
 
 /** Icons for built-in commands whose kind has none, by command id, so other commands of that kind stay as they are. */

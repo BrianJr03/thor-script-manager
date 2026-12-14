@@ -94,6 +94,7 @@ fun SnapshotsPane(
         true
     }
     val selected = state.selected
+    val app = state.selectedApp
     Column(
         modifier
             .fillMaxSize()
@@ -106,6 +107,10 @@ fun SnapshotsPane(
         val import = state.import
         when {
             import != null -> ImportPane(state, import, onIntent, onLeaveLeft, listModifier)
+            // Its own list per app, so it starts at the top with the newest backup focused.
+            app != null -> key(appFocusKey(app.packageName)) {
+                AppBackupsList(state, app, scriptName, onIntent, onLeaveLeft, listModifier)
+            }
             selected == null -> EmulatorsList(state, scriptName, onIntent, onLeaveLeft, listModifier)
             copy != null -> CopySavePane(state, copy, onIntent, onLeaveLeft, listModifier)
             // Its own list per emulator, so it starts at the top with the newest snapshot focused.
@@ -113,7 +118,18 @@ fun SnapshotsPane(
                 SnapshotsList(state, selected, scriptName, onIntent, onLeaveLeft, listModifier)
             }
         }
-        if (copy == null && import == null) GamepadHints(paneHints(selected != null, copies = state.selectedIsPc, exports = state.transferable))
+        if (copy == null && import == null) {
+            val snapshots = selected != null && app == null
+            GamepadHints(paneHints(snapshots || app != null, copies = snapshots && state.selectedIsPc, exports = snapshots && state.transferable))
+        }
+    }
+    val confirmApp = state.confirmApp
+    if (app != null && confirmApp != null) {
+        AppRestoreDialog(
+            app, confirmApp,
+            onConfirm = { onIntent(SnapshotsIntent.ConfirmAppRestore) },
+            onCancel = { onIntent(SnapshotsIntent.CancelAppRestore) },
+        )
     }
     val confirm = state.confirm
     if (selected != null && confirm != null) {
@@ -148,10 +164,13 @@ private fun EmulatorsList(
     val emulators = state.emulators
     // Focus starts on Close, and moves to the first emulator once there is one, unless the user moved on or it's
     // going back to one.
-    ListEntryFocusEffect(entry, hasRows = emulators.isNotEmpty(), logTag = TAG, active = state.focusBack == null)
+    val apps = if (state.showsApps()) state.apps else emptyList()
+    ListEntryFocusEffect(entry, hasRows = emulators.isNotEmpty() || apps.isNotEmpty(), logTag = TAG, active = state.focusBack == null)
     LaunchedEffect(state.focusBack, state.canTransfer) {
         val back = state.focusBack ?: return@LaunchedEffect
-        val index = emulators.indexOfFirst { it.id == back }
+        // App rows come after the emulators and the Apps label.
+        val appIndex = apps.indexOfFirst { appFocusKey(it.packageName) == back }
+        val index = if (appIndex >= 0) emulators.size + 1 + appIndex else emulators.indexOfFirst { it.id == back }
         if (back == IMPORT_FOCUS) {
             listState.scrollToItem(0)
             // Import waits (disabled) while the import runs: Close holds focus until it's back.
@@ -163,7 +182,7 @@ private fun EmulatorsList(
         } else if (index >= 0) {
             listState.scrollToItem((index + ROWS_START - ROW_CONTEXT).coerceAtLeast(0))
             withFrameNanos { }
-            requesters.getValue(back).requestFocusOrLog(TAG) { "the emulator row $back" }
+            requesters.getValue(back).requestFocusOrLog(TAG) { "the row $back" }
         } else {
             entry.waiting.requestFocusOrLog(TAG) { "the snapshots list's waiting control" }
         }
@@ -195,6 +214,7 @@ private fun EmulatorsList(
                     .then(if (index == 0) Modifier.focusRequester(entry.firstRow) else Modifier),
             )
         }
+        appRows(state, scriptName, requesters, firstRow = entry.firstRow.takeIf { emulators.isEmpty() }, onIntent, onLeaveLeft)
         item(key = LIST_END) { Spacer(Modifier.height(ThorSmTheme.spacing.xs)) }
     }
 }
@@ -281,7 +301,7 @@ private fun EmulatorTitle(emulator: SnapshotEmulator) {
 /** The title, then Close (or All emulators) and Refresh. Refresh waits while a command runs or without root. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PaneHeader(
+internal fun PaneHeader(
     title: @Composable () -> Unit,
     state: SnapshotsUiState,
     onIntent: (SnapshotsIntent) -> Unit,
@@ -317,15 +337,19 @@ private fun PaneHeader(
  * be, that restoring needs root, and why there's nothing to show.
  */
 @Composable
-private fun SnapshotsNotes(state: SnapshotsUiState, scriptName: String, onIntent: (SnapshotsIntent) -> Unit) {
+internal fun SnapshotsNotes(state: SnapshotsUiState, scriptName: String, onIntent: (SnapshotsIntent) -> Unit) {
     val colors = ThorSmTheme.colors
     val body = ThorSmTheme.type.body
     val announced = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     Column(Modifier.fillMaxWidth().padding(bottom = ThorSmTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
         state.restoring?.let { RestoringNote(state, it.emulator, takenAt(it)) }
+        state.restoringApp?.let { AppRestoringNote(state, it) }
         TransferNote(state, onIntent)
         CopyResultNote(state.copying, state.copyResult)
-        state.outcome?.let { OutcomeBanner(it, appNames = emptyMap(), onDismiss = { onIntent(SnapshotsIntent.DismissOutcome) }) }
+        state.outcome?.let { outcome ->
+            val appNames = state.apps.mapNotNull { app -> app.label?.let { app.packageName to it } }.toMap()
+            OutcomeBanner(outcome, appNames = appNames, onDismiss = { onIntent(SnapshotsIntent.DismissOutcome) })
+        }
         if (state.loading) {
             val text = if (state.emulators.isEmpty()) R.string.snapshots_loading else R.string.snapshots_refreshing
             Text(stringResource(text), style = body, color = colors.accent, modifier = announced)
@@ -335,7 +359,7 @@ private fun SnapshotsNotes(state: SnapshotsUiState, scriptName: String, onIntent
         if (state.available && state.listed && !state.transferable) {
             Text(stringResource(R.string.snapshots_transfer_unavailable), style = body, color = colors.textSecondary)
         }
-        if (!state.loading && state.emulators.isEmpty() && state.error == null) {
+        if (!state.loading && state.emulators.isEmpty() && state.apps.isEmpty() && state.error == null) {
             val empty = if (state.listed) stringResource(R.string.snapshots_empty, scriptName) else stringResource(R.string.snapshots_no_list)
             Text(empty, style = body, color = colors.textSecondary)
         }
@@ -448,4 +472,29 @@ private fun SnapshotsPaneLargeFontPreview() {
 @Composable
 private fun SnapshotsPaneEmulatorsLargeFontPreview() {
     PreviewSurface { SnapshotsPane(previewState, "SaveScript", onIntent = {}, onLeaveLeft = {}) }
+}
+
+private val previewAppsState = previewState.copy(appsAvailable = true, appKeep = 3, apps = PreviewAppSnapshots.apps)
+
+/** The emulators, then the backed-up apps under Apps. */
+@PanePreviews
+@Composable
+private fun SnapshotsPaneAppsPreview() {
+    PreviewSurface { SnapshotsPane(previewAppsState, "SaveScript", onIntent = {}, onLeaveLeft = {}) }
+}
+
+/** One app's backups on a single screen, while one is put back. */
+@PanePreviews
+@Composable
+private fun SnapshotsPaneAppBackupsPreview() {
+    PreviewSurface {
+        val app = PreviewAppSnapshots.gameHub
+        SnapshotsPane(previewAppsState.copy(selectedApp = app, restoringApp = app.backups[1], busy = true), "SaveScript", onIntent = {}, onLeaveLeft = {})
+    }
+}
+
+@PaneLargeFontPreviews
+@Composable
+private fun SnapshotsPaneAppBackupsLargeFontPreview() {
+    PreviewSurface { SnapshotsPane(previewAppsState.copy(selectedApp = PreviewAppSnapshots.gone), "SaveScript", onIntent = {}, onLeaveLeft = {}) }
 }

@@ -22,6 +22,15 @@ object SnapshotsTags {
     /** A snapshot in an emulator's list. */
     fun snapshot(id: String): String = "$ROW.snapshot_$id"
 
+    /** All snapshots, back from an app's backups. */
+    const val ALL_SNAPSHOTS = "$BUTTON.all_snapshots"
+
+    /** A backed-up app in the browser's first step. */
+    fun app(packageName: String): String = "$ROW.app_$packageName"
+
+    /** A backup in an app's list. */
+    fun appBackup(id: String): String = "$ROW.app_backup_$id"
+
     /** Copy save to…: a game, a target app, a container, a file of the review, and a target profile chip. */
     fun copyGame(key: String): String = "$ROW.copy_game_$key"
 

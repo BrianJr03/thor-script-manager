@@ -13,6 +13,7 @@ import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ProfileServices
 import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
+import jr.brian.thorsm.data.apps.AppBackup
 import jr.brian.thorsm.data.apps.AppLabels
 import jr.brian.thorsm.data.games.containerLabel
 import jr.brian.thorsm.data.snapshots.CopyRequest
@@ -154,6 +155,17 @@ class ServicesSnapshotsSource(
         val added = result.imported
         return if (result.succeeded && added != null) ImportRun.Done(added.emulator, added.id) else ImportRun.Failed(failureOf(result))
     }
+
+    override val appsAvailable: Boolean = services.appBackups != null
+
+    override val appRestoreCommandId: String? = services.appBackups?.restoreCommandId
+
+    override suspend fun appsInfo(folder: String, packages: Set<String>): AppsInfo {
+        val apps = services.appBackups ?: return AppsInfo()
+        return AppsInfo(supported = apps.supported(folder), keep = apps.keep(folder), installed = labels.installedApps(packages))
+    }
+
+    override suspend fun restoreApp(folder: String, backup: AppBackup): CommandOutcome? = services.appBackups?.restore(folder, backup)
 
     /** Why [result] didn't go through: its error's reason, else that SaveScript didn't say. */
     private fun failureOf(result: TransferResult): UiText =

@@ -17,6 +17,20 @@ data class AppBackupRequest(val packageName: String, val keepGameFiles: Boolean 
     }
 }
 
+/** Which backup to put back: [packageName]'s backup [id] (`YYYY-MM-DD_HHMMSS`). */
+data class AppRestoreRequest(val packageName: String, val id: String) {
+    /** savescript_app_request.txt (`APP`, `ID`); null when the package or the id isn't valid. */
+    fun requestText(): String? {
+        if (!AppNames.isValidPackage(packageName) || !AppNames.isValidBackupId(id)) return null
+        return "APP$TAB$packageName$NEWLINE" + "ID$TAB$id$NEWLINE"
+    }
+
+    private companion object {
+        const val TAB = "\t"
+        const val NEWLINE = "\n"
+    }
+}
+
 /**
  * One app backup from the snapshots list (`list` with no emulator): `APP <package> <id> <time> <bytes> <versionName>
  * <flags>`. [time] is seconds since 1970 (0 when unknown), [bytes] its size on disk.

@@ -52,7 +52,7 @@ class SaveScriptProfileTest {
         assertEquals(
             listOf(
                 "START", "STOP", "BACKUP_NOW", "REPORT", "LIST", "GAMES", "RESTORE", "MOVE_PLAN", "MOVE", "EXPORT", "IMPORT_PLAN", "IMPORT",
-                "APP_LIST", "APP_BACKUP", "AUTOSTART_ON", "AUTOSTART_OFF", "UNINSTALL",
+                "APP_LIST", "APP_BACKUP", "APP_RESTORE", "AUTOSTART_ON", "AUTOSTART_OFF", "UNINSTALL",
             ),
             profile.commands.map { it.id },
         )
@@ -148,6 +148,10 @@ class SaveScriptProfileTest {
         val apps = requireNotNull(profile.appBackups)
         assertSame(SaveScriptCommands.APP_LIST, profile.appListCommand(apps))
         assertSame(SaveScriptCommands.APP_BACKUP, profile.appBackupCommand(apps))
+        assertSame(SaveScriptCommands.APP_RESTORE, profile.appRestoreCommand(apps))
+        assertTrue(SaveScriptCommands.APP_RESTORE.id in requireNotNull(profile.progress).commandIds)
+        assertEquals("APP_KEEP", apps.keepKey)
+        assertEquals(3, apps.defaultKeep)
         assertEquals(KeyedValue("savescript.conf.example", "APP_KEEP"), apps.since)
         assertEquals(setOf("gamehub.lite", "app.gamenative"), apps.gameFilesApps)
         val excluded = FolderHashes.excludedNames(profile)

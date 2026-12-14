@@ -218,15 +218,29 @@ fun runTitle(command: RunCommand, subject: String?): String {
 @Composable
 fun runPhaseText(command: RunCommand, progress: RunProgress?): String {
     val inner = progress?.innerPhase
-    if (inner != null) return stringResource(R.string.progress_phase_prebackup_inner, stringResource(phaseRes(command, inner)))
+    if (inner != null) {
+        // An app restore's backup taken first reads as an app backup.
+        val innerCommand = if (command == RunCommand.APP_RESTORE) RunCommand.APP_BACKUP else command
+        val format = if (command == RunCommand.APP_RESTORE) R.string.progress_phase_app_prebackup_inner else R.string.progress_phase_prebackup_inner
+        return stringResource(format, stringResource(phaseRes(innerCommand, inner)))
+    }
     return stringResource(phaseRes(command, progress?.phase))
 }
 
 @StringRes
 private fun phaseRes(command: RunCommand, phase: String?): Int {
     if (command == RunCommand.APP_BACKUP) APP_BACKUP_PHASES[phase]?.let { return it }
+    if (command == RunCommand.APP_RESTORE) APP_RESTORE_PHASES[phase]?.let { return it }
     return PHASES[phase] ?: R.string.progress_phase_other
 }
+
+private val APP_RESTORE_PHASES = mapOf(
+    "check" to R.string.progress_phase_app_check,
+    "copy" to R.string.progress_phase_app_copy,
+    "prebackup" to R.string.progress_phase_app_prebackup,
+    "data" to R.string.progress_phase_app_data,
+    "ext" to R.string.progress_phase_app_ext,
+)
 
 private val APP_BACKUP_PHASES = mapOf(
     "stop" to R.string.app_backups_phase_stop,

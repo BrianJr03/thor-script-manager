@@ -6,6 +6,7 @@ import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ScriptRepository
+import jr.brian.thorsm.data.StatusWarning
 import jr.brian.thorsm.data.games.GameNames
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.profile.AppBackupsSpec
@@ -66,6 +67,10 @@ class AppBackupsRepository(
     val spec: AppBackupsSpec = requireNotNull(profile.appBackups) { "${profile.id} has no app backups" }
     private val listCommand: ScriptCommandSpec = requireNotNull(profile.appListCommand(spec)) { "${profile.id} has no app list" }
     private val backupCommand: ScriptCommandSpec = requireNotNull(profile.appBackupCommand(spec)) { "${profile.id} has no app backup" }
+    private val restoreCommand: ScriptCommandSpec = requireNotNull(profile.appRestoreCommand(spec)) { "${profile.id} has no app restore" }
+
+    /** The app restore command's id, to tell its results from other commands'. */
+    val restoreCommandId: String get() = restoreCommand.id
     private val listFile: String = requireNotNull(listCommand.outputFile)
 
     /**
@@ -134,9 +139,41 @@ class AppBackupsRepository(
         return progress.start(folder, backupCommand, request.packageName, claimed = true)?.message
     }
 
+    /**
+     * Puts [backup] back with [folder]'s version (`apprestore request`) and waits for it: SaveScript reinstalls the
+     * app from the backup when it needs to (a downgrade is allowed), backs up an installed app first, then puts back its
+     * data, Android/data, obb and permissions. In the background with its progress on the bottom screen
+     * ([RunProgressRepository.runCommand]); the result goes on every screen. One long run at a time: the run is
+     * claimed before anything async, and while another runs nothing starts and the busy result comes back.
+     */
+    suspend fun restore(folder: String, backup: AppBackup): CommandOutcome {
+        val text = AppRestoreRequest(backup.packageName, backup.id).requestText() ?: return failed(folder, UiText.Res(R.string.app_restore_invalid))
+        if (!supported(folder)) return failed(folder, UiText.Res(R.string.app_backups_needs_update, listOf(profile.name)))
+        if (!progress.claim()) return failed(folder, StatusWarning.BUSY.advice)
+        progress.whileClaimed { writeRequest(folder, text) }?.let { error ->
+            progress.release()
+            return failed(folder, error)
+        }
+        AppLog.i(TAG) { "restoring ${backup.packageName} ${backup.id} with $folder" }
+        return progress.runCommand(folder, restoreCommand, backup.packageName, claimed = true)
+            ?: CommandOutcome.Failed(folder, restoreCommand, UiText.Res(R.string.app_backups_needs_root))
+    }
+
+    /** A restore that didn't start, shown like any result. */
+    private fun failed(folder: String, reason: UiText): CommandOutcome {
+        AppLog.w(TAG) { "the app restore in $folder didn't start" }
+        return CommandOutcome.Failed(folder, restoreCommand, reason).also(scripts::showOutcome)
+    }
+
+    /** How many backups [folder]'s settings keep per app ([AppKeep]). */
+    suspend fun keep(folder: String): Int = AppKeep.of(folders.settingsText(folder), spec)
+
     /** Writes [request] for [folder]'s version; null when it's written, else why not. */
-    private suspend fun writeRequest(folder: String, request: AppBackupRequest): UiText? {
-        val text = request.requestText() ?: return UiText.Res(R.string.app_backups_invalid)
+    private suspend fun writeRequest(folder: String, request: AppBackupRequest): UiText? =
+        writeRequest(folder, request.requestText() ?: return UiText.Res(R.string.app_backups_invalid))
+
+    /** Writes the request [text] for [folder]'s version; null when it's written, else why not. */
+    private suspend fun writeRequest(folder: String, text: String): UiText? {
         if (!root.isAvailable()) return UiText.Res(R.string.app_backups_needs_root)
         folders.writeUserFile(folder, spec.requestFile, text).onFailure { e ->
             AppLog.w(TAG, e) { "cannot write ${spec.requestFile} in $folder" }

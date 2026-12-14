@@ -81,6 +81,19 @@ internal object PreviewRuns {
 
     val restoring = RunCardUiState(restoreRun, "Dolphin", elapsedSeconds = 30)
 
+    /** An app restore, in the backup it takes of the app first. */
+    val restoringApp = RunCardUiState(
+        ProgressRun(
+            "v0.1.8", RunCommand.APP_RESTORE, "gamehub.lite", NOW,
+            progress = RunProgress(
+                NOW + 20, "0.1.8", PID, RunCommand.APP_RESTORE, "gamehub.lite", "2026-12-09_222144", "prebackup", 300 * MB, 1_200 * MB,
+                message = "data",
+            ),
+        ),
+        "GameHub Lite",
+        elapsedSeconds = 20,
+    )
+
     val backingUp = RunCardUiState(
         ProgressRun(
             "v0.1.8", RunCommand.NOW, null, NOW,

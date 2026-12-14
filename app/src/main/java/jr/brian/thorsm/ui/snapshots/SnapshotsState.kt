@@ -2,6 +2,7 @@ package jr.brian.thorsm.ui.snapshots
 
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
+import jr.brian.thorsm.data.apps.AppBackup
 import jr.brian.thorsm.data.games.PcLocation
 import jr.brian.thorsm.data.games.containerLabel
 import jr.brian.thorsm.data.snapshots.Snapshot
@@ -61,8 +62,8 @@ fun onePerGame(games: List<SnapshotGame>): List<SnapshotGame> = games.distinctBy
 /** Between a PC game's container and name in [onePerGame]'s grouping; no container or name holds a NUL. */
 private const val PC_GAME_SEPARATOR = '\u0000'
 
-/** Which list the pane shows: the emulators, or one emulator's snapshots. */
-enum class SnapshotsStep { EMULATORS, SNAPSHOTS }
+/** Which list the pane shows: the emulators (and apps), one emulator's snapshots, or one app's backups. */
+enum class SnapshotsStep { EMULATORS, SNAPSHOTS, APP_BACKUPS }
 
 /**
  * The snapshot browser of one script as the screens show it: the card's summary, and while it is [open] the pane, with
@@ -122,9 +123,30 @@ data class SnapshotsUiState(
     val exportResult: ExportResult? = null,
     /** The snapshot row that takes focus once the list shows it (the one just imported). */
     val focusSnapshot: String? = null,
+    /** The script has whole app backups, so the emulators step lists the backed-up apps too. */
+    val appsAvailable: Boolean = false,
+    /** The version knows app backups (an older one shows that it needs an update). */
+    val appsSupported: Boolean = true,
+    /** Backups kept per app; null when that can't be told. */
+    val appKeep: Int? = null,
+    /** Every app with backups, A to Z. */
+    val apps: List<SnapshotApp> = emptyList(),
+    val selectedApp: SnapshotApp? = null,
+    /** The focused backup of [selectedApp]. */
+    val focusedAppBackup: AppBackup? = null,
+    /** The app backup the confirmation asks about; null while none is open. */
+    val confirmApp: AppBackup? = null,
+    /** The app backup being put back right now. */
+    val restoringApp: AppBackup? = null,
 ) {
-    val step: SnapshotsStep get() = if (selected == null) SnapshotsStep.EMULATORS else SnapshotsStep.SNAPSHOTS
-    val canRestore: Boolean get() = !busy && !longRun && !rootMissing && restoring == null && !copying && exporting == null && importing == null
+    val step: SnapshotsStep
+        get() = when {
+            selectedApp != null -> SnapshotsStep.APP_BACKUPS
+            selected != null -> SnapshotsStep.SNAPSHOTS
+            else -> SnapshotsStep.EMULATORS
+        }
+    val canRestore: Boolean
+        get() = !busy && !longRun && !rootMissing && restoring == null && restoringApp == null && !copying && exporting == null && importing == null
 
     /** A copy can run: nothing else runs and there's root. */
     val canCopy: Boolean get() = canRestore
@@ -148,6 +170,10 @@ data class SnapshotsPanelState(
     val import: ImportPanel? = null,
     /** The script can export, so Select on a snapshot exports it. */
     val exportable: Boolean = false,
+    /** The focused app (emulators step) or the open one (app backups step); null for an emulator. */
+    val app: SnapshotApp? = null,
+    /** The focused backup of [app], in the app backups step. */
+    val appBackup: AppBackup? = null,
 )
 
 /**
@@ -186,7 +212,21 @@ data class SnapshotsBrowser(
     val exporting: Snapshot? = null,
     val exportResult: ExportResult? = null,
     val focusSnapshot: String? = null,
+    /** The script has whole app backups. */
+    val appsAvailable: Boolean = false,
+    val appsInfo: AppsInfo = AppsInfo(),
+    val selectedApp: String? = null,
+    /** The app row with focus in the emulators step; null while an emulator row has it. */
+    val focusedApp: String? = null,
+    val focusedAppBackup: String? = null,
+    val confirmApp: String? = null,
+    val restoringApp: AppBackup? = null,
 ) {
+    /** Every app with backups, A to Z, each with its backups newest first. */
+    val apps: List<SnapshotApp> by lazy { SnapshotApp.of(data.appBackups, appsInfo.installed) }
+
+    fun app(packageName: String?): SnapshotApp? = apps.firstOrNull { it.packageName == packageName }
+
     /** Every emulator with snapshots, by name (then id), each with its snapshots newest first. */
     val emulators: List<SnapshotEmulator> by lazy {
         byEmulator(data.snapshots).map { (id, snapshots) ->
@@ -200,13 +240,18 @@ data class SnapshotsBrowser(
     fun forFolder(folder: String?): SnapshotsBrowser =
         if (folder == this.folder) this else SnapshotsBrowser(
             folder = folder, sharedKey = sharedKey, open = open, shown = shown, pcEmulators = pcEmulators, transferable = transferable,
+            appsAvailable = appsAvailable,
         )
 
-    fun opened(): SnapshotsBrowser =
-        copy(open = true, selected = null, focused = null, confirm = null, focusBack = null, copy = null, import = null, focusSnapshot = null)
+    fun opened(): SnapshotsBrowser = copy(
+        open = true, selected = null, focused = null, confirm = null, focusBack = null, copy = null, import = null, focusSnapshot = null,
+        selectedApp = null, focusedAppBackup = null, confirmApp = null,
+    )
 
-    fun closed(): SnapshotsBrowser =
-        copy(open = false, selected = null, focused = null, confirm = null, focusBack = null, copy = null, import = null, focusSnapshot = null)
+    fun closed(): SnapshotsBrowser = copy(
+        open = false, selected = null, focused = null, confirm = null, focusBack = null, copy = null, import = null, focusSnapshot = null,
+        selectedApp = null, focusedAppBackup = null, confirmApp = null,
+    )
 
     /** [emulator]'s snapshots, when it has any. */
     fun selecting(emulator: String): SnapshotsBrowser =
@@ -214,12 +259,15 @@ data class SnapshotsBrowser(
 
     /**
      * B: goes back a step of an open import (from its first step, to the Import button) or copy, else closes the
-     * confirmation, else goes back from the snapshots to the emulators (focusing that one), else closes.
+     * confirmation, else goes back from the snapshots or an app's backups to the emulators (focusing that row), else
+     * closes.
      */
     fun back(): SnapshotsBrowser = when {
         import != null -> import.back()?.let { copy(import = it) } ?: copy(import = null, importFocused = null, focusBack = IMPORT_FOCUS)
         copy != null -> copy(copy = copy.back())
         confirm != null -> copy(confirm = null)
+        confirmApp != null -> copy(confirmApp = null)
+        selectedApp != null -> copy(selectedApp = null, focusedAppBackup = null, focusBack = appFocusKey(selectedApp))
         selected != null -> copy(selected = null, focused = null, focusBack = selected)
         else -> closed()
     }
@@ -239,15 +287,15 @@ data class SnapshotsBrowser(
     fun asking(id: String): SnapshotsBrowser = if (emulator(selected)?.snapshot(id) == null) this else copy(confirm = id, focused = id)
 
     /** A new list: the selection, focus and confirmation stay while what they point at is still in it. */
-    fun withData(data: SnapshotsData, error: UiText?): SnapshotsBrowser {
-        val next = copy(data = data, error = error, loading = false)
+    fun withData(data: SnapshotsData, error: UiText?, appsInfo: AppsInfo = this.appsInfo): SnapshotsBrowser {
+        val next = copy(data = data, error = error, loading = false, appsInfo = appsInfo).keepingApps(this)
         val selected = next.emulator(selected)
         return next.copy(
             selected = selected?.id,
             focused = focused?.takeIf { selected?.snapshot(it) != null },
             confirm = confirm?.takeIf { selected?.snapshot(it) != null },
             copy = copy?.takeIf { selected?.id == it.source && selected.snapshot(it.snapshot) != null },
-            focusBack = if (selected == null && this.selected != null) this.selected else focusBack,
+            focusBack = if (selected == null && this.selected != null) this.selected else next.focusBack,
         )
     }
 
@@ -257,6 +305,7 @@ data class SnapshotsBrowser(
      */
     fun uiState(busy: Boolean, rootMissing: Boolean, outcome: CommandOutcome?, longRun: Boolean = false): SnapshotsUiState {
         val selected = emulator(selected)
+        val selectedApp = app(selectedApp)
         return SnapshotsUiState(
             available = true,
             folder = folder,
@@ -286,6 +335,14 @@ data class SnapshotsBrowser(
             exporting = exporting,
             exportResult = exportResult,
             focusSnapshot = focusSnapshot,
+            appsAvailable = appsAvailable,
+            appsSupported = appsInfo.supported,
+            appKeep = appsInfo.keep,
+            apps = apps,
+            selectedApp = selectedApp,
+            focusedAppBackup = selectedApp?.backup(focusedAppBackup),
+            confirmApp = selectedApp?.backup(confirmApp),
+            restoringApp = restoringApp,
         )
     }
 
@@ -299,13 +356,16 @@ data class SnapshotsBrowser(
             }
             return SnapshotsPanelState(SnapshotsStep.EMULATORS, emulator = null, focused = null, import = panel)
         }
+        app(selectedApp)?.let { app ->
+            return SnapshotsPanelState(SnapshotsStep.APP_BACKUPS, emulator = null, focused = null, app = app, appBackup = app.backup(focusedAppBackup))
+        }
         val selected = emulator(selected)
         return if (selected != null) {
             SnapshotsPanelState(
                 SnapshotsStep.SNAPSHOTS, selected, selected.snapshot(focused), copyable = selected.id in pcEmulators, exportable = transferable,
             )
         } else {
-            SnapshotsPanelState(SnapshotsStep.EMULATORS, emulator(focusedEmulator), focused = null)
+            SnapshotsPanelState(SnapshotsStep.EMULATORS, emulator(focusedEmulator), focused = null, app = app(focusedApp))
         }
     }
 }

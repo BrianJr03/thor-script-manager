@@ -2,6 +2,7 @@ package jr.brian.thorsm.data.apps
 
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
+import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ScriptRepository
 import jr.brian.thorsm.data.history.RunHistoryStore
 import jr.brian.thorsm.data.install.VersionFolders
@@ -10,6 +11,7 @@ import jr.brian.thorsm.data.integrity.TrustAnswer
 import jr.brian.thorsm.data.integrity.VersionHashes
 import jr.brian.thorsm.data.profile.SaveScriptCommands
 import jr.brian.thorsm.data.profile.SaveScriptProfile
+import jr.brian.thorsm.data.progress.RunCommand
 import jr.brian.thorsm.data.progress.RunProgressRepository
 import jr.brian.thorsm.data.root.RootCommands
 import jr.brian.thorsm.data.script.CommandLines
@@ -105,6 +107,46 @@ class AppBackupsRepositoryTest {
     }
 
     @Test
+    fun `a restore runs in the background with its progress, and its result comes back when it ends`() = withRepository { repository, root ->
+        File(dir, "savescript_progress.sh").writeText("# progress\n")
+        hashes.recordNow(VERSION).getOrThrow()
+        val status = "apprestore: gamehub.lite restored from 2026-12-09_222144 (pre-restore backup 2026-12-13_101500)"
+        root.onExec = { command ->
+            if (command == detachedRestore()) {
+                File(dir, PROGRESS).writeText(
+                    "PROGRESS\t${System.currentTimeMillis() / 1000}\t0.1.8\t4242\tapprestore\tgamehub.lite\t2026-12-09_222144\tdone\t10\t10\tbytes\t1/1\t0\t$status\n",
+                )
+                File(dir, profile.status.file).writeText("SAVESCRIPT\n2026-12-13 10:15:30  $status\nautostart: on\n")
+            }
+        }
+        val outcome = repository.restore(VERSION, AppBackup("gamehub.lite", "2026-12-09_222144", 1, 2, "5.0.9"))
+        assertEquals("APP\tgamehub.lite\nID\t2026-12-09_222144\n", File(dir, "savescript_app_request.txt").readText())
+        assertEquals(detachedRestore(), root.commands.first())
+        assertTrue(outcome is CommandOutcome.Done)
+        assertEquals(SaveScriptCommands.APP_RESTORE.id, outcome.command.id)
+        assertEquals(RunCommand.APP_RESTORE, repository.run.value?.command)
+        assertFalse(repository.run.value!!.running)
+    }
+
+    @Test
+    fun `a backup that isn't SaveScript's, or a version without restores, never runs`() = withRepository { repository, root ->
+        val bad = repository.restore(VERSION, AppBackup("gamehub.lite", "../2026", 1, 2, null))
+        assertEquals(R.string.app_restore_invalid, ((bad as CommandOutcome.Failed).message as UiText.Res).id)
+        File(dir, "savescript.conf.example").writeText("DEST=/sdcard/SaveBackups\n")
+        val old = repository.restore(VERSION, AppBackup("gamehub.lite", "2026-12-09_222144", 1, 2, null))
+        assertEquals(R.string.app_backups_needs_update, ((old as CommandOutcome.Failed).message as UiText.Res).id)
+        assertFalse(File(dir, "savescript_app_request.txt").exists())
+        assertTrue(root.commands.isEmpty())
+    }
+
+    @Test
+    fun `how many backups are kept comes from the settings`() = withRepository { repository, _ ->
+        assertEquals(3, repository.keep(VERSION))
+        File(dir, "savescript.conf").writeText("DEST=/sdcard/SaveBackups\nAPP_KEEP=6\n")
+        assertEquals(6, repository.keep(VERSION))
+    }
+
+    @Test
     fun `an invalid package never reaches the request file`() = withRepository { repository, root ->
         assertEquals(
             R.string.app_backups_invalid,
@@ -117,6 +159,8 @@ class AppBackupsRepositoryTest {
     private fun line(args: String) = CommandLines.shellLine(profile, SaveScriptCommands.LIST.copy(args = args), folders.shellPath(VERSION))
 
     private fun detachedBackup() = CommandLines.detachedShellLine(profile, SaveScriptCommands.APP_BACKUP, folders.shellPath(VERSION))
+
+    private fun detachedRestore() = CommandLines.detachedShellLine(profile, SaveScriptCommands.APP_RESTORE, folders.shellPath(VERSION))
 
     /** Runs [block] with a repository over a script repository whose gate trusts the version's files. */
     private fun withRepository(block: suspend (AppBackupsRepository, FakeRoot) -> Unit) {
