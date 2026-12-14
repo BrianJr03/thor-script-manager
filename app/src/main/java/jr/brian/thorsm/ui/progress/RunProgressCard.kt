@@ -33,6 +33,7 @@ import jr.brian.thorsm.data.progress.ProgressRun
 import jr.brian.thorsm.data.progress.ProgressUnit
 import jr.brian.thorsm.data.progress.RunCommand
 import jr.brian.thorsm.data.progress.RunEnd
+import jr.brian.thorsm.data.progress.RunPhases
 import jr.brian.thorsm.data.progress.RunProgress
 import jr.brian.thorsm.ui.components.InfoCard
 import jr.brian.thorsm.ui.formatDuration
@@ -251,6 +252,9 @@ private val PHASES = APP_BACKUP_PHASES + mapOf(
     "rewrite" to R.string.progress_phase_rewrite,
     "install" to R.string.progress_phase_install,
     "perms" to R.string.progress_phase_perms,
+    // The last line is in while ThorSM reads what the run left (an app backup's list) before it shows the end.
+    RunPhases.DONE to R.string.progress_phase_finishing,
+    RunPhases.FAILED to R.string.progress_phase_finishing,
 )
 
 @ThemePreviews

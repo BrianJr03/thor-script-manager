@@ -48,7 +48,7 @@ fun AppBackupStatusCard(
         if (startError != null || result != null) {
             ThorButton(stringResource(R.string.action_dismiss), onDismiss, Modifier.testTag(AppBackupsTags.DISMISS))
         } else {
-            Text(stringResource(R.string.app_backups_no_cancel), style = ThorSmTheme.type.caption, color = colors.textSecondary)
+            Text(stringResource(R.string.progress_no_cancel), style = ThorSmTheme.type.caption, color = colors.textSecondary)
         }
     }
 }

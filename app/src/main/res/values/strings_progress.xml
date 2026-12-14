@@ -33,6 +33,7 @@
     <string name="progress_phase_rewrite">Updating paths for this device</string>
     <string name="progress_phase_install">Installing the app</string>
     <string name="progress_phase_perms">Restoring permissions</string>
+    <string name="progress_phase_finishing">Finishing up</string>
     <string name="progress_phase_other">Working</string>
 
     <!-- How far it is -->

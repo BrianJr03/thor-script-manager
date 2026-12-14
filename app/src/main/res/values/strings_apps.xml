@@ -50,7 +50,6 @@
     <string name="app_backups_phase_data">Saving its data</string>
     <string name="app_backups_phase_ext">Saving Android/data and obb</string>
     <string name="app_backups_phase_finish">Finishing</string>
-    <string name="app_backups_no_cancel">A backup can\'t be stopped once it starts. You can leave this screen: it carries on.</string>
     <string name="app_backups_done">%1$s is backed up.</string>
     <string name="app_backups_done_size">%1$s is backed up (%2$s).</string>
     <string name="app_backups_failed">%1$s wasn\'t backed up: %2$s</string>
