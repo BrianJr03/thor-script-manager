@@ -1,12 +1,14 @@
-Thor Script Manager 1.10.0
+Thor Script Manager 1.11.0
 
-- Back up a whole app you installed with SaveScript: press Back up an app in Active or Tools and pick the app. It backs up its APK, its data, and its Android/data and obb folders, in the background. For GameHub Lite and GameNative you can leave out the games installed inside them. App backups hold the app's private data, sign-ins included, so keep the backup folder somewhere safe.
-- Back up, Restore, Copy save, Export and Import now run in the background and show their progress and time left on the bottom screen, so Start and Stop stay free.
-- On a fresh install, ThorSM opens on SaveScript. Switch to AynRamScript any time from the script switcher.
-- Fixed: with SaveScript 0.1.8, ThorSM 1.9.2 could say the version's files changed and to reinstall it after a backup. If you saw that, update ThorSM; there is no need to reinstall SaveScript.
-- Fixed: emulator names in Choose emulators no longer squeeze to one letter per line on a single screen.
-- Fixed: app icons no longer stay on the previous app when the app shown changes.
+- Restore an app from its backup: Snapshots now lists your app backups under Apps, next to the emulators, with each backup's date, size and version. Pick one to put the app back, even if you uninstalled it. A backup of the app as it is now is taken first.
+- Backup storage in Performance now counts app backups too, with a bar per app.
+- Settings: choose how many backups SaveScript keeps of each app (3 unless you change it).
+- Browse lists SaveScript first.
+- AynRamScript 9.1 is fully supported:
+  - Updating it from its own menu (Check for updates) no longer locks that version in ThorSM. If the new files match the official release, ThorSM shows it as the new version and lets you know.
+  - Performance shows its memory drops in full again.
+  - Games that run in a second process show under their app's name.
 
-Needs SaveScript 0.1.8 for app backups and progress: update it from Browse, then press Start.
+App restore needs SaveScript 0.1.8 or newer. SaveScript 0.1.9 is out too: update it from Browse, then press Start.
 
 Coming from 1.1.0 or later: ThorSM offers this update itself (or Settings, App updates, Check for updates). Coming from 1.0.0: install the APK below.
