@@ -169,7 +169,7 @@ fun InstalledVersionCard(
             val name = if (legacy) {
                 stringResource(R.string.versions_legacy_name, version.tag)
             } else {
-                version.folderName
+                version.releaseName
             }
             Text(name, style = ThorSmTheme.type.title, color = colors.textPrimary, modifier = Modifier.weight(1f))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xs)) {
@@ -189,6 +189,9 @@ fun InstalledVersionCard(
             style = ThorSmTheme.type.body,
             color = colors.textSecondary,
         )
+        version.updatedFrom?.let { from ->
+            Text(stringResource(R.string.versions_self_updated, from), style = ThorSmTheme.type.body, color = colors.textSecondary)
+        }
         Text(version.shellPath, style = ThorSmTheme.type.mono, color = colors.textTertiary)
     }
 }
@@ -210,7 +213,7 @@ private fun ReleasesList(state: VersionsUiState, onIntent: (VersionsIntent) -> U
         releases.loading -> Text(stringResource(R.string.versions_releases_loading), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
         releases.error != null -> Text(stringResource(R.string.versions_releases_error, releases.error), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.danger)
     }
-    val installed = state.snapshot.versions.map { it.folderName }.toSet()
+    val installed = state.snapshot.versions.map { it.releaseName }.toSet()
     releases.releases.forEachIndexed { index, release ->
         ReleaseCard(
             release = release,
@@ -363,6 +366,14 @@ private const val NOTES_PREVIEW_LINES = 4
 private fun InstalledVersionCardPreview() {
     PreviewSurface {
         InstalledVersionCard(PreviewData.versions[1], isActive = true, isLastRan = true, running = true, onActivate = {})
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun InstalledVersionCardSelfUpdatedPreview() {
+    PreviewSurface {
+        InstalledVersionCard(PreviewData.selfUpdatedVersion, isActive = true, isLastRan = true, running = true, onActivate = {})
     }
 }
 

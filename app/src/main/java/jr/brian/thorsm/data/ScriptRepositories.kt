@@ -12,11 +12,14 @@ import jr.brian.thorsm.data.games.SeenGames
 import jr.brian.thorsm.data.github.GitHubReleasesClient
 import jr.brian.thorsm.data.history.CommandTimingStore
 import jr.brian.thorsm.data.history.RunHistoryStore
+import jr.brian.thorsm.data.install.GitHubReleaseUnpacker
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.install.VersionInstaller
 import jr.brian.thorsm.data.integrity.ScriptFileGate
+import jr.brian.thorsm.data.integrity.SelfUpdateCheck
 import jr.brian.thorsm.data.integrity.TrustPrompts
 import jr.brian.thorsm.data.integrity.VersionHashes
+import jr.brian.thorsm.data.integrity.VersionLabels
 import jr.brian.thorsm.data.profile.ActiveProfileStore
 import jr.brian.thorsm.data.profile.ProfileRegistry
 import jr.brian.thorsm.data.profile.ScriptProfile
@@ -96,14 +99,19 @@ class ScriptRepositories @Inject constructor(
     @AppScope scope: CoroutineScope,
 ) {
     private val services = PerProfile(registry, activeProfile) { profile ->
-        val folders = VersionFolders(io, profile)
+        val records = File(context.filesDir, "$HASHES_DIR/${profile.id}")
+        val folders = VersionFolders(io, profile, VersionLabels(records)::read)
         val history = RunHistoryStore(store, profile)
-        val hashes = VersionHashes(folders, File(context.filesDir, "$HASHES_DIR/${profile.id}"), io) { file, e ->
+        val hashes = VersionHashes(folders, records, io) { file, e ->
             AppLog.w(TAG, e) { "cannot read the record $file; its version counts as not installed by ThorSM" }
         }
         val installer = VersionInstaller(context, github, folders, hashes, io)
         val releases = ReleasesRepository(profile, github, installer, SeenReleases(store, profile.id))
-        val gate = ScriptFileGate(profile, hashes, trust) { folder -> withContext(io) { folders.shellPath(folder) } }
+        val selfUpdate = profile.selfUpdate?.let {
+            val unpacker = GitHubReleaseUnpacker(github, profile, context.cacheDir)
+            SelfUpdateCheck(folders, hashes, unpacker, File(context.cacheDir, "$SELF_UPDATE_DIR/${profile.id}"), io)
+        }
+        val gate = ScriptFileGate(profile, hashes, trust, selfUpdate) { folder -> withContext(io) { folders.shellPath(folder) } }
         val scripts = ScriptRepository(root, folders, history, gate, scope, CommandTimingStore(store, profile.id)) {
             settings.startWithoutMenu(profile.id)
         }
@@ -130,5 +138,8 @@ class ScriptRepositories @Inject constructor(
 
         /** The records of each profile's version folders, in the app's private files: `<files>/script_hashes/<id>/`. */
         const val HASHES_DIR = "script_hashes"
+
+        /** Where a release is unpacked to check an update a script made from its own menu, in the app's cache. */
+        const val SELF_UPDATE_DIR = "self_update_staging"
     }
 }

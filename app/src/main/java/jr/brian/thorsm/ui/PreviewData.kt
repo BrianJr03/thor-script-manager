@@ -21,6 +21,13 @@ object PreviewData {
         ),
     )
 
+    /** A folder installed as 9.1 that AynRamScript updated to 9.2 from its own menu. */
+    val selfUpdatedVersion = InstalledVersion(
+        "9.1-auto", "9.2", ScriptPackage.AUTO, "/sdcard/Download/AynRamScript/9.1-auto",
+        StatusFile(time, "updated from 9.1 to 9.2 and started again (pid 28149), plus", false, ""), emptyList(), true, 0,
+        updatedFrom = "9.1",
+    )
+
     val snapshot = ScriptSnapshot(
         loaded = true,
         storageGranted = true,

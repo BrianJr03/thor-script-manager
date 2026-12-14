@@ -127,6 +127,10 @@
     <string name="error_files_not_trusted">Not run: ThorSM didn\'t install this version\'s files.</string>
     <string name="error_files_untrusted_auto">ThorSM didn\'t install this version\'s files, so it didn\'t run them. Run a command on this version yourself to choose whether to trust them.</string>
     <string name="error_files_trust_failed">ThorSM couldn\'t remember this version\'s files: %1$s</string>
+    <!-- The script updated a version folder from its own menu (AynRamScript 9.1 and later). -->
+    <string name="error_files_changed_offline">This version\'s files changed since it was installed, and ThorSM couldn\'t reach GitHub to check whether they\'re an official update. Connect to the internet and try again, or reinstall it.</string>
+    <string name="notice_self_updated">%1$s was updated from %2$s to %3$s from its own menu. ThorSM checked the new files against the official release and now uses them.</string>
+    <string name="versions_self_updated">Updated from %1$s in the script\'s own menu. The folder keeps its name.</string>
 
     <!-- Gamepad hints -->
     <string name="glyph_a">A</string>

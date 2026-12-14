@@ -96,7 +96,7 @@ fun OutcomeBanner(outcome: CommandOutcome, appNames: Map<String, String>, onDism
     val (title, details, color) = when (outcome) {
         is CommandOutcome.Done -> Triple(
             stringResource(R.string.outcome_done, label, outcome.folder),
-            listOfNotNull(scriptText),
+            listOfNotNull(outcome.notice?.resolve(), scriptText),
             colors.success,
         )
         is CommandOutcome.Warning -> Triple(

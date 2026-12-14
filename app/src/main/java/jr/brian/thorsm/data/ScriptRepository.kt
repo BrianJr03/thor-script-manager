@@ -95,8 +95,16 @@ sealed interface CommandOutcome {
             is Failed -> (message as? UiText.Raw)?.text
         }
 
-    /** The command ran; [status] is the line it wrote to dropcache_status.txt. */
-    data class Done(override val folder: String, override val command: ScriptCommandSpec, val status: StatusFile?) : CommandOutcome
+    /**
+     * The command ran; [status] is the line it wrote to dropcache_status.txt. [notice] is ThorSM's own news about the
+     * version, shown with it once (an update the script made from its own menu, accepted just before).
+     */
+    data class Done(
+        override val folder: String,
+        override val command: ScriptCommandSpec,
+        val status: StatusFile?,
+        val notice: UiText? = null,
+    ) : CommandOutcome
 
     /** The command ran but didn't do it all, for a reason the user can act on: [warning] says what to do. */
     data class Warning(
@@ -107,6 +115,9 @@ sealed interface CommandOutcome {
     ) : CommandOutcome
 
     data class Failed(override val folder: String, override val command: ScriptCommandSpec, val message: UiText) : CommandOutcome
+
+    /** This result with [notice] shown with it when it is [Done]; as it is otherwise. */
+    fun withNotice(notice: UiText?): CommandOutcome = if (notice != null && this is Done) copy(notice = notice) else this
 
     /** It says another snapshot, restore or backup held SaveScript's lock, so this one did nothing. */
     val busy: Boolean
@@ -397,8 +408,10 @@ class ScriptRepository(
         val command = startWithLaunchers(folder, asked)
         val gateResult = gate.check(folder, interactive)
         if (gateResult is GateResult.Closed) return notRun(folder, command, gateResult)
+        val notice = (gateResult as? GateResult.Updated)?.notice
+        if (notice != null) AppLog.i(TAG) { "$folder was updated from the script's own menu; its files match the release" }
         if (!root.isAvailable()) {
-            startManualRun(folder, command)
+            startManualRun(folder, command, notice)
             return null
         }
         val windowFile = profile.windowFile
@@ -406,7 +419,7 @@ class ScriptRepository(
         val extraArgs = skipMenuArgs(folder, command, hasWindow)
         val skipsWindow = extraArgs.isNotEmpty() || skipsWindowInSettings(folder, command, hasWindow)
         if (command.opensWindow(hasWindow, skipsWindow)) {
-            startWindowRun(folder, command)
+            startWindowRun(folder, command, notice)
             return null
         }
         _state.update { it.copy(busy = Busy(folder, command, estimateOf(command)), lastOutcome = null) }
@@ -417,7 +430,7 @@ class ScriptRepository(
                 history.add(RunRecord(folder, command, System.currentTimeMillis(), viaRoot = true))
                 val status = folders.statusOf(folder)
                 if (command.kind == CommandKind.REPORT) loadReport(folder)
-                StatusOutcome.of(folder, command, status)
+                StatusOutcome.of(folder, command, status).withNotice(notice)
             },
             onFailure = { e ->
                 AppLog.w(TAG, e) { "${command.args} failed for $folder" }
@@ -486,7 +499,7 @@ class ScriptRepository(
         return failed
     }
 
-    private suspend fun startManualRun(folder: String, command: ScriptCommandSpec) {
+    private suspend fun startManualRun(folder: String, command: ScriptCommandSpec, notice: UiText?) {
         val launcher = folders.firstExisting(folder, command.launchers)
         if (launcher == null) {
             AppLog.w(TAG) { "$folder has none of ${command.launchers}" }
@@ -498,7 +511,7 @@ class ScriptRepository(
         val run = ManualRun(folder, command, "${folders.shellPath(folder)}/$launcher", baseline)
         _state.update { it.copy(manualRun = run, lastOutcome = null) }
         watchJob?.cancel()
-        watchJob = scope.launch { watchStatus(folder, command, baseline, viaRoot = false, R.string.error_manual_timeout) }
+        watchJob = scope.launch { watchStatus(folder, command, baseline, viaRoot = false, R.string.error_manual_timeout, notice) }
     }
 
     /**
@@ -533,7 +546,7 @@ class ScriptRepository(
      * Starts in the background, so the root shell doesn't wait the up to 200 seconds AynRamScript's window stays open,
      * and watches the status file for the user's answer in that window.
      */
-    private suspend fun startWindowRun(folder: String, command: ScriptCommandSpec) {
+    private suspend fun startWindowRun(folder: String, command: ScriptCommandSpec, notice: UiText?) {
         val baseline = folders.statusOf(folder)
         root.exec(CommandLines.detachedShellLine(profile, command, folders.shellPath(folder))).onFailure { e ->
             AppLog.w(TAG, e) { "${command.args} failed for $folder" }
@@ -545,7 +558,7 @@ class ScriptRepository(
         val run = WindowRun(folder, command, baseline, menu = folders.takesWindowSkip(folder))
         _state.update { it.copy(windowRun = run, lastOutcome = null) }
         watchJob?.cancel()
-        watchJob = scope.launch { watchStatus(folder, command, baseline, viaRoot = true, R.string.error_window_timeout) }
+        watchJob = scope.launch { watchStatus(folder, command, baseline, viaRoot = true, R.string.error_window_timeout, notice) }
     }
 
     /** Waits for the status file to change after [baseline], then records the run like one that returned right away. */
@@ -555,11 +568,12 @@ class ScriptRepository(
         baseline: StatusFile?,
         viaRoot: Boolean,
         @StringRes timeoutMessage: Int,
+        notice: UiText?,
     ) {
         val deadline = System.currentTimeMillis() + MANUAL_WATCH_MS
         while (System.currentTimeMillis() < deadline) {
             delay(MANUAL_POLL_MS)
-            val outcome = StatusOutcome.after(folder, command, baseline, folders.statusOf(folder)) ?: continue
+            val outcome = StatusOutcome.after(folder, command, baseline, folders.statusOf(folder))?.withNotice(notice) ?: continue
             history.add(RunRecord(folder, command, System.currentTimeMillis(), viaRoot = viaRoot))
             if (command.kind == CommandKind.REPORT) loadReport(folder)
             _state.update { it.copy(manualRun = null, windowRun = null, lastOutcome = outcome) }

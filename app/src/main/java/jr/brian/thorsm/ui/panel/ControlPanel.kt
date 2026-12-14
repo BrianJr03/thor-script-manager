@@ -40,6 +40,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import jr.brian.thorsm.R
+import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.Busy
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ScriptSnapshot
@@ -276,6 +277,7 @@ private fun PanelOutcome(outcome: CommandOutcome?, busy: Busy?, appNames: Map<St
     val scriptText = outcome?.scriptText?.let { withAppNames(it, appNames) }
     val text = when {
         busy != null -> busyText(busy)
+        outcome is CommandOutcome.Done && outcome.notice != null -> listOfNotNull(outcome.notice.resolve(), scriptText).joinToString(LINE_BREAK)
         outcome is CommandOutcome.Done && outcome.command.kind == CommandKind.REPORT -> stringResource(R.string.panel_report_ready)
         outcome is CommandOutcome.Done -> scriptText ?: stringResource(R.string.outcome_done, commandLabel(outcome.command).resolve(), outcome.folder)
         outcome is CommandOutcome.Warning -> outcome.warning.advice.resolve()
@@ -383,6 +385,7 @@ private sealed interface PanelSlot {
 private const val NARROW_COLUMNS = 2
 private const val WIDE_COLUMNS = 4
 private const val PANEL_SWITCHER_KEY = "panelScripts"
+private const val LINE_BREAK = "\n"
 private const val TAG = "ControlPanel"
 
 private val PREVIEW_MEMORY = (0 until 30).map { MemInfo(15_621_188, 2_500_000L + it * 50_000L, 9_000_000, 4_000_000L - it * 40_000L, 0) }
@@ -452,6 +455,20 @@ private fun ControlPanelWarningPreview() {
             ScriptSwitcherUiState("savescript", PREVIEW_SCRIPTS),
             {},
         )
+    }
+}
+
+@BottomScreenPreviews
+@Composable
+private fun ControlPanelSelfUpdatedPreview() {
+    PreviewSurface {
+        val outcome = CommandOutcome.Done(
+            "9.1-auto",
+            AynRamScriptCommands.START_PLUS,
+            StatusFile(null, "running (pid 28149), plus", true, ""),
+            UiText.Res(R.string.notice_self_updated, listOf("AynRamScript", "9.1", "9.2")),
+        )
+        ControlPanel(ControlUiState(PreviewData.snapshot.copy(lastOutcome = outcome)), {}, ScriptSwitcherUiState("aynramscript", PREVIEW_SCRIPTS), {})
     }
 }
 

@@ -23,7 +23,16 @@ data class InstalledVersion(
     val fingerprints: List<String?>,
     val hasConf: Boolean,
     val installedAtMillis: Long,
+    /**
+     * The version the folder was installed as, when the script since updated it from its own menu and ThorSM accepted
+     * the new files; [tag] is then the version they are now. Null otherwise.
+     */
+    val updatedFrom: String? = null,
 ) {
+    /** The folder a fresh install of this version and package would get: [folderName] unless it was updated in place. */
+    val releaseName: String
+        get() = if (updatedFrom != null && pkg != null) folderName(tag, pkg) else folderName
+
     companion object {
         /**
          * `8.3-16gb` → (`8.3`, 16gb): the tag is everything before the last `-`. A profile without variants names its

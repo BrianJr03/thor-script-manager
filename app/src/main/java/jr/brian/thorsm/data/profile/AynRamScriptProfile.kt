@@ -47,9 +47,11 @@ val AynRamScriptProfile = ScriptProfile(
     autoVariant = AynRamScriptVariants.AUTO.key,
     entry = "dropcache_ctl.sh",
     // Up to 8.5 a release ships all but dropcache_run_basic.sh; 8.6 ships run_plus, run_basic, stop, report and uninstall.
+    // 9.1 adds dropcache_update.sh, which otherwise runs the most recently changed dropcache_ctl.sh on the device.
     launchers = listOf(
         "dropcache_run_plus.sh", "dropcache_run.sh", "dropcache_run_basic.sh", "dropcache_stop.sh", "dropcache_report.sh",
         "dropcache_apps.sh", "dropcache_autostart_on.sh", "dropcache_autostart_off.sh", "dropcache_uninstall.sh",
+        "dropcache_update.sh",
     ),
     scriptFiles = listOf("dropcache_ctl.sh", "dropcache_body.sh", "dropcache_tuning.sh"),
     userFiles = listOf("dropcache.conf", "dropcache_status.txt", "dropcache_report.txt", "dropcache_apps.txt"),
@@ -88,4 +90,9 @@ val AynRamScriptProfile = ScriptProfile(
     notification = ConfSwitch(key = "NOTIFY", off = "off", since = KeyedValue("dropcache_body.sh", "NOTIFY")),
     // 8.9 and later ask every user to send dropcache_report.txt with this template.
     deviceReportUrl = "https://github.com/asa07-salihg/AynRamScript/issues/new?template=device_report.md",
+    // 9.1 and later: `dropcache_ctl.sh update` (Check for updates in its menu, or dropcache_update.sh).
+    selfUpdate = SelfUpdateSpec(
+        fileList = "dropcache_files.txt",
+        header = "# AynRamScript files, package {package}, version {version}",
+    ),
 )

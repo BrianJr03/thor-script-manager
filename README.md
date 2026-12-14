@@ -128,6 +128,17 @@ the SHA-256 of every file it installs (in its private storage, leaving out the s
 files the profile declares), and checks them again before every command: if a file changed, appeared or went missing,
 the command doesn't run until you reinstall. A version ThorSM didn't install asks once whether to trust its files.
 
+**Updating AynRamScript.** With ThorSM, update from Browse: it installs the new version next to the old one. AynRamScript
+9.1 and later can also update itself (Check for updates in its menu, or `dropcache_update.sh`), which replaces the
+files in that version folder. ThorSM accepts such an update when every file matches the official release: before the
+next command it reads the folder's `dropcache_files.txt`, downloads that release's zip for the folder's package from
+GitHub, and compares each file's SHA-256. ThorSM accepts it if every file matches that release: it records the new
+files, points the folder's launchers at it again, shows the folder as the new version (the folder keeps its name), and
+notes the update with the next command that finishes. Which version is active doesn't change. If a file doesn't
+match, the folder stays blocked until you reinstall, and ThorSM doesn't download that release again until the
+folder's `dropcache_files.txt` changes. If GitHub can't be reached, it stays blocked and says so, and the next command
+tries again.
+
 The active version can't be deleted. Start another version or uninstall first.
 
 A script's install folder is matched in any case, since shared storage is case-insensitive. Nothing is renamed on

@@ -37,6 +37,11 @@ class VersionFolders(
     private val io: CoroutineDispatcher,
     /** The script these folders hold. */
     val profile: ScriptProfile = AynRamScriptProfile,
+    /**
+     * The version a folder was updated to from the script's own menu (`VersionLabels.read`), or null; blocking. Such a
+     * folder shows that version, not the one in its name.
+     */
+    private val versionLabel: (String) -> String? = { null },
     /** Shared storage's Download folder; a test passes its own. */
     private val downloadDir: () -> File = { File(Environment.getExternalStorageDirectory(), DOWNLOAD_DIR) },
 ) {
@@ -84,15 +89,17 @@ class VersionFolders(
         } else {
             InstalledVersion.splitFolderName(name, profile)
         }
+        val label = if (name == legacyFolder) null else versionLabel(name)
         return InstalledVersion(
             folderName = name,
-            tag = tag,
+            tag = label ?: tag,
             pkg = pkg,
             shellPath = shellPath(name),
             status = readText(File(dir, profile.status.file))?.let(::parseStatus),
             fingerprints = runtime.fingerprintFiles.map { md5(File(dir, it)) },
             hasConf = config != null && File(dir, config.file).isFile,
             installedAtMillis = File(dir, profile.entry).lastModified(),
+            updatedFrom = tag.takeIf { label != null },
         )
     }
 
