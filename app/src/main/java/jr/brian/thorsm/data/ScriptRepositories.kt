@@ -108,9 +108,9 @@ class ScriptRepositories @Inject constructor(
             settings.startWithoutMenu(profile.id)
         }
         val games = if (profile.capabilities.games) GamesRepository(folders, scripts, SeenGames(store, profile.id), root, io) else null
-        val snapshots = if (profile.capabilities.snapshots) SnapshotsRepository(folders, scripts, games, root, io) else null
-        val processStats = if (profile.capabilities.processStats) ProcessStatsReader(root, profile.runtime) else null
         val progress = profile.progress?.let { RunProgressRepository(folders, scripts, root, scope) }
+        val snapshots = if (profile.capabilities.snapshots) SnapshotsRepository(folders, scripts, games, root, io, progress) else null
+        val processStats = if (profile.capabilities.processStats) ProcessStatsReader(root, profile.runtime) else null
         val appBackups = snapshots?.takeIf { profile.capabilities.appBackups }?.let { list ->
             progress?.let { AppBackupsRepository(folders, scripts, list, it, root, io) }
         }

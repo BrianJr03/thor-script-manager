@@ -161,7 +161,13 @@ class SnapshotsControllerTest {
         assertNull(controller.state.value.confirm)
         assertTrue(controller.state.value.busy)
 
-        source.scripts.update { it.copy(busy = null) }
+        // A long run in the background (Back up now, an app backup) blocks it too.
+        source.scripts.update { it.copy(busy = null, longRun = true) }
+        controller.onIntent(SnapshotsIntent.AskRestore(dolphinNew.id))
+        assertNull(controller.state.value.confirm)
+        assertFalse(controller.state.value.canTransfer)
+
+        source.scripts.update { it.copy(longRun = false) }
         controller.onIntent(SnapshotsIntent.AskRestore(dolphinNew.id))
         // Something started between the question and the answer.
         source.scripts.update { it.copy(rootAvailable = false) }

@@ -2,9 +2,12 @@ package jr.brian.thorsm.data.progress
 
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
+import jr.brian.thorsm.data.Busy
 import jr.brian.thorsm.data.CommandOutcome
+import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.StatusWarning
 import jr.brian.thorsm.data.profile.SaveScriptCommands
+import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.script.StatusFile
 import jr.brian.thorsm.ui.progress.RunCard
 import org.junit.Assert.assertEquals
@@ -158,6 +161,15 @@ class RunProgressTest {
             CommandOutcome.Failed("v", command, UiText.Res(R.string.progress_end_killed)),
             RunProgressRepository.outcomeOf("v", command, RunEnd.Killed, status("now: 1 backed up")),
         )
+    }
+
+    @Test
+    fun `a long run blocks the other long commands, not Start or Stop`() {
+        val snapshot = ScriptSnapshot(profile = SaveScriptProfile, longRun = true)
+        assertFalse(snapshot.canRun(SaveScriptCommands.BACKUP_NOW))
+        assertTrue(snapshot.canRun(SaveScriptCommands.STOP))
+        assertTrue(snapshot.copy(longRun = false).canRun(SaveScriptCommands.BACKUP_NOW))
+        assertFalse(snapshot.copy(longRun = false, busy = Busy("v", SaveScriptCommands.STOP)).canRun(SaveScriptCommands.START))
     }
 
     @Test

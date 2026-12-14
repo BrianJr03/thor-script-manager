@@ -69,6 +69,9 @@ data class ScriptSnapshot(
 
     fun version(folder: String?): InstalledVersion? = versions.firstOrNull { it.folderName == folder }
 
+    /** [command] can start now: nothing runs, and it isn't a long one while another long run goes on ([longRun]). */
+    fun canRun(command: ScriptCommandSpec): Boolean = busy == null && !(longRun && command.id in profile.progress?.commandIds.orEmpty())
+
     /** Starting [folder] would stop another version that is running now. */
     fun startReplaces(folder: String): Boolean = active.running == true && active.activeFolder != folder
 
