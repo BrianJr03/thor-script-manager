@@ -74,7 +74,12 @@ also shows the mode, autostart and live free memory and file cache readings; for
 with a sparkline each (the same readings as Performance, one shared read every 3 seconds while either shows them). After a command, the script's status
 line shows under the buttons, with app names in place of package names. While a command runs, it shows about how long it takes (from its last few runs; nothing the first time), and so does Active. It runs in its own task and shares state
 with the top screen, so both screens always agree. The navigation bar stays hidden there; swipe up from the bottom
-edge to show it for a moment. On a single-screen device the panel sits on the right of the top screen instead. With
+edge to show it for a moment. While a long SaveScript run goes on (an app backup), a progress card sits on top of the
+bottom screen, over the snapshot browser's and app picker's details too: what runs and on what, the phase, a bar and
+the amount when SaveScript knows the total, and the time left (or how long it has run). It stays for a few seconds after
+the run ends with done or why not. ThorSM follows `savescript_progress.txt` only while a run goes on, and picks up a run
+that is still going when it opens again. On a single-screen device the panel sits on the right of the top screen instead,
+with the card on top of it. With
 Second display off in Settings, ThorSM leaves the bottom screen alone; Code shows its explanations under the code.
 
 ## Gamepad
@@ -324,7 +329,8 @@ how long they're kept, and restore. Commands:
   can't be picked. The confirmation (focus starts on Cancel) gives the size and the free space, and for GameHub Lite
   and GameNative, Skip game installs (on by default). The backup runs in the background (`appbackup request`,
   reading `savescript_app_request.txt`) while ThorSM follows `savescript_progress.txt`: phase, amount and time
-  left. It can't be stopped once started. On the Thor the bottom screen shows the focused app's size per part.
+  left, on the shared progress card. It can't be stopped once started. On the Thor the bottom screen shows the
+  focused app's size per part.
 
 Its settings live in `savescript.conf` in the version folder; without one, the values in `savescript.conf.example`
 apply. The first save in Watched emulators creates `savescript.conf` as a copy of the example, comments and all, with

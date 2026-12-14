@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The progress card of a long run (a snapshot, restore, copy, export, import or app backup) on the bottom screen. -->
+<resources>
+    <!-- What runs, on what -->
+    <string name="progress_title_now">Backing up saves</string>
+    <string name="progress_title_now_on">Backing up %1$s</string>
+    <string name="progress_title_restore">Restoring a snapshot</string>
+    <string name="progress_title_restore_on">Restoring %1$s</string>
+    <string name="progress_title_move">Copying a save</string>
+    <string name="progress_title_move_on">Copying a save from %1$s</string>
+    <string name="progress_title_export">Exporting a snapshot</string>
+    <string name="progress_title_export_on">Exporting a snapshot of %1$s</string>
+    <string name="progress_title_import">Importing a snapshot</string>
+    <string name="progress_title_import_on">Importing a snapshot for %1$s</string>
+    <string name="progress_title_app_backup">Backing up an app</string>
+    <string name="progress_title_app_restore">Restoring an app</string>
+    <string name="progress_title_app_restore_on">Restoring %1$s</string>
+
+    <!-- What it does now -->
+    <string name="progress_phase_scan">Looking for changed saves</string>
+    <string name="progress_phase_pack">Packing the files</string>
+    <string name="progress_phase_compress">Compressing</string>
+    <string name="progress_phase_check">Checking the files</string>
+    <string name="progress_phase_write">Writing</string>
+    <string name="progress_phase_prune">Removing old snapshots</string>
+    <string name="progress_phase_copy">Copying the files</string>
+    <string name="progress_phase_unpack">Unpacking</string>
+    <string name="progress_phase_stop">Closing the app</string>
+    <string name="progress_phase_prebackup">Taking a safety snapshot first</string>
+    <string name="progress_phase_prebackup_inner">Safety snapshot first: %1$s</string>
+    <string name="progress_phase_owners">Setting file owners</string>
+    <string name="progress_phase_read">Reading</string>
+    <string name="progress_phase_rewrite">Updating paths for this device</string>
+    <string name="progress_phase_install">Installing the app</string>
+    <string name="progress_phase_perms">Restoring permissions</string>
+    <string name="progress_phase_other">Working</string>
+
+    <!-- How far it is -->
+    <string name="progress_part">Emulator %1$d of %2$d</string>
+    <string name="progress_amount">%1$s of %2$s</string>
+    <plurals name="progress_amount_files">
+        <item quantity="one">%1$d of %2$d file</item>
+        <item quantity="other">%1$d of %2$d files</item>
+    </plurals>
+    <string name="progress_time_left">About %1$s left</string>
+    <string name="progress_time_running">Running for %1$s</string>
+    <string name="progress_no_cancel">This can\'t be stopped once it starts. It carries on if you leave.</string>
+
+    <!-- How it ended -->
+    <string name="progress_done_now">Saves are backed up.</string>
+    <string name="progress_done_restore">The snapshot is restored.</string>
+    <string name="progress_done_restore_on">%1$s is restored.</string>
+    <string name="progress_done_move">The save is copied.</string>
+    <string name="progress_done_export">The snapshot is exported.</string>
+    <string name="progress_done_export_on">The %1$s snapshot is exported.</string>
+    <string name="progress_done_import">The snapshot is imported.</string>
+    <string name="progress_done_app_backup">The app is backed up.</string>
+    <string name="progress_done_app_restore">The app is restored.</string>
+    <string name="progress_failed_now">Saves weren\'t backed up.</string>
+    <string name="progress_failed_restore">The snapshot wasn\'t restored.</string>
+    <string name="progress_failed_restore_on">%1$s wasn\'t restored.</string>
+    <string name="progress_failed_move">The save wasn\'t copied.</string>
+    <string name="progress_failed_export">The snapshot wasn\'t exported.</string>
+    <string name="progress_failed_export_on">The %1$s snapshot wasn\'t exported.</string>
+    <string name="progress_failed_import">The snapshot wasn\'t imported.</string>
+    <string name="progress_failed_app_backup">The app wasn\'t backed up.</string>
+    <string name="progress_failed_app_backup_on">%1$s wasn\'t backed up.</string>
+    <string name="progress_failed_app_restore">The app wasn\'t restored.</string>
+    <string name="progress_end_refused">Another backup or restore was running, so this one didn\'t start.</string>
+    <string name="progress_end_stopped">It was stopped before it finished.</string>
+    <string name="progress_end_killed">It stopped without finishing. SaveScript may have been closed.</string>
+    <string name="progress_end_no_answer">SaveScript stopped answering, so it may have stopped.</string>
+    <string name="progress_unknown_command">ThorSM can\'t follow this command.</string>
+</resources>

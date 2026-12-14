@@ -20,6 +20,8 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.ui.components.InfoCard
 import jr.brian.thorsm.ui.components.InfoRow
 import jr.brian.thorsm.ui.performance.SizeBar
+import jr.brian.thorsm.ui.progress.RunCardUiState
+import jr.brian.thorsm.ui.progress.RunProgressCard
 import jr.brian.thorsm.ui.theme.BottomScreenPreviews
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -27,12 +29,12 @@ import jr.brian.thorsm.ui.tools.AppIcon
 import jr.brian.thorsm.ui.tools.formatBytes
 
 /**
- * The bottom screen while the app backup picker is open on the top screen: the running backup, then the focused app's
- * details (its package, version, installer, its size per part with bars, and its last backup), and for an app with
- * game installs inside, that they're left out unless the confirmation keeps them.
+ * The bottom screen while the app backup picker is open on the top screen: the running backup ([progress], the shared
+ * progress card), then the focused app's details (its package, version, installer, its size per part with bars, and
+ * its last backup), and for an app with game installs inside, that they're left out unless the confirmation keeps them.
  */
 @Composable
-fun AppBackupsPanel(state: AppBackupsPanelState, modifier: Modifier = Modifier) {
+fun AppBackupsPanel(state: AppBackupsPanelState, modifier: Modifier = Modifier, progress: @Composable (Modifier) -> Unit = {}) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
     val details = Modifier.fillMaxWidth().widthIn(max = spacing.explanationWidth)
@@ -41,9 +43,7 @@ fun AppBackupsPanel(state: AppBackupsPanelState, modifier: Modifier = Modifier) 
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         Text(stringResource(R.string.app_backups_title), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
-        state.run?.takeIf { it.running }?.let { run ->
-            InfoCard(details, focusable = false) { AppBackupProgressBody(run, state.runLabel ?: run.packageName) }
-        }
+        progress(details)
         val row = state.row
         if (row == null) {
             Text(stringResource(R.string.app_backups_panel_pick), style = ThorSmTheme.type.body, color = colors.textSecondary)
@@ -98,21 +98,21 @@ private fun SizePart(label: String, bytes: Long?, largest: Long) {
 @BottomScreenPreviews
 @Composable
 private fun AppBackupsPanelPreview() {
-    PreviewSurface { AppBackupsPanel(AppBackupsPanelState(PreviewAppBackups.gameHubRow, gameFiles = true, run = null)) }
+    PreviewSurface { AppBackupsPanel(AppBackupsPanelState(PreviewAppBackups.gameHubRow, gameFiles = true)) }
 }
 
 @BottomScreenPreviews
 @Composable
 private fun AppBackupsPanelRunningPreview() {
     PreviewSurface {
-        AppBackupsPanel(AppBackupsPanelState(PreviewAppBackups.rows[0], gameFiles = false, run = PreviewAppBackups.running, runLabel = "GameHub Lite"))
+        AppBackupsPanel(AppBackupsPanelState(PreviewAppBackups.rows[0], gameFiles = false)) { RunProgressCard(RunCardUiState(PreviewAppBackups.running, "GameHub Lite"), it) }
     }
 }
 
 @BottomScreenPreviews
 @Composable
 private fun AppBackupsPanelBlockedPreview() {
-    PreviewSurface { AppBackupsPanel(AppBackupsPanelState(PreviewAppBackups.rows[2], gameFiles = false, run = null)) }
+    PreviewSurface { AppBackupsPanel(AppBackupsPanelState(PreviewAppBackups.rows[2], gameFiles = false)) }
 }
 
 /** The bottom screen's size at twice the font size, light and dark. */
@@ -123,11 +123,13 @@ private annotation class BottomScreenLargeFontPreviews
 @BottomScreenLargeFontPreviews
 @Composable
 private fun AppBackupsPanelLargeFontPreview() {
-    PreviewSurface { AppBackupsPanel(AppBackupsPanelState(PreviewAppBackups.gameHubRow, gameFiles = true, run = PreviewAppBackups.running, runLabel = "GameHub Lite")) }
+    PreviewSurface {
+        AppBackupsPanel(AppBackupsPanelState(PreviewAppBackups.gameHubRow, gameFiles = true)) { RunProgressCard(RunCardUiState(PreviewAppBackups.running, "GameHub Lite"), it) }
+    }
 }
 
 @BottomScreenPreviews
 @Composable
 private fun AppBackupsPanelPickPreview() {
-    PreviewSurface { AppBackupsPanel(AppBackupsPanelState(row = null, gameFiles = false, run = null)) }
+    PreviewSurface { AppBackupsPanel(AppBackupsPanelState(row = null, gameFiles = false)) }
 }

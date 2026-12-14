@@ -5,9 +5,11 @@ import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.apps.AppBackup
 import jr.brian.thorsm.data.apps.AppBackupRequest
 import jr.brian.thorsm.data.apps.AppBackupResult
-import jr.brian.thorsm.data.apps.AppBackupRun
 import jr.brian.thorsm.data.apps.AppList
 import jr.brian.thorsm.data.apps.AppsRead
+import jr.brian.thorsm.data.apps.appBackupResult
+import jr.brian.thorsm.data.progress.ProgressRun
+import jr.brian.thorsm.data.progress.RunCommand
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,8 +53,8 @@ interface AppBackupsSource {
     /** The script's shared state: the version the screens act on and whether a command runs. */
     val scripts: StateFlow<ScriptSnapshot>
 
-    /** The backup started last (the app backups repository's run). */
-    val run: StateFlow<AppBackupRun?>
+    /** The long run started last (the app backups repository's run): a backup, or another command's run. */
+    val run: StateFlow<ProgressRun?>
 
     /** The apps whose data holds game installs a backup can leave out. */
     val gameFilesApps: Set<String>
@@ -106,7 +108,7 @@ class AppBackupsController(
         }
         scope.launch {
             // A backup that just ended added one: read the backups again.
-            source.run.map { it?.result is AppBackupResult.Done }.distinctUntilChanged().collect { done ->
+            source.run.map { it?.appBackupResult is AppBackupResult.Done }.distinctUntilChanged().collect { done ->
                 if (done) picker.value.folder?.let { reloadBackups(it) }
             }
         }
@@ -214,8 +216,12 @@ class AppBackupsController(
         }
     }
 
-    private fun uiState(scripts: ScriptSnapshot, run: AppBackupRun?, picker: AppBackupsUiState): AppBackupsUiState =
-        picker.copy(run = run?.takeIf { it.folder == picker.folder }, busy = scripts.busy != null)
+    private fun uiState(scripts: ScriptSnapshot, run: ProgressRun?, picker: AppBackupsUiState): AppBackupsUiState =
+        picker.copy(
+            run = run?.takeIf { it.folder == picker.folder && it.command == RunCommand.APP_BACKUP },
+            busy = scripts.busy != null,
+            longRun = scripts.longRun,
+        )
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

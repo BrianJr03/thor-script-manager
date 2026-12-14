@@ -88,15 +88,19 @@ class GamesPanelViewModel @Inject constructor(store: GamesFocusStore) : ViewMode
     val panel: StateFlow<GamesPanelState?> = store.panel
 }
 
-/** Bottom screen while a games picker is open: what isn't backed up, then the focused game's details. */
+/**
+ * Bottom screen while a games picker is open: a long run's progress card ([progress]), what isn't backed up, then the
+ * focused game's details.
+ */
 @Composable
-fun GamesPanel(state: GamesPanelState, modifier: Modifier = Modifier) {
+fun GamesPanel(state: GamesPanelState, modifier: Modifier = Modifier, progress: @Composable (Modifier) -> Unit = {}) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
+        progress(Modifier.fillMaxWidth().widthIn(max = spacing.explanationWidth))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
             EmulatorIcon(state.emulator)
             Text(

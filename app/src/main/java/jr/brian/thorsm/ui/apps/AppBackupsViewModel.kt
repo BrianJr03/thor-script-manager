@@ -11,11 +11,11 @@ import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.apps.AppBackup
 import jr.brian.thorsm.data.apps.AppBackupRequest
-import jr.brian.thorsm.data.apps.AppBackupRun
 import jr.brian.thorsm.data.apps.AppBackupsRepository
 import jr.brian.thorsm.data.apps.AppLabels
 import jr.brian.thorsm.data.apps.AppList
 import jr.brian.thorsm.data.apps.AppsRead
+import jr.brian.thorsm.data.progress.ProgressRun
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,7 +55,7 @@ class ServicesAppBackupsSource(
     private val repository: AppBackupsRepository,
     private val labels: AppLabels,
 ) : AppBackupsSource {
-    override val run: StateFlow<AppBackupRun?> = repository.run
+    override val run: StateFlow<ProgressRun?> = repository.run
     override val gameFilesApps: Set<String> = repository.spec.gameFilesApps
 
     override suspend fun supported(folder: String): Boolean = repository.supported(folder)
