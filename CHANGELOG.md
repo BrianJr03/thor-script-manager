@@ -7,6 +7,9 @@
 - Performance > Backup storage now counts app backups too, with a bar per app, and the total includes them.
 - Settings: choose how many backups SaveScript keeps of each app (3 unless you change it).
 
+### Changed
+- Browse lists SaveScript first.
+
 ## [1.10.0] - 2026-12-14
 
 ### Added

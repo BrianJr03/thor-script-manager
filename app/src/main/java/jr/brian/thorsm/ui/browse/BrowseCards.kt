@@ -4,6 +4,7 @@ import jr.brian.thorsm.data.ReleasesState
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.github.AppVersion
 import jr.brian.thorsm.data.github.Release
+import jr.brian.thorsm.data.profile.ProfileRegistry
 import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.domain.NotRunningYet
 import jr.brian.thorsm.domain.StartNewVersion
@@ -47,6 +48,10 @@ data class BrowseCard(
 
 /** Builds Browse's cards from what each script's repositories hold. */
 object BrowseCards {
+    /** Browse's card order: the [registry]'s default script (SaveScript) first, then the others in registry order. */
+    fun order(registry: ProfileRegistry): List<ScriptProfile> =
+        listOf(registry.default) + registry.profiles.filter { it.id != registry.default.id }
+
     /** One card per profile, in [profiles] (registry) order. [hiddenTags]: each script's hidden "isn't running yet" tag. */
     fun of(
         profiles: List<ScriptProfile>,

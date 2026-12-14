@@ -37,6 +37,14 @@ class BrowseCardsTest {
     private fun loaded(vararg releases: Release) = ReleasesState(releases = releases.toList(), loaded = true)
 
     @Test
+    fun `Browse lists SaveScript first, then the others in registry order`() {
+        assertEquals(listOf(save, ayn), BrowseCards.order(ProfileRegistry(profiles)))
+        val other = TestProfiles.OTHER
+        assertEquals(listOf(save, ayn, other), BrowseCards.order(ProfileRegistry(listOf(ayn, other, save))))
+        assertEquals(listOf(ayn, other), BrowseCards.order(ProfileRegistry(listOf(ayn, other))))
+    }
+
+    @Test
     fun `one card per script in registry order, whichever is active`() {
         val cards = BrowseCards.of(profiles, save.id, emptyMap(), emptyMap())
         assertEquals(listOf(ayn.id, save.id), cards.map { it.profileId })
