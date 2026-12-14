@@ -160,8 +160,36 @@ class AppBackupsControllerTest {
         controller.onIntent(AppBackupsIntent.Open)
         controller.onIntent(AppBackupsIntent.AskBackup("org.dolphinemu.dolphinemu"))
         controller.onIntent(AppBackupsIntent.ConfirmBackup)
-        assertEquals(UiText.Res(R.string.app_backups_needs_root), controller.state.value.startError)
+        assertEquals(UiText.Res(R.string.app_backups_start_failed, listOf(UiText.Res(R.string.app_backups_needs_root))), controller.state.value.startError)
         controller.onIntent(AppBackupsIntent.DismissResult)
+        assertNull(controller.state.value.startError)
+    }
+
+    @Test
+    fun `a backup refused while a run started elsewhere holds the lock says it didn't start`() = withController { controller, source, _ ->
+        controller.onIntent(AppBackupsIntent.Open)
+        controller.onIntent(AppBackupsIntent.AskBackup("org.dolphinemu.dolphinemu"))
+        controller.onIntent(AppBackupsIntent.ConfirmBackup)
+        val mine = ProgressRun("v0.1.8", RunCommand.APP_BACKUP, "org.dolphinemu.dolphinemu", 100)
+        source.run.value = mine
+        assertNull(controller.state.value.startError)
+        // SaveScript refused it, and the watcher's backup that held the lock is followed instead.
+        val refused = mine.copy(end = RunEnd.Refused(UiText.Raw("appbackup: another snapshot is in progress")))
+        source.run.value = ProgressRun("v0.1.8", RunCommand.NOW, null, 98, resumed = true, insteadOf = refused)
+        assertEquals(UiText.Res(R.string.progress_end_refused), controller.state.value.startError)
+        assertNull(controller.state.value.run)
+        controller.onIntent(AppBackupsIntent.DismissResult)
+        assertNull(controller.state.value.startError)
+        // The followed run ending doesn't bring it back.
+        source.run.value = source.run.value?.copy(end = RunEnd.Done("now: 1 backed up"))
+        assertNull(controller.state.value.startError)
+    }
+
+    @Test
+    fun `a refusal of a backup this picker didn't ask for says nothing`() = withController { controller, source, _ ->
+        controller.onIntent(AppBackupsIntent.Open)
+        val other = ProgressRun("v0.1.8", RunCommand.APP_BACKUP, "gamehub.lite", 100, end = RunEnd.Refused(UiText.Raw("busy")))
+        source.run.value = ProgressRun("v0.1.8", RunCommand.NOW, null, 98, resumed = true, insteadOf = other)
         assertNull(controller.state.value.startError)
     }
 

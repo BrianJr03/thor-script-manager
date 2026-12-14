@@ -56,6 +56,8 @@ data class ProgressRun(
     val endedAtMs: Long? = null,
     /** Found already going (ThorSM was reopened), so [startedAt] is only when it was found. */
     val resumed: Boolean = false,
+    /** The run ThorSM started that was refused because this one held SaveScript's lock ([RunTracker.followInstead]). */
+    val insteadOf: ProgressRun? = null,
 ) {
     val running: Boolean get() = end == null
 
@@ -101,7 +103,8 @@ object RunTracker {
      */
     fun followInstead(run: ProgressRun, end: RunEnd, progress: RunProgress?): ProgressRun? {
         if (end !is RunEnd.Refused || progress == null || progress.finished || progress.pid == run.progress?.pid) return null
-        return ProgressRun(run.folder, progress.command, progress.subject, progress.time, resumed = true).withProgress(progress)
+        val refused = run.copy(end = end, insteadOf = null)
+        return ProgressRun(run.folder, progress.command, progress.subject, progress.time, resumed = true, insteadOf = refused).withProgress(progress)
     }
 
     /** [status], when SaveScript wrote it after [baseline] about [command]; null otherwise. */
