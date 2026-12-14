@@ -121,18 +121,28 @@ class AppBackupsRepository(
 
     /**
      * Backs up [request] with [folder]'s version: writes the request file, starts the backup in the background and
-     * follows it in [run]. Null when it started; else why not. Ignored (null) while another long run goes on.
+     * follows it in [run]. Null when it started; else why not. Ignored (null) while another long run starts or goes on:
+     * the run is claimed ([RunProgressRepository.claim]) before anything async.
      */
     suspend fun start(folder: String, request: AppBackupRequest): UiText? {
-        if (progress.running) return null
+        if (!progress.claim()) return null
+        progress.whileClaimed { writeRequest(folder, request) }?.let { error ->
+            progress.release()
+            return error
+        }
+        AppLog.i(TAG) { "backing up ${request.packageName} with $folder (game files ${if (request.keepGameFiles) "kept" else "skipped"})" }
+        return progress.start(folder, backupCommand, request.packageName, claimed = true)?.message
+    }
+
+    /** Writes [request] for [folder]'s version; null when it's written, else why not. */
+    private suspend fun writeRequest(folder: String, request: AppBackupRequest): UiText? {
         val text = request.requestText() ?: return UiText.Res(R.string.app_backups_invalid)
         if (!root.isAvailable()) return UiText.Res(R.string.app_backups_needs_root)
         folders.writeUserFile(folder, spec.requestFile, text).onFailure { e ->
             AppLog.w(TAG, e) { "cannot write ${spec.requestFile} in $folder" }
             return UiText.Res(R.string.settings_save_failed, listOf(spec.requestFile, e.message.orEmpty()))
         }
-        AppLog.i(TAG) { "backing up ${request.packageName} with $folder (game files ${if (request.keepGameFiles) "kept" else "skipped"})" }
-        return progress.start(folder, backupCommand, request.packageName)?.message
+        return null
     }
 
     /** Picks up a long run that goes on now in [folder], started before ThorSM was opened again. */

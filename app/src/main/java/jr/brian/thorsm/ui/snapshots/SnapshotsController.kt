@@ -406,6 +406,7 @@ class SnapshotsController(
         busy = scripts.busy != null,
         rootMissing = scripts.rootAvailable == false,
         outcome = scripts.lastOutcome?.takeIf { it.command.id == source.restoreCommandId && it.folder == browser.folder },
+        longRun = scripts.longRun,
     )
 
     /** The state now, whether or not a screen collects [state]. */

@@ -10,6 +10,7 @@ import jr.brian.thorsm.data.games.GamesRepository
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.data.profile.SnapshotsSpec
+import jr.brian.thorsm.data.progress.RunProgressRepository
 import jr.brian.thorsm.data.root.RootCommands
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -47,6 +48,11 @@ class SnapshotsRepository(
     private val games: GamesRepository?,
     private val root: RootCommands,
     private val io: CoroutineDispatcher,
+    /**
+     * Follows restore, copy, export and import in the background with their progress, in versions that write it; null
+     * (or an older version) runs them in the foreground through [ScriptRepository.run].
+     */
+    private val progress: RunProgressRepository? = null,
     /** Milliseconds since 1970; a test passes its own. */
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
@@ -110,11 +116,10 @@ class SnapshotsRepository(
     }
 
     /**
-     * Puts [snapshot] back with `restore <emulator> <id>`, through [ScriptRepository.run] like any button: the file
-     * check first, the busy state while it runs, and its result on every screen (done, failed, or a warning when another
-     * snapshot or restore held SaveScript's lock). It waits for SaveScript, which checks the snapshot, closes the
-     * emulator, keeps the current files in a pre-restore snapshot and copies; that takes seconds, about as long as Back
-     * up. Null when nothing ran (no root: there's no launcher for it).
+     * Puts [snapshot] back with `restore <emulator> <id>` ([runLong]): the file check first, its progress while it runs,
+     * and its result on every screen (done, failed, or a warning when another snapshot or restore held SaveScript's
+     * lock). It waits for SaveScript, which checks the snapshot, closes the emulator, keeps the current files in a
+     * pre-restore snapshot and copies. Null when nothing ran (no root: there's no launcher for it).
      */
     suspend fun restore(folder: String, snapshot: Snapshot): CommandOutcome? {
         val command = restoreCommand.withValues(listOf(snapshot.emulator, snapshot.id))
@@ -123,7 +128,17 @@ class SnapshotsRepository(
             return CommandOutcome.Failed(folder, restoreCommand, UiText.Res(R.string.snapshots_invalid))
         }
         AppLog.i(TAG) { "restoring ${snapshot.emulator} ${snapshot.id} with $folder" }
-        return scripts.run(folder, command)
+        return runLong(folder, command, snapshot.emulator)
+    }
+
+    /**
+     * Runs a long [command] on [subject] and waits for it: in the background with its progress on the bottom screen in
+     * a version that writes it ([RunProgressRepository.runCommand]), else in the foreground through [ScriptRepository.run]
+     * with the busy state. Either way its result goes on every screen.
+     */
+    private suspend fun runLong(folder: String, command: ScriptCommandSpec, subject: String?): CommandOutcome? {
+        val follower = progress ?: return scripts.run(folder, command)
+        return follower.runCommand(folder, command, subject)
     }
 
     /**
@@ -133,8 +148,8 @@ class SnapshotsRepository(
     suspend fun planMove(folder: String, request: CopyRequest): CopyRead = runMove(folder, request, movePlanCommand, plan = true)
 
     /**
-     * Copies [request] (`move request`) through [ScriptRepository.run] like a restore: busy state, its result on every
-     * screen, and SaveScript closes the target app and takes a pre-move snapshot first. Then reads what it wrote.
+     * Copies [request] (`move request`) like a restore ([runLong]): its progress, its result on every screen, and
+     * SaveScript closes the target app and takes a pre-move snapshot first. Then reads what it wrote.
      */
     suspend fun move(folder: String, request: CopyRequest): CopyRead = runMove(folder, request, moveCommand, plan = false)
 
@@ -149,7 +164,7 @@ class SnapshotsRepository(
             return CopyRead(null, UiText.Res(R.string.settings_save_failed, listOf(requestFile, e.message.orEmpty())))
         }
         AppLog.i(TAG) { "${if (plan) "planning" else "running"} move ${request.sourceEmulator} ${request.snapshot} -> ${request.targetEmulator} ${request.targetContainer ?: "-"}" }
-        val outcome = if (plan) scripts.runQuietly(folder, command) else scripts.run(folder, command)
+        val outcome = if (plan) scripts.runQuietly(folder, command) else runLong(folder, command, request.sourceEmulator)
         if (plan && outcome != null && scripts.state.value.lastOutcome == outcome) scripts.clearOutcome()
         // An older answer (another request, or a run that never wrote one) is no answer.
         val answer = folders.readFile(folder, outputFile)?.let(CopyPlanParser::parse)?.takeIf { it.isFor(request) && (it.state == CopyState.PLAN) == plan }
@@ -159,12 +174,12 @@ class SnapshotsRepository(
     }
 
     /**
-     * Exports [request] (`export request`) to Download/SaveScript-export through [ScriptRepository.run], like a copy:
-     * busy state and its result on every screen. Then reads what SaveScript wrote.
+     * Exports [request] (`export request`) to Download/SaveScript-export like a copy ([runLong]): its progress and its
+     * result on every screen. Then reads what SaveScript wrote.
      */
     suspend fun export(folder: String, request: ExportRequest): TransferRead {
         val text = request.requestText() ?: return TransferRead(null, UiText.Res(R.string.snapshots_transfer_invalid))
-        val read = runTransfer(folder, TransferKind.EXPORT, spec.exportRequestFile, text, exportCommand, plan = false)
+        val read = runTransfer(folder, TransferKind.EXPORT, spec.exportRequestFile, text, exportCommand, plan = false, subject = request.emulator)
         val result = read.result ?: return read
         return if (result.isExportOf(request)) read else TransferRead(null, UiText.Res(R.string.snapshots_transfer_no_answer))
     }
@@ -172,7 +187,7 @@ class SnapshotsRepository(
     /** SaveScript's dry run of importing [request] (`import request plan`). Quiet: no result banner, no trust question. */
     suspend fun planImport(folder: String, request: ImportRequest): TransferRead = runImport(folder, request, importPlanCommand, plan = true)
 
-    /** Imports [request] (`import request`) through [ScriptRepository.run]: it adds a snapshot and never restores. */
+    /** Imports [request] (`import request`, [runLong]): it adds a snapshot and never restores. */
     suspend fun importSnapshot(folder: String, request: ImportRequest): TransferRead = runImport(folder, request, importCommand, plan = false)
 
     /** The export at [path] (as SaveScript names it) as the app reaches it, to share it; null when it can't. */
@@ -193,15 +208,16 @@ class SnapshotsRepository(
 
     private suspend fun runImport(folder: String, request: ImportRequest, command: ScriptCommandSpec?, plan: Boolean): TransferRead {
         val text = request.requestText() ?: return TransferRead(null, UiText.Res(R.string.snapshots_transfer_invalid))
-        val read = runTransfer(folder, TransferKind.IMPORT, spec.importRequestFile, text, command, plan)
+        val read = runTransfer(folder, TransferKind.IMPORT, spec.importRequestFile, text, command, plan, subject = request.target)
         val result = read.result ?: return read
         // Another file's answer (a run that never wrote one) is no answer.
         return if (result.isImportOf(request)) read else TransferRead(null, UiText.Res(R.string.snapshots_transfer_no_answer))
     }
 
     /**
-     * Writes [requestFile], runs [command] (quietly for a [plan]) and reads savescript_transfer.txt. An answer older
-     * than this run, of the other kind, or a plan for a run (or the other way round), is no answer.
+     * Writes [requestFile], runs [command] (quietly for a [plan], else [runLong] on [subject]) and reads
+     * savescript_transfer.txt. An answer older than this run, of the other kind, or a plan for a run (or the other way
+     * round), is no answer.
      */
     private suspend fun runTransfer(
         folder: String,
@@ -210,6 +226,7 @@ class SnapshotsRepository(
         text: String,
         command: ScriptCommandSpec?,
         plan: Boolean,
+        subject: String?,
     ): TransferRead {
         val outputFile = importPlanCommand?.outputFile
         if (command == null || requestFile == null || outputFile == null) return TransferRead(null, UiText.Res(R.string.snapshots_transfer_unavailable))
@@ -220,7 +237,7 @@ class SnapshotsRepository(
         }
         val since = clock() / MS_PER_S
         AppLog.i(TAG) { "${if (plan) "planning" else "running"} ${kind.word} with $folder" }
-        val outcome = if (plan) scripts.runQuietly(folder, command) else scripts.run(folder, command)
+        val outcome = if (plan) scripts.runQuietly(folder, command) else runLong(folder, command, subject)
         if (plan && outcome != null && scripts.state.value.lastOutcome == outcome) scripts.clearOutcome()
         val answer = folders.readFile(folder, outputFile)?.let(TransferResultParser::parse)?.takeIf { it.answers(kind, plan, since) }
         if (answer != null) return TransferRead(answer, null)

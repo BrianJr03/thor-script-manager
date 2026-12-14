@@ -74,13 +74,16 @@ also shows the mode, autostart and live free memory and file cache readings; for
 with a sparkline each (the same readings as Performance, one shared read every 3 seconds while either shows them). After a command, the script's status
 line shows under the buttons, with app names in place of package names. While a command runs, it shows about how long it takes (from its last few runs; nothing the first time), and so does Active. It runs in its own task and shares state
 with the top screen, so both screens always agree. The navigation bar stays hidden there; swipe up from the bottom
-edge to show it for a moment. While a long SaveScript run goes on (an app backup), a progress card sits on top of the
-bottom screen, over the snapshot browser's and app picker's details too: what runs and on what, the phase, a bar and
-the amount when SaveScript knows the total, and the time left (or how long it has run). It stays for a few seconds after
-the run ends with done or why not. ThorSM follows `savescript_progress.txt` only while a run goes on, and picks up a run
-that is still going when it opens again. On a single-screen device the panel sits on the right of the top screen instead,
-with the card on top of it. With
-Second display off in Settings, ThorSM leaves the bottom screen alone; Code shows its explanations under the code.
+edge to show it for a moment. With a SaveScript version newer than 0.1.7, while a long run goes on (Back up, a
+restore, Copy save, an export or import, an app backup), a progress card sits on top of the bottom screen, over the
+Code, games picker, snapshot browser and app picker details too: what runs and on what, the phase, a bar and the
+amount when SaveScript knows the total, and the time left (or how long it has run). It stays for a few seconds after
+the run ends with what was done or why not. ThorSM follows `savescript_progress.txt` only while a run goes on, and
+picks up a run that is still going when it opens again. With a version newer than 0.1.7 these run in the background:
+the other buttons stay free, and only the commands that need SaveScript's lock wait until the run ends; older versions
+run them while ThorSM waits, as before. On a single-screen device the panel sits on the right of the top screen
+instead, with the card on top of it. With Second display off in Settings, ThorSM leaves the bottom screen alone; Code
+shows its explanations under the code.
 
 ## Gamepad
 
@@ -306,7 +309,9 @@ how long they're kept, and restore. Commands:
   (Pre-restore, Pre-move, Close, Interval, States, Imported). ThorSM has SaveScript write `savescript_list.txt` with `list` (root) and
   reads each snapshot's `.meta` header as data. Restore asks first (focus starts on Cancel), then runs
   `restore <emu> <id>`: SaveScript checks the snapshot, closes the emulator, keeps your current files in a
-  pre-restore snapshot and copies the snapshot back. On the Thor the bottom screen shows the focused snapshot.
+  pre-restore snapshot and copies the snapshot back. With a SaveScript version newer than 0.1.7, a restore, a copy, an
+  export or an import runs in the background and shows its progress on the bottom screen's progress card. On the Thor the
+  bottom screen shows the focused snapshot.
 - **Copy save to…** (X on a GameHub Lite or GameNative snapshot) copies one game's save from that snapshot into
   another PC app, or another container of the same app. Pick the game, the app and the container (those that already
   have the game first, marked Has this game), then review: each file is New, Overwrite, Same or Target newer, with the

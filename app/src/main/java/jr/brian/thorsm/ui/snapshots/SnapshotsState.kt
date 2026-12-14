@@ -90,6 +90,8 @@ data class SnapshotsUiState(
     val restoring: Snapshot? = null,
     /** A command of the script is running (a restore, or a button on either screen): Restore waits for it. */
     val busy: Boolean = false,
+    /** A long run (a backup, restore, copy, export, import or app backup) goes on in the background: Restore waits. */
+    val longRun: Boolean = false,
     /** No root shell: the list can't be made again and nothing can be put back. */
     val rootMissing: Boolean = false,
     /** The last restore's result, until it's dismissed or another command runs. */
@@ -122,7 +124,7 @@ data class SnapshotsUiState(
     val focusSnapshot: String? = null,
 ) {
     val step: SnapshotsStep get() = if (selected == null) SnapshotsStep.EMULATORS else SnapshotsStep.SNAPSHOTS
-    val canRestore: Boolean get() = !busy && !rootMissing && restoring == null && !copying && exporting == null && importing == null
+    val canRestore: Boolean get() = !busy && !longRun && !rootMissing && restoring == null && !copying && exporting == null && importing == null
 
     /** A copy can run: nothing else runs and there's root. */
     val canCopy: Boolean get() = canRestore
@@ -249,8 +251,11 @@ data class SnapshotsBrowser(
         )
     }
 
-    /** The screens' view, with the script's [busy] state, [rootMissing] and its last restore [outcome]. */
-    fun uiState(busy: Boolean, rootMissing: Boolean, outcome: CommandOutcome?): SnapshotsUiState {
+    /**
+     * The screens' view, with the script's [busy] state, whether a [longRun] goes on, [rootMissing] and its last
+     * restore [outcome].
+     */
+    fun uiState(busy: Boolean, rootMissing: Boolean, outcome: CommandOutcome?, longRun: Boolean = false): SnapshotsUiState {
         val selected = emulator(selected)
         return SnapshotsUiState(
             available = true,
@@ -265,6 +270,7 @@ data class SnapshotsBrowser(
             confirm = selected?.snapshot(confirm),
             restoring = restoring,
             busy = busy,
+            longRun = longRun,
             rootMissing = rootMissing,
             outcome = outcome,
             focusBack = focusBack,

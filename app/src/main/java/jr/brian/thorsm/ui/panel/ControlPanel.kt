@@ -50,7 +50,6 @@ import jr.brian.thorsm.data.profile.CommandKind
 import jr.brian.thorsm.data.profile.SaveScriptCommands
 import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
-import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.data.script.StatusFile
 import jr.brian.thorsm.data.settings.StartMode
@@ -219,7 +218,7 @@ fun ControlPanel(
                             PanelLiveCards(snapshot.profile.capabilities.panelLiveCard(), state.memory, state.usage, snapshot.profile.name)
                             if (folder != null && showsButtons) {
                                 val columns = if (wide) WIDE_COLUMNS else NARROW_COLUMNS
-                                PanelButtons(folder, snapshot.profile, state.startMode, snapshot.busy != null, onIntent, startFocus, columns)
+                                PanelButtons(folder, snapshot, state.startMode, onIntent, startFocus, columns)
                             }
                             PanelOutcome(snapshot.lastOutcome, snapshot.busy.takeUnless { runShowing }, state.appNames)
                         }
@@ -313,14 +312,15 @@ private fun busyText(busy: Busy): String {
 @Composable
 private fun PanelButtons(
     folder: String,
-    profile: ScriptProfile,
+    snapshot: ScriptSnapshot,
     startMode: StartMode,
-    busy: Boolean,
     onIntent: (ControlIntent) -> Unit,
     startFocus: FocusRequester,
     columns: Int,
 ) {
     val spacing = ThorSmTheme.spacing
+    val profile = snapshot.profile
+    val busy = snapshot.busy != null
     val stacked = columns > NARROW_COLUMNS
     val run = { command: ScriptCommandSpec -> onIntent(ControlIntent.Run(folder, command)) }
     val grid = remember(profile, startMode) { CommandPlacement.panelGrid(CommandPlacement.panel(profile, startMode)) }
@@ -340,7 +340,7 @@ private fun PanelButtons(
                     when (slot) {
                         is PanelSlot.Command -> CommandButton(
                             slot.command, run, Modifier.weight(1f).fillMaxHeight().testTag(PanelTags.command(slot.command.id)),
-                            enabled = !busy, big = true, focusRequester = startFocus.takeIf { first }, stacked = stacked,
+                            enabled = snapshot.canRun(slot.command), big = true, focusRequester = startFocus.takeIf { first }, stacked = stacked,
                         )
                         PanelSlot.More -> ThorButton(
                             stringResource(R.string.panel_more), { moreOpen = true }, Modifier.weight(1f).fillMaxHeight().testTag(PanelTags.MORE),

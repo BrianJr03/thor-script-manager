@@ -94,6 +94,16 @@ object RunTracker {
             progress.time >= run.startedAt - CLOCK_SLACK_S &&
             (run.progress == null || run.progress.pid == progress.pid)
 
+    /**
+     * The run to follow instead when [run] was refused ([end]) because another one held SaveScript's lock: the one
+     * [progress] shows going (no last line, another process), found as if ThorSM had been reopened. Null when [end]
+     * isn't a refusal or nothing else runs, so the refusal shows.
+     */
+    fun followInstead(run: ProgressRun, end: RunEnd, progress: RunProgress?): ProgressRun? {
+        if (end !is RunEnd.Refused || progress == null || progress.finished || progress.pid == run.progress?.pid) return null
+        return ProgressRun(run.folder, progress.command, progress.subject, progress.time, resumed = true).withProgress(progress)
+    }
+
     /** [status], when SaveScript wrote it after [baseline] about [command]; null otherwise. */
     fun freshStatus(status: StatusFile?, baseline: StatusFile?, command: RunCommand): StatusFile? =
         status?.takeIf { it.time != null && it.time != baseline?.time && (it.state.startsWith(command.word) || REFUSED in it.state) }

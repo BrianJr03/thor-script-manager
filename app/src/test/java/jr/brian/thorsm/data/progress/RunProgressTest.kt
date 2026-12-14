@@ -2,9 +2,12 @@ package jr.brian.thorsm.data.progress
 
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
+import jr.brian.thorsm.data.Busy
 import jr.brian.thorsm.data.CommandOutcome
+import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.StatusWarning
 import jr.brian.thorsm.data.profile.SaveScriptCommands
+import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.script.StatusFile
 import jr.brian.thorsm.ui.progress.RunCard
 import org.junit.Assert.assertEquals
@@ -140,6 +143,37 @@ class RunProgressTest {
     }
 
     @Test
+    fun `refused while another run goes on, that run is followed instead`() {
+        val run = ProgressRun("v", RunCommand.NOW, null, startedAt = 100)
+        val refused = RunEnd.Refused(UiText.Raw("now: another snapshot is in progress"))
+        val live = progress("compress", 1, 6, time = 98, pid = 23751, command = RunCommand.NOW)
+        val instead = RunTracker.followInstead(run, refused, live)!!
+        assertEquals(RunCommand.NOW, instead.command)
+        assertEquals(23751, instead.progress?.pid)
+        assertTrue(instead.running)
+        assertTrue(instead.resumed)
+        // Nothing else runs, it already ended, or the run wasn't refused: the end stands.
+        assertNull(RunTracker.followInstead(run, refused, null))
+        assertNull(RunTracker.followInstead(run, refused, live.copy(phase = "done", exit = 0)))
+        assertNull(RunTracker.followInstead(run, RunEnd.Killed, live))
+        // The run's own line is never "another run".
+        val following = run.withProgress(live)
+        assertNull(RunTracker.followInstead(following, refused, live))
+    }
+
+    @Test
+    fun `a refused run whose lock holder is followed reads busy, and busy results are known`() {
+        val command = SaveScriptCommands.BACKUP_NOW
+        val refused = status("now: another snapshot is in progress")
+        val busy = RunProgressRepository.outcomeOf("v", command, end = null, status = refused)
+        assertEquals(StatusWarning.BUSY, (busy as CommandOutcome.Warning).warning)
+        assertTrue(busy.busy)
+        assertTrue(CommandOutcome.Failed("v", command, StatusWarning.BUSY.advice).busy)
+        assertFalse(CommandOutcome.Failed("v", command, UiText.Raw("now failed: x")).busy)
+        assertFalse(RunProgressRepository.outcomeOf("v", command, RunEnd.Done("now: 1 backed up"), status("now: 1 backed up")).busy)
+    }
+
+    @Test
     fun `the result on every screen reads as it did in the foreground`() {
         val command = SaveScriptCommands.BACKUP_NOW
         val unstable = status("now: 1 backed up, 0 unchanged, 0 missing, 1 unstable, 0 failed")
@@ -158,6 +192,15 @@ class RunProgressTest {
             CommandOutcome.Failed("v", command, UiText.Res(R.string.progress_end_killed)),
             RunProgressRepository.outcomeOf("v", command, RunEnd.Killed, status("now: 1 backed up")),
         )
+    }
+
+    @Test
+    fun `a long run blocks the other long commands, not Start or Stop`() {
+        val snapshot = ScriptSnapshot(profile = SaveScriptProfile, longRun = true)
+        assertFalse(snapshot.canRun(SaveScriptCommands.BACKUP_NOW))
+        assertTrue(snapshot.canRun(SaveScriptCommands.STOP))
+        assertTrue(snapshot.copy(longRun = false).canRun(SaveScriptCommands.BACKUP_NOW))
+        assertFalse(snapshot.copy(longRun = false, busy = Busy("v", SaveScriptCommands.STOP)).canRun(SaveScriptCommands.START))
     }
 
     @Test

@@ -250,7 +250,6 @@ private fun LastRanCard(folder: String?, at: LocalDateTime?, modifier: Modifier 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ActiveControls(folder: String, snapshot: ScriptSnapshot, startMode: StartMode, onIntent: (ControlIntent) -> Unit) {
-    val busy = snapshot.busy != null
     val profile = snapshot.profile
     val run = { command: ScriptCommandSpec -> onIntent(ControlIntent.Run(folder, command)) }
     val commands = CommandPlacement.active(profile, snapshot.active.autostart, startMode)
@@ -258,7 +257,7 @@ private fun ActiveControls(folder: String, snapshot: ScriptSnapshot, startMode: 
         Text(stringResource(R.string.controls_title, folder), style = ThorSmTheme.type.subtitle, color = ThorSmTheme.colors.textPrimary)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
             // Unkeyed on purpose: when the autostart toggle flips to its other command, focus stays on that button.
-            commands.forEach { CommandButton(it, run, Modifier.testTag(ActiveTags.command(it.id)), enabled = !busy) }
+            commands.forEach { CommandButton(it, run, Modifier.testTag(ActiveTags.command(it.id)), enabled = snapshot.canRun(it)) }
         }
         snapshot.busy?.let {
             Text(busyText(it), style = ThorSmTheme.type.caption, color = ThorSmTheme.colors.textSecondary)
