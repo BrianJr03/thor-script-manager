@@ -10,6 +10,10 @@
 ### Changed
 - Browse lists SaveScript first.
 
+### Fixed
+- Performance shows AynRamScript 9.1's memory drops in full, including the Normal free memory.
+- Performance shows games that run in a second process under their app's name.
+
 ## [1.10.0] - 2026-12-14
 
 ### Added

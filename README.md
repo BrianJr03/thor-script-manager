@@ -430,9 +430,9 @@ version, write `RELEASE_NOTES.md`, push, then run Build Release with the new tag
 
 ## Credits and license
 
-- [AynRamScript](https://github.com/asa07-salihg/AynRamScript) by asa07-salihg (MIT) is one of the scripts this app
-  manages. The unit tests use its real logs from `research/data` and its 8.3 and 8.6 `auto` release zips
-  (`app/src/test/resources`), redistributed under its MIT license.
+- [AynRamScript](https://github.com/asa07-salihg/AynRamScript) by asa07-salihg (MIT up to 9.0, GPL-3.0 from 9.1) is
+  one of the scripts this app manages. The unit tests use its real logs from `research/data` and its 8.3 and 8.6
+  `auto` release zips (`app/src/test/resources`), MIT versions redistributed under their MIT license.
 - [SaveScript](https://github.com/BrianJr03/save-script) (MIT) is the save backup script this app manages.
 - The PServerBinder root shell, display topology and gamepad focus helpers are ported from
   [Command Panel](https://github.com/BrianJr03/command-panel).
