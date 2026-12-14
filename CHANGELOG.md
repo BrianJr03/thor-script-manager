@@ -2,16 +2,18 @@
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-14
+
 ### Added
 - SaveScript: back up a whole app you installed. Press Back up an app in Active or Tools, pick the app, and it backs up in the background, with its progress and time left on the bottom screen. For GameHub Lite and GameNative you can skip the games installed inside them.
 
 ### Changed
-- SaveScript: Back up, Restore, Copy save, Export and Import now run in the background and show their progress and time left on the bottom screen, so Start and Stop stay free (needs a SaveScript version newer than 0.1.7).
+- SaveScript: Back up, Restore, Copy save, Export and Import now run in the background and show their progress and time left on the bottom screen, so Start and Stop stay free (needs SaveScript 0.1.8 or newer).
 - On a fresh install, ThorSM opens on SaveScript. Switch to AynRamScript any time from the script switcher.
 
 ### Fixed
 - Choose emulators no longer squeezes emulator names to one letter per line on a single screen. The Games button moves under the emulator when there isn't room beside it.
-- Back up an app: after a search, the bottom screen shows the app you picked instead of another one.
+- With SaveScript 0.1.8, Back up, Restore and Export no longer leave ThorSM saying the version's files changed and to reinstall it.
 - App icons no longer stay on the previous app when the app shown changes.
 
 ## [1.9.2] - 2026-12-12
