@@ -177,17 +177,16 @@ class ControlViewModel @AssistedInject constructor(
 
     /**
      * Runs [command]: a long one (Back up now) with its progress in the background in a version that writes it
-     * ([RunProgressRepository.runCommand]), any other the usual way. A long one is ignored while another long run goes
-     * on (its button is off then).
+     * ([RunProgressRepository.runCommand]), any other the usual way. A long one is ignored while another long run
+     * starts or goes on (its button is off then): it's claimed here, before anything async, so a quick second tap
+     * never starts a second run.
      */
     private fun launchRun(folder: String, command: ScriptCommandSpec) {
         val progress = services.progress?.takeIf { it.commandOf(command) != null }
-        viewModelScope.launch {
-            if (progress == null) {
-                repository.run(folder, command)
-            } else if (!progress.running) {
-                progress.runCommand(folder, command, subject = null)
-            }
+        if (progress == null) {
+            viewModelScope.launch { repository.run(folder, command) }
+        } else if (progress.claim()) {
+            viewModelScope.launch { progress.runCommand(folder, command, subject = null, claimed = true) }
         }
     }
 

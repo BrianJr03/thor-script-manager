@@ -90,6 +90,60 @@ class RunProgressRepositoryTest {
     }
 
     @Test
+    fun `a quick second start while one starts is ignored, and the first keeps its card`() = withRepository { repository, scripts, root ->
+        root.alive = true
+        root.onExec = { command ->
+            if (command == detached(SaveScriptCommands.BACKUP_NOW)) writeProgress("now", "aethersx2", "compress", exit = "-", part = "1/6")
+        }
+        // The panel claims the run before anything async: a second tap finds it taken.
+        assertTrue(repository.claim())
+        assertTrue(scripts.state.value.longRun)
+        assertFalse(repository.claim())
+        val outcome = coroutineScope {
+            val first = async { repository.runCommand(VERSION, SaveScriptCommands.BACKUP_NOW, subject = null, claimed = true) }
+            // Another screen's start while it starts: nothing runs, and no banner.
+            val second = repository.runCommand(VERSION, SaveScriptCommands.BACKUP_NOW, subject = null)
+            assertTrue(second?.busy == true)
+            assertNull(scripts.state.value.lastOutcome)
+            val seen = repository.run.first { it?.progress != null }!!
+            assertEquals(4242, seen.progress?.pid)
+            writeStatus("2026-12-13 10:05:00  now: 6 backed up, 0 failed")
+            writeProgress("now", "aethersx2", "done", exit = "0", part = "6/6", message = "now: 6 backed up, 0 failed")
+            first.await()
+        }
+        assertEquals(1, root.commands.count { it == detached(SaveScriptCommands.BACKUP_NOW) })
+        assertTrue(outcome is CommandOutcome.Done)
+        assertTrue(repository.run.value?.end is RunEnd.Done)
+        assertFalse(scripts.state.value.longRun)
+        // Free again once it ended.
+        assertTrue(repository.claim())
+        repository.release()
+    }
+
+    @Test
+    fun `refused while another run holds the lock, that run is followed and the busy line goes when it ends`() =
+        withRepository { repository, scripts, root ->
+            root.alive = true
+            root.onExec = { command ->
+                if (command == detached(SaveScriptCommands.BACKUP_NOW)) {
+                    writeProgress("now", "dolphin", "pack", exit = "-", pid = OTHER_PID, time = 0)
+                    writeStatus("2026-12-13 10:05:00  now: another snapshot is in progress")
+                }
+            }
+            val outcome = repository.runCommand(VERSION, SaveScriptCommands.BACKUP_NOW, subject = null)
+            assertEquals(StatusWarning.BUSY, (outcome as CommandOutcome.Warning).warning)
+            val followed = repository.run.value!!
+            assertTrue(followed.running)
+            assertEquals(OTHER_PID, followed.progress?.pid)
+            assertTrue(scripts.state.value.longRun)
+            assertTrue(scripts.state.value.lastOutcome?.busy == true)
+            writeProgress("now", "dolphin", "done", exit = "0", pid = OTHER_PID, message = "now: 1 backed up, 0 failed")
+            assertEquals(RunEnd.Done("now: 1 backed up, 0 failed"), repository.run.first { it?.end != null }?.end)
+            assertNull(scripts.state.value.lastOutcome)
+            assertFalse(scripts.state.value.longRun)
+        }
+
+    @Test
     fun `a run whose process is gone without a last line was killed`() = withRepository { repository, _, root ->
         root.alive = true
         root.onExec = { command ->
@@ -149,8 +203,10 @@ class RunProgressRepositoryTest {
         unit: String = "bytes",
         part: String = "1/1",
         message: String? = null,
+        pid: Int = PID,
+        time: Long = System.currentTimeMillis() / 1000,
     ) {
-        val fields = listOf("PROGRESS", "${System.currentTimeMillis() / 1000}", "0.1.8", "4242", command, subject, "-", phase, done, total, unit, part, exit)
+        val fields = listOf("PROGRESS", "$time", "0.1.8", "$pid", command, subject, "-", phase, done, total, unit, part, exit)
         File(dir, profile.progress!!.file).writeText((fields + listOfNotNull(message)).joinToString("\t") + "\n")
     }
 
@@ -191,6 +247,8 @@ class RunProgressRepositoryTest {
 
     private companion object {
         const val VERSION = "v0.1.8"
+        const val PID = 4242
+        const val OTHER_PID = 23751
         const val TIMEOUT_MS = 10_000L
         const val POLL_MS = 50L
         const val PID_CHECK = "[ -d /proc/"

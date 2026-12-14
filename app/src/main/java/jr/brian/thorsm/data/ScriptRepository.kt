@@ -107,6 +107,10 @@ sealed interface CommandOutcome {
     ) : CommandOutcome
 
     data class Failed(override val folder: String, override val command: ScriptCommandSpec, val message: UiText) : CommandOutcome
+
+    /** It says another snapshot, restore or backup held SaveScript's lock, so this one did nothing. */
+    val busy: Boolean
+        get() = (this is Warning && warning == StatusWarning.BUSY) || (this is Failed && message == StatusWarning.BUSY.advice)
 }
 
 /** A status line that is neither a success nor a failure, with [advice] on what the user can do about it. */
@@ -589,6 +593,20 @@ class ScriptRepository(
     /** A long run started ([running]) or ended in the background. */
     fun setLongRun(running: Boolean) {
         _state.update { it.copy(longRun = running) }
+    }
+
+    /** Marks a long run as started, at once, unless one already is ([ScriptSnapshot.longRun]); false when one was. */
+    fun claimLongRun(): Boolean {
+        while (true) {
+            val now = _state.value
+            if (now.longRun) return false
+            if (_state.compareAndSet(now, now.copy(longRun = true))) return true
+        }
+    }
+
+    /** Clears a busy result about [folder] ([CommandOutcome.busy]): the run that held the lock has ended. */
+    fun clearBusyOutcome(folder: String) {
+        _state.update { s -> if (s.lastOutcome?.let { it.busy && it.folder == folder } == true) s.copy(lastOutcome = null) else s }
     }
 
     /** The running copy's log through root, else the last 25 lines in the active (or last run) folder's status file. */

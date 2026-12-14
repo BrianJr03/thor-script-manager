@@ -6,6 +6,7 @@ import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.CommandOutcome
 import jr.brian.thorsm.data.ScriptRepository
 import jr.brian.thorsm.data.StatusOutcome
+import jr.brian.thorsm.data.StatusWarning
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.profile.ProgressSpec
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
@@ -48,8 +49,27 @@ class RunProgressRepository(
     private var watch: Job? = null
     private val beforeEnd = mutableMapOf<RunCommand, suspend (ProgressRun) -> Unit>()
 
-    /** A run is followed now. */
-    val running: Boolean get() = _run.value?.running == true
+    /** A long run is starting or followed now ([claim]). */
+    val busy: Boolean get() = scripts.state.value.longRun
+
+    /**
+     * Takes the one long run there can be, at once and before anything async, so a second start while one starts or
+     * is followed is ignored; the long commands' buttons go off ([ScriptRepository]'s long run). False
+     * when it's taken. Pass `claimed` to [start] or [runCommand], which free it when nothing starts, or [release] it.
+     */
+    fun claim(): Boolean = scripts.claimLongRun()
+
+    /** Frees a [claim] when nothing was started with it. */
+    fun release() = scripts.setLongRun(false)
+
+    /** Runs [block] while a [claim] is held, freeing it when [block] throws (the screen that asked is gone). */
+    inline fun <T> whileClaimed(block: () -> T): T =
+        try {
+            block()
+        } catch (e: Throwable) {
+            release()
+            throw e
+        }
 
     /** [folder]'s version writes progress (older ones run their commands in the foreground). */
     suspend fun supported(folder: String): Boolean = folders.firstExisting(folder, listOf(spec.writer)) != null
@@ -65,14 +85,28 @@ class RunProgressRepository(
 
     /**
      * Starts [command] for [folder] in the background on [subject] and follows it in [run]. Null when it started;
-     * else why not: another run is followed, or the root shell didn't start it.
+     * else why not: another run starts or is followed, or the root shell didn't start it. [claimed]: the caller holds
+     * the [claim], freed here when nothing starts.
      */
-    suspend fun start(folder: String, command: ScriptCommandSpec, subject: String?, interactive: Boolean = true): CommandOutcome.Failed? {
-        val kind = commandOf(command) ?: return CommandOutcome.Failed(folder, command, UiText.Res(R.string.progress_unknown_command))
-        if (running) return CommandOutcome.Failed(folder, command, UiText.Res(R.string.outcome_warning_busy))
-        val baseline = folders.statusOf(folder)
+    suspend fun start(
+        folder: String,
+        command: ScriptCommandSpec,
+        subject: String?,
+        interactive: Boolean = true,
+        claimed: Boolean = false,
+    ): CommandOutcome.Failed? {
+        val kind = commandOf(command)
+        if (kind == null) {
+            if (claimed) release()
+            return CommandOutcome.Failed(folder, command, UiText.Res(R.string.progress_unknown_command))
+        }
+        if (!claimed && !claim()) return CommandOutcome.Failed(folder, command, StatusWarning.BUSY.advice)
+        val baseline = whileClaimed { folders.statusOf(folder) }
         val startedAt = clock() / MS_PER_S
-        scripts.runInBackground(folder, command, interactive)?.let { return it }
+        whileClaimed { scripts.runInBackground(folder, command, interactive) }?.let { failed ->
+            release()
+            return failed
+        }
         AppLog.i(TAG) { "following ${kind.word} ${subject ?: "-"} in $folder" }
         follow(ProgressRun(folder, kind, subject, startedAt), baseline)
         return null
@@ -83,13 +117,24 @@ class RunProgressRepository(
      * writes progress, in the background while [run] follows it, and its result goes on every screen when it ends;
      * in an older one, in the foreground through [ScriptRepository.run]. The wait goes on in the app's scope, so the
      * result is shown even when the screen that asked is gone.
+     *
+     * One long run at a time: without [claimed] (the caller holds the [claim]) it takes it first, and while another
+     * run starts or is followed nothing runs and the busy result comes back, with no banner.
      */
-    suspend fun runCommand(folder: String, command: ScriptCommandSpec, subject: String?): CommandOutcome? {
+    suspend fun runCommand(folder: String, command: ScriptCommandSpec, subject: String?, claimed: Boolean = false): CommandOutcome? {
         val kind = commandOf(command)
-        if (kind == null || !supported(folder)) return scripts.run(folder, command)
+        if (kind == null) {
+            if (claimed) release()
+            return scripts.run(folder, command)
+        }
+        if (!claimed && !claim()) return CommandOutcome.Failed(folder, command, StatusWarning.BUSY.advice)
+        if (!whileClaimed { supported(folder) }) {
+            release()
+            return scripts.run(folder, command)
+        }
         return scope.async {
             val baseline = folders.statusOf(folder)
-            val failed = start(folder, command, subject)
+            val failed = start(folder, command, subject, claimed = true)
             if (failed != null) {
                 scripts.showOutcome(failed)
                 return@async failed
@@ -107,11 +152,12 @@ class RunProgressRepository(
      * last line and its process is alive. Nothing when a run is followed already, or for a version that writes none.
      */
     suspend fun resume(folder: String) {
-        if (running || !supported(folder)) return
+        if (busy || !supported(folder)) return
         val progress = readProgress(folder) ?: return
-        if (progress.finished || alive(progress.pid) != true) return
+        if (progress.finished || alive(progress.pid) != true || !claim()) return
+        val baseline = whileClaimed { folders.statusOf(folder) }
         AppLog.i(TAG) { "${progress.command.word} ${progress.subject ?: "-"} runs in $folder; following it" }
-        follow(ProgressRun(folder, progress.command, progress.subject, progress.time, resumed = true).withProgress(progress), folders.statusOf(folder))
+        follow(ProgressRun(folder, progress.command, progress.subject, progress.time, resumed = true).withProgress(progress), baseline)
     }
 
     /** Forgets a run that ended, so its result no longer shows. */
@@ -124,22 +170,25 @@ class RunProgressRepository(
 
     private fun follow(start: ProgressRun, baseline: StatusFile?) {
         _run.value = start
-        scripts.setLongRun(true)
         watch?.cancel()
         watch = scope.launch { watchProgress(start, baseline) }
     }
 
     /**
      * Reads the progress file every [pollMs] until the run ends ([RunTracker.endOf]). While nothing changes, the
-     * process is checked every [pidCheckMs]; [STALL_MS] with nothing new ends it as not answering.
+     * process is checked every [pidCheckMs]; [STALL_MS] with nothing new ends it as not answering. Refused because
+     * another run held SaveScript's lock, it follows that run instead ([RunTracker.followInstead]), so the run that
+     * really goes on keeps its card. Once a run ends, a busy result about it is cleared.
      */
-    private suspend fun watchProgress(start: ProgressRun, baseline: StatusFile?) {
+    private suspend fun watchProgress(start: ProgressRun, startBaseline: StatusFile?) {
         var lastChange = clock()
         var lastPidCheck = clock()
         var current = start
+        var baseline = startBaseline
+        val folder = start.folder
         while (true) {
             delay(pollMs)
-            val progress = readProgress(start.folder)?.takeIf { RunTracker.belongs(current, it) }
+            val progress = readProgress(folder)?.takeIf { RunTracker.belongs(current, it) }
             if (progress != null && progress != current.progress) {
                 current = current.withProgress(progress)
                 lastChange = clock()
@@ -151,13 +200,25 @@ class RunProgressRepository(
                 lastPidCheck = now
                 alive(it.pid)
             }
-            val status = RunTracker.freshStatus(folders.statusOf(start.folder), baseline, start.command)
+            val statusNow = folders.statusOf(folder)
+            val status = RunTracker.freshStatus(statusNow, baseline, current.command)
             val end = RunTracker.endOf(current, status, alive, stalled = now - lastChange > STALL_MS) ?: continue
-            AppLog.i(TAG) { "${start.command.word} in ${start.folder} ended: $end" }
+            val instead = RunTracker.followInstead(current, end, readProgress(folder))
+            if (instead != null && instead.progress?.let { alive(it.pid) } != false) {
+                AppLog.i(TAG) { "${current.command.word} in $folder was refused; following the ${instead.command.word} that runs" }
+                current = instead
+                baseline = statusNow
+                lastChange = clock()
+                _run.value = current
+                continue
+            }
+            AppLog.i(TAG) { "${current.command.word} in $folder ended: $end" }
             val ended = current.copy(end = end, endedAtMs = clock())
-            beforeEnd[start.command]?.invoke(ended)
+            beforeEnd[current.command]?.invoke(ended)
+            if (end !is RunEnd.Refused) scripts.clearBusyOutcome(folder)
+            // Free before the screens hear it ended, so a start right after isn't ignored.
+            release()
             _run.value = ended
-            scripts.setLongRun(false)
             return
         }
     }
@@ -196,6 +257,8 @@ class RunProgressRepository(
         fun outcomeOf(folder: String, command: ScriptCommandSpec, end: RunEnd?, status: StatusFile?): CommandOutcome {
             val failure = end?.failure ?: UiText.Res(R.string.progress_end_no_answer)
             return when {
+                // Refused, and another run that held the lock is followed instead: its status line says so.
+                end == null && status != null -> StatusOutcome.of(folder, command, status)
                 end == null || end is RunEnd.Killed || end is RunEnd.Stopped || end is RunEnd.NoAnswer -> CommandOutcome.Failed(folder, command, failure)
                 // The last progress line holds the status line too, for a status file read in the same second.
                 end is RunEnd.Done -> StatusOutcome.of(folder, command, status ?: end.status?.let { StatusFile(null, it, null, "") })
