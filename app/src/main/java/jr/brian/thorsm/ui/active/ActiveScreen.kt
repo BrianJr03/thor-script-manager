@@ -49,6 +49,7 @@ import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.StatusPill
 import jr.brian.thorsm.ui.components.StoppedUnexpectedlyCard
 import jr.brian.thorsm.ui.components.ThorButton
+import jr.brian.thorsm.ui.components.pillInRow
 import jr.brian.thorsm.ui.components.runningLabel
 import jr.brian.thorsm.ui.components.sectionHints
 import jr.brian.thorsm.ui.focus.focusWhenShown
@@ -220,7 +221,7 @@ private fun ActiveCard(active: ActiveState, rootAvailable: Boolean?, showMode: B
     InfoCard(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
             Text(active.activeFolder ?: none, style = ThorSmTheme.type.title, color = colors.textPrimary, modifier = Modifier.weight(1f))
-            RunningPill(active.running, stoppedUnexpectedly = active.stoppedUnexpectedly)
+            RunningPill(active.running, Modifier.pillInRow(), stoppedUnexpectedly = active.stoppedUnexpectedly)
         }
         InfoRow(stringResource(R.string.label_pid), active.pid?.toString() ?: none)
         if (showMode) InfoRow(stringResource(R.string.label_mode), modeLabel(active.mode))

@@ -51,6 +51,7 @@ import jr.brian.thorsm.ui.components.GamepadHint
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.StatusPill
 import jr.brian.thorsm.ui.components.ThorButton
+import jr.brian.thorsm.ui.components.pillInRow
 import jr.brian.thorsm.ui.components.sectionHints
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
@@ -465,22 +466,22 @@ fun EmulatorRow(
                     }
                 }
             }
-            if (!compact) EmulatorRowPills(emulator, pc)
+            if (!compact) EmulatorRowPills(emulator, pc, Modifier.pillInRow())
         }
     }
 }
 
 /** An emulator row's tags: PC, and Not installed. */
 @Composable
-private fun EmulatorRowPills(emulator: WatchedEmulator, pc: Boolean) {
-    if (pc) PcPill()
-    if (!emulator.installed) StatusPill(stringResource(R.string.emulators_not_installed), ThorSmTheme.colors.textSecondary)
+private fun EmulatorRowPills(emulator: WatchedEmulator, pc: Boolean, modifier: Modifier = Modifier) {
+    if (pc) PcPill(modifier)
+    if (!emulator.installed) StatusPill(stringResource(R.string.emulators_not_installed), ThorSmTheme.colors.textSecondary, modifier)
 }
 
 /** Marks an emulator that runs PC games (GameHub Lite, GameNative, DroidDeck). */
 @Composable
-private fun PcPill() {
-    StatusPill(stringResource(R.string.games_pc), ThorSmTheme.colors.accent)
+private fun PcPill(modifier: Modifier = Modifier) {
+    StatusPill(stringResource(R.string.games_pc), ThorSmTheme.colors.accent, modifier)
 }
 
 /** The emulator's name, with its id after it when another emulator in the list has the same name. */
