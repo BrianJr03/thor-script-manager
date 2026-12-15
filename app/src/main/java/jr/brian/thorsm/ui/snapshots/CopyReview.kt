@@ -34,6 +34,7 @@ import jr.brian.thorsm.ui.components.DialogAction
 import jr.brian.thorsm.ui.components.DialogText
 import jr.brian.thorsm.ui.components.StatusPill
 import jr.brian.thorsm.ui.components.ThorDialog
+import jr.brian.thorsm.ui.components.pillInRow
 import jr.brian.thorsm.ui.formatDate
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
@@ -119,10 +120,10 @@ fun CopyFileRow(file: CopyFile, onLeaveLeft: () -> Unit, modifier: Modifier = Mo
             if (targetNewer) Text(targetNewerNote(file), style = ThorSmTheme.type.caption, color = colors.danger)
         }
         when {
-            file.action == CopyFileAction.SAME -> StatusPill(stringResource(R.string.copy_save_same), colors.textSecondary)
-            file.action == CopyFileAction.NEW -> StatusPill(stringResource(R.string.copy_save_new), colors.success)
-            targetNewer -> StatusPill(stringResource(R.string.copy_save_target_newer), colors.danger)
-            else -> StatusPill(stringResource(R.string.copy_save_overwrite), colors.warning)
+            file.action == CopyFileAction.SAME -> StatusPill(stringResource(R.string.copy_save_same), colors.textSecondary, Modifier.pillInRow())
+            file.action == CopyFileAction.NEW -> StatusPill(stringResource(R.string.copy_save_new), colors.success, Modifier.pillInRow())
+            targetNewer -> StatusPill(stringResource(R.string.copy_save_target_newer), colors.danger, Modifier.pillInRow())
+            else -> StatusPill(stringResource(R.string.copy_save_overwrite), colors.warning, Modifier.pillInRow())
         }
         Text(formatBytes(file.bytes), style = ThorSmTheme.type.label, color = colors.textSecondary)
         if (file.mtime > 0) Text(formatDate(Instant.ofEpochSecond(file.mtime)), style = ThorSmTheme.type.label, color = colors.textSecondary)

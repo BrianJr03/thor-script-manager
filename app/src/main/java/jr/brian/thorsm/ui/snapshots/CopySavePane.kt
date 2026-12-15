@@ -35,6 +35,7 @@ import jr.brian.thorsm.ui.components.GamepadHints
 import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.StatusPill
 import jr.brian.thorsm.ui.components.ThorButton
+import jr.brian.thorsm.ui.components.pillInRow
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.tools.EmulatorIcon
@@ -242,7 +243,7 @@ private fun CopyChoiceRow(
             Text(title, style = ThorSmTheme.type.subtitle, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             detail?.let { Text(it, style = ThorSmTheme.type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-        pill?.let { StatusPill(it, colors.success) }
+        pill?.let { StatusPill(it, colors.success, Modifier.pillInRow()) }
     }
 }
 

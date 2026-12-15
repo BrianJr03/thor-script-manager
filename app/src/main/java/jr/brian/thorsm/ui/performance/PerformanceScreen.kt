@@ -2,6 +2,8 @@ package jr.brian.thorsm.ui.performance
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +31,7 @@ import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.StatusPill
 import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.components.TimeSeriesChart
+import jr.brian.thorsm.ui.components.pillInRow
 import jr.brian.thorsm.ui.components.sectionHints
 import jr.brian.thorsm.ui.formatDateTime
 import jr.brian.thorsm.ui.formatDuration
@@ -147,9 +150,9 @@ fun SessionSummaryCard(session: ScriptSession, latest: Boolean, modifier: Modifi
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
             Text(stringResource(R.string.summary_title), style = ThorSmTheme.type.subtitle, color = colors.textPrimary, modifier = Modifier.weight(1f))
             when {
-                session.stopped -> StatusPill(stringResource(R.string.state_stopped), colors.textSecondary)
-                latest -> StatusPill(stringResource(R.string.summary_open), colors.ram)
-                else -> StatusPill(stringResource(R.string.summary_ended), colors.textSecondary)
+                session.stopped -> StatusPill(stringResource(R.string.state_stopped), colors.textSecondary, Modifier.pillInRow())
+                latest -> StatusPill(stringResource(R.string.summary_open), colors.ram, Modifier.pillInRow())
+                else -> StatusPill(stringResource(R.string.summary_ended), colors.textSecondary, Modifier.pillInRow())
             }
         }
         session.start?.let { start ->
@@ -179,6 +182,7 @@ private fun plusLabel(plus: Boolean?): String = when (plus) {
 
 private fun psi(value: Double): String = String.format(Locale.getDefault(), PSI_FORMAT, value)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SessionCharts(session: ScriptSession) {
     val colors = ThorSmTheme.colors
@@ -189,7 +193,11 @@ private fun SessionCharts(session: ScriptSession) {
     val window = stringResource(R.string.chart_window, formatTime(session.firstTime), formatTime(session.lastTime))
 
     // One card per chart, so the D-pad stops on each instead of jumping past one card taller than the screen.
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(window, style = ThorSmTheme.type.caption, color = colors.textTertiary)
         ChartLegend()
     }
@@ -247,11 +255,9 @@ private fun SessionCharts(session: ScriptSession) {
 
 @Composable
 private fun ChartLegend() {
-    Row(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
-        LegendItem(stringResource(R.string.legend_drop), ThorSmTheme.colors.drop)
-        LegendItem(stringResource(R.string.legend_plus), ThorSmTheme.colors.plus)
-        LegendItem(stringResource(R.string.legend_restore), ThorSmTheme.colors.cache)
-    }
+    LegendItem(stringResource(R.string.legend_drop), ThorSmTheme.colors.drop)
+    LegendItem(stringResource(R.string.legend_plus), ThorSmTheme.colors.plus)
+    LegendItem(stringResource(R.string.legend_restore), ThorSmTheme.colors.cache)
 }
 
 @Composable

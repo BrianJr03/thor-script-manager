@@ -53,6 +53,7 @@ import jr.brian.thorsm.ui.active.RunningPill
 import jr.brian.thorsm.ui.components.OthersRunning
 import jr.brian.thorsm.ui.components.StatusDot
 import jr.brian.thorsm.ui.components.othersRunningDescription
+import jr.brian.thorsm.ui.components.pillInRow
 import jr.brian.thorsm.ui.components.runningLabel
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
@@ -188,7 +189,7 @@ private fun AccordionHeader(
             if (compact) OthersRunning(state.othersRunning)
         }
         if (!compact) OthersRunning(state.othersRunning)
-        RunningPill(active?.running, stoppedUnexpectedly = stopped)
+        RunningPill(active?.running, Modifier.pillInRow(), stoppedUnexpectedly = stopped)
         if (expandable) {
             Icon(
                 Icons.Filled.ExpandMore,
@@ -260,7 +261,7 @@ private fun AccordionRow(
             if (current) {
                 Text(stringResource(R.string.panel_script_showing), style = ThorSmTheme.type.label, color = colors.accentFocused)
             }
-            RunningPill(option.running, stoppedUnexpectedly = option.stoppedUnexpectedly)
+            RunningPill(option.running, Modifier.pillInRow(), stoppedUnexpectedly = option.stoppedUnexpectedly)
         }
     }
 }
