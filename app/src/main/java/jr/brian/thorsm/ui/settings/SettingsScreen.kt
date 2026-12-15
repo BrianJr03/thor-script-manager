@@ -86,6 +86,9 @@ fun SettingsScreen(
         state.options.appKeep?.let { option ->
             AppKeepCard(snapshot.profile.name, option, { onIntent(SettingsIntent.SetAppKeep(it)) }, card)
         }
+        state.options.config?.let { option ->
+            ConfigCard(snapshot.profile.name, option, { key, value -> onIntent(SettingsIntent.SetConfKey(key, value)) }, card)
+        }
         ControlsCard(card) {
             Text(stringResource(R.string.settings_live_poll), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {

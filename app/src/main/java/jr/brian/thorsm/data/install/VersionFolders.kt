@@ -6,12 +6,15 @@ import jr.brian.thorsm.core.ShellSafe
 import jr.brian.thorsm.data.apps.AppKeep
 import jr.brian.thorsm.data.conf.AppsListParser
 import jr.brian.thorsm.data.conf.ConfEditor
+import jr.brian.thorsm.data.conf.ConfKeyValue
+import jr.brian.thorsm.data.conf.ConfKeys
 import jr.brian.thorsm.data.conf.PcBackupConf
 import jr.brian.thorsm.data.conf.PcBackupValues
 import jr.brian.thorsm.data.conf.WatchList
 import jr.brian.thorsm.data.conf.WatchListParser
 import jr.brian.thorsm.data.games.GamesConf
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
+import jr.brian.thorsm.data.profile.ConfKey
 import jr.brian.thorsm.data.profile.ConfSwitch
 import jr.brian.thorsm.data.profile.KeyedValue
 import jr.brian.thorsm.data.profile.ScriptProfile
@@ -281,6 +284,18 @@ class VersionFolders(
             val spec = requireNotNull(profile.appBackups) { "${profile.id} has no app backups" }
             editSettings(folder) { AppKeep.with(it, spec, count) }
         }
+    }
+
+    /** The profile's generic settings [folder]'s version knows, as its settings file (else the example) has them. */
+    suspend fun confKeys(folder: String): List<ConfKeyValue> = withContext(io) {
+        val spec = config ?: return@withContext emptyList()
+        val dir = folder(folder)
+        ConfKeys.read(settingsFile(dir)?.let(::readText), spec.example?.let { readText(File(dir, it)) }, spec.keys)
+    }
+
+    /** Sets [key] to [value] in [folder]'s settings file; see [editSettings]. */
+    suspend fun writeConfKey(folder: String, key: ConfKey, value: String): Result<Unit> = withContext(io) {
+        runCatching { editSettings(folder) { ConfKeys.withValue(it, key, value) } }
     }
 
     /** Sets whether games with Steam Cloud are backed up in [folder]'s settings file; see [editSettings]. */

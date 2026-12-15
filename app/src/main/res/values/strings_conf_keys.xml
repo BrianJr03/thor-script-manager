@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings: the generic rows for a script's settings file (ConfigSpec.keys). -->
+    <string name="settings_config">More %1$s settings</string>
+    <string name="settings_config_body">%1$s settings that have no card of their own. Saved in the settings file of %2$s.</string>
+    <string name="settings_config_invalid">Set by hand to \"%1$s\", which %2$s doesn\'t accept. Choose a value to replace it.</string>
+
+    <plurals name="conf_value_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="conf_value_minutes">
+        <item quantity="one">Every %1$d min</item>
+        <item quantity="other">Every %1$d min</item>
+    </plurals>
+
+    <!-- SaveScript -->
+    <string name="conf_key_states">Save states</string>
+    <string name="conf_key_states_body">Also back up save state folders. They are large and only load in the emulator version that made them.</string>
+    <string name="conf_key_keep">Snapshots to keep</string>
+    <string name="conf_key_keep_body">How many of the latest snapshots to keep per emulator. The newest one is never deleted.</string>
+    <string name="conf_key_keep_daily">Daily snapshots</string>
+    <string name="conf_key_keep_daily_body">Also keep the newest snapshot of each day for this many days.</string>
+    <string name="conf_key_interval">While an emulator is open</string>
+    <string name="conf_key_interval_body">Take a snapshot this often while an emulator stays open. Off takes one only when it closes.</string>
+    <string name="conf_key_azahar_full_sdmc">All of Azahar\'s SD card</string>
+    <string name="conf_key_azahar_full_sdmc_body">Back up all of Azahar\'s sdmc folder, mods and homebrew too. Installed games stay out. Off keeps only the folders that hold saves.</string>
+
+    <!-- AynRamScript -->
+    <string name="conf_key_plus_zone">Plus RAM zone</string>
+    <string name="conf_key_plus_zone_body">Where Plus mode puts the parked RAM. Normal is the zone the GPU can take memory from. Movable is what versions up to 8.1 used: only app data and file cache can use it. Applies the next time it starts in Plus mode.</string>
+    <string name="conf_value_zone_normal">Normal</string>
+    <string name="conf_value_zone_movable">Movable</string>
+    <string name="conf_key_plus_restore">Give RAM back after the game</string>
+    <string name="conf_key_plus_restore_body">Once the watched app is closed, Plus mode moves its RAM back to the Movable zone, where power saving can park it again while the handheld sleeps. Off keeps it in the Normal zone until a reboot.</string>
+</resources>
