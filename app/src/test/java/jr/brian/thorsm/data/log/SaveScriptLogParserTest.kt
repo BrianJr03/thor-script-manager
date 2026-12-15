@@ -22,6 +22,15 @@ class SaveScriptLogParserTest {
     }
 
     @Test
+    fun `bytes is the snapshot's own size in bytes, as its meta and the list have it, past 2 GB too`() {
+        // savescript_ctl.sh: wc -c of the .tar.gz (or the files' sizes for a folder snapshot), also written to its .meta.
+        val event = one("backup gamenative snap=2026-12-13_100000 files=1842 changed=1842 bytes=6764573491 reason=interval")
+        assertEquals(6_764_573_491L, event?.bytes)
+        assertEquals(1842, event?.files)
+        assertEquals(BackupReason.INTERVAL, event?.reason)
+    }
+
+    @Test
     fun `an app backup and an export keep their size`() {
         val app = one("appbackup com.example.game id=20261213-100000 bytes=52428800 read=52428800 gamefiles=3 ext=1")
         assertEquals(TimelineKind.APP_BACKUP, app?.kind)

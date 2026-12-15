@@ -79,8 +79,9 @@ fun SnapshotSizeCard(events: List<TimelineEvent>, modifier: Modifier = Modifier)
             minLabel = stringResource(R.string.chart_zero),
             description = pluralStringResource(R.plurals.timeline_snapshot_size_description, points.size, points.size, formatBytes(largest)),
             markers = events.filter { isRestore(it.kind) }.map { ChartMarker(it.time.chartX(), markerColor, null) },
-            // Snapshots come hours or days apart: a gap between them isn't missing readings.
-            maxGapSeconds = Long.MAX_VALUE,
+            // Each emulator's snapshots differ in size by far, so a line between them would read as a trend.
+            dotsOnly = true,
+            markerTicks = true,
         )
     }
 }
