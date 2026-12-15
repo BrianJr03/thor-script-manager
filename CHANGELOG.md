@@ -12,6 +12,7 @@
 - Status tags like Not installed and Running stay on one line at large font sizes on a narrow screen, instead of wrapping into a circle or squeezing the name next to them.
 - The Performance timeline names emulators and apps the way the rest of ThorSM does (an emulator by its app's name, an app by its label) instead of SaveScript's ids. An id ThorSM can't name, like an app that isn't installed, still shows as it is.
 - Copy save to… no longer offers DroidDeck's Steam data, which SaveScript won't copy since each app has its own Steam account id (Restore still puts it back).
+- Rail labels like Performance stay on one line at large font sizes, shrinking to fit instead of breaking mid-word.
 
 ## [1.11.0] - 2026-12-14
 
