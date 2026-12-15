@@ -84,11 +84,15 @@ private const val FIRST_SHORTCUT_ID = 2_147_483_648L
 /** DroidDeck's own Steam userdata folders' container (`steam:userdata/<steam id>/<appid>`). */
 const val STEAM_DATA_CONTAINER = "steam"
 
+/** DroidDeck's native Linux games' container (`linux:<path in the Linux home>`): no Wine prefix, so no copying. */
+const val LINUX_CONTAINER = "linux"
+
 /**
  * A short name for a PC container [id] ([PcLocation.container]): GameHub Lite's shared `containers/0`..`4` are
  * Shared 1..5, its own `virtual_containers/<id>` are Container <id> (or a local game), and GameNative's per-game
  * homes are Steam game <appid> or Custom game <n>. DroidDeck's `compatdata/<id>` is Steam game <appid> or
- * Non-Steam game <short id>, and its `steam` container is Steam data. An id SaveScript may write later is shown as it is.
+ * Non-Steam game <short id>, its `steam` container is Steam data and `linux` is Linux games. An id SaveScript may
+ * write later is shown as it is.
  */
 fun containerLabel(id: String): UiText {
     SHARED.matchEntire(id)?.let { return UiText.Res(R.string.games_container_shared, listOf(it.groupValues[1].toInt() + 1)) }
@@ -100,5 +104,6 @@ fun containerLabel(id: String): UiText {
     steamAppId(id)?.let { return UiText.Res(R.string.games_container_steam, listOf(it)) }
     shortcutShortId(id)?.let { return UiText.Res(R.string.games_container_shortcut, listOf(it)) }
     if (id == STEAM_DATA_CONTAINER) return UiText.Res(R.string.games_container_steam_data)
+    if (id == LINUX_CONTAINER) return UiText.Res(R.string.games_container_linux)
     return UiText.Raw(id)
 }

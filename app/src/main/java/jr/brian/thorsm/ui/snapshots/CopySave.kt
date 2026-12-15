@@ -2,8 +2,10 @@ package jr.brian.thorsm.ui.snapshots
 
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
+import jr.brian.thorsm.data.games.LINUX_CONTAINER
 import jr.brian.thorsm.data.games.PcLocation
 import jr.brian.thorsm.data.snapshots.CopyPlan
+import jr.brian.thorsm.data.snapshots.CopyRefusal
 import jr.brian.thorsm.data.snapshots.CopyRequest
 import jr.brian.thorsm.data.snapshots.CopyWarning
 import jr.brian.thorsm.data.snapshots.SnapshotGames
@@ -119,13 +121,14 @@ data class CopyFlow(
         const val STEPS = 4
 
         /**
-         * A flow for [snapshot] of [emulator]: its PC games ([SnapshotGames.Chosen] keys with a container), the one game
-         * already picked when there's only one. Null when it has none to copy.
+         * A flow for [snapshot] of [emulator]: its PC games ([SnapshotGames.Chosen] keys with a container, DroidDeck's
+         * Linux games left out since SaveScript won't copy them), the one game already picked when there's only one. Null
+         * when it has none to copy.
          */
         fun start(emulator: SnapshotEmulator, snapshot: String): CopyFlow? {
             val chosen = emulator.snapshot(snapshot)?.games as? SnapshotGames.Chosen ?: return null
             val games = chosen.keys.mapNotNull { key ->
-                PcLocation.of(key)?.let { CopyGame(key, emulator.gameNames[key] ?: folderOf(it), it) }
+                PcLocation.of(key)?.takeIf { it.container != LINUX_CONTAINER }?.let { CopyGame(key, emulator.gameNames[key] ?: folderOf(it), it) }
             }
             if (games.isEmpty()) return null
             return CopyFlow(emulator.id, snapshot, games, game = games.singleOrNull()?.key)
@@ -133,6 +136,14 @@ data class CopyFlow(
 
         private fun folderOf(location: PcLocation): String = location.path.trimEnd('/').substringAfterLast('/')
     }
+}
+
+/** Why SaveScript won't copy, in the user's words where ThorSM knows the reason, else in SaveScript's. */
+fun refusalNote(refusal: CopyRefusal): UiText = when (refusal.code) {
+    CopyRefusal.NO_CONTAINER -> UiText.Res(R.string.copy_save_refuse_missing)
+    CopyRefusal.STEAM_USERDATA -> UiText.Res(R.string.copy_save_refuse_userdata)
+    CopyRefusal.LINUX_GAME -> UiText.Res(R.string.copy_save_refuse_linux)
+    else -> UiText.Res(R.string.copy_save_refuse_other, listOf(refusal.message))
 }
 
 /** How a copy ended, for the note under the snapshots' header. */
