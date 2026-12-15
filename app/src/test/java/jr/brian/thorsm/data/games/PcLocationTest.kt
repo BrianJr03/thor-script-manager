@@ -74,6 +74,8 @@ class PcLocationTest {
         assertEquals(UiText.Res(R.string.games_container_shortcut, listOf("8162")), containerLabel("compatdata/3961488162"))
         assertEquals(UiText.Res(R.string.games_container_shortcut, listOf("3648")), containerLabel("compatdata/2147483648"))
         assertEquals(UiText.Res(R.string.games_container_steam_data), containerLabel(STEAM_DATA_CONTAINER))
+        assertEquals(UiText.Res(R.string.games_container_linux), containerLabel(LINUX_CONTAINER))
+        assertEquals(PcLocation("linux", ".local/share/AntivirusSurvivors"), PcLocation.of("linux:.local/share/AntivirusSurvivors"))
         assertEquals(
             PcLocation("steam", "userdata/352814189/4689340"),
             PcLocation.of("steam:userdata/352814189/4689340"),

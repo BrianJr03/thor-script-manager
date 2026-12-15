@@ -112,6 +112,7 @@
     <string name="copy_save_change_profile">Copy into profile</string>
     <string name="copy_save_refuse_missing">The target container is gone. Start the game in it once, then try again.</string>
     <string name="copy_save_refuse_userdata">Steam\'s own save folder (userdata) can\'t be copied.</string>
+    <string name="copy_save_refuse_linux">A Linux game\'s save can\'t be copied into a Windows container. Restore puts it back.</string>
     <string name="copy_save_refuse_other">Can\'t copy: %1$s</string>
     <string name="copy_save_planning">Checking what would change…</string>
     <string name="copy_save_loading_containers">Reading the containers…</string>

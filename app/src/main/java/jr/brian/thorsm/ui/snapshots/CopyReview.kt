@@ -73,13 +73,8 @@ internal fun LazyListScope.reviewItems(
     }
 }
 
-/** Why SaveScript won't copy, in the user's words where ThorSM knows the reason, else in SaveScript's. */
 @Composable
-private fun refusalText(refusal: CopyRefusal): String = when (refusal.code) {
-    CopyRefusal.NO_CONTAINER -> stringResource(R.string.copy_save_refuse_missing)
-    CopyRefusal.STEAM_USERDATA -> stringResource(R.string.copy_save_refuse_userdata)
-    else -> stringResource(R.string.copy_save_refuse_other, refusal.message)
-}
+private fun refusalText(refusal: CopyRefusal): String = refusalNote(refusal).resolve()
 
 /**
  * The gold warnings over the files: Steam Cloud, the target app ([appName]) running, and a profile that differs with a

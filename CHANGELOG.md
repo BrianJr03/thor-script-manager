@@ -7,6 +7,7 @@
 
 ### Fixed
 - Picking a script right after ThorSM opens could, rarely, not show until the next settings change.
+- DroidDeck's native Linux games now show as Linux games instead of "linux", and Copy save to… no longer offers them, since their saves can't go into a Windows container (Restore still puts them back).
 - Status tags like Not installed and Running stay on one line at large font sizes on a narrow screen, instead of wrapping into a circle or squeezing the name next to them.
 
 ## [1.11.0] - 2026-12-14
