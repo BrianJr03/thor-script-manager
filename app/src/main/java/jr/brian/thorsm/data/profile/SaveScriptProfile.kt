@@ -118,7 +118,19 @@ val SaveScriptProfile = ScriptProfile(
         "savescript_apps.txt.tmp", "savescript_progress.txt", "savescript_progress.txt.tmp",
     ),
     status = StatusSpec("savescript_status.txt", StatusFormat.AYNRAMSCRIPT),
-    config = ConfigSpec("savescript.conf", example = "savescript.conf.example"),
+    // Settings with no card of their own; DEST (a path), the watcher's timing (SETTLE, OPEN_*, CLOSE_ADJ), AUTOSTART (the
+    // autostart commands) and EXCLUDE_ lines stay in the file.
+    config = ConfigSpec(
+        "savescript.conf",
+        example = "savescript.conf.example",
+        keys = listOf(
+            ConfKey("STATES", ConfKeyType.Toggle(on = "1", off = "0"), default = "0"),
+            ConfKey("KEEP", ConfKeyType.Number(listOf(3, 5, 10, 20, 50), min = 1, max = 999), default = "10"),
+            ConfKey("KEEP_DAILY", ConfKeyType.Number(listOf(0, 3, 7, 14, 30), min = 0, max = 999, zeroIsOff = true), default = "7"),
+            ConfKey("INTERVAL", ConfKeyType.Number(listOf(0, 10, 15, 30, 60), min = 0, max = 1440, zeroIsOff = true), default = "30"),
+            ConfKey("AZAHAR_FULL_SDMC", ConfKeyType.Toggle(on = "1", off = "0"), default = "0"),
+        ),
+    ),
     // `ENABLED=retroarch,ppsspp,...` picks from the `EMU_<id>="<package>|<saves>|<states>"` lines.
     watchList = WatchListSpec(enabledKey = "ENABLED", itemPrefix = "EMU_", emptyMeansAll = true),
     // `GAMES_retroarch="Pokemon Emerald (USA)|_shared"` picks the emulator's games; without the line none are backed up.

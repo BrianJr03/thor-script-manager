@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Settings: a new More SaveScript settings card (More AynRamScript settings for AynRamScript) for script settings ThorSM had no place for yet. SaveScript: save states, snapshots to keep, daily snapshots, snapshots while an emulator is open, and all of Azahar's SD card. AynRamScript: the Plus RAM zone and giving RAM back after the game. It shows only the settings your version reads, and a change touches only that setting's line in the version's settings file.
+
 ## [1.11.0] - 2026-12-14
 
 ### Added

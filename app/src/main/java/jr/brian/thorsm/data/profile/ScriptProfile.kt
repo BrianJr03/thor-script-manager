@@ -186,8 +186,29 @@ enum class LogFormat {
     DROPCACHE,
 }
 
-/** The user's `KEY=value` settings file, and the example it starts from. */
-data class ConfigSpec(val file: String, val example: String?)
+/**
+ * The user's `KEY=value` settings file, and the example it starts from. [keys] are the settings Settings shows as
+ * generic rows: only the ones no dedicated card or picker covers.
+ */
+data class ConfigSpec(val file: String, val example: String?, val keys: List<ConfKey> = emptyList())
+
+/**
+ * One `KEY=value` setting the script reads, [default] being what it uses when no line sets it. A version shows it only
+ * when its settings file or example mentions [key] (as `KEY=` or `#KEY=`), so older versions don't get keys they ignore.
+ */
+data class ConfKey(val key: String, val type: ConfKeyType, val default: String)
+
+/** The values a [ConfKey] takes. Every value ThorSM writes is one of these, so it never needs quotes. */
+sealed interface ConfKeyType {
+    /** Two values, shown as On and Off. */
+    data class Toggle(val on: String, val off: String) : ConfKeyType
+
+    /** One of [values] (plain words). */
+    data class Choice(val values: List<String>) : ConfKeyType
+
+    /** A whole number in [min]..[max]; [choices] are the ones offered. [zeroIsOff] labels 0 as Off. */
+    data class Number(val choices: List<Int>, val min: Int, val max: Int, val zeroIsOff: Boolean = false) : ConfKeyType
+}
 
 /**
  * A start skips the script's window when it gets [arg] after its own args (AynRamScript 8.8's `start [plus] nowindow`),

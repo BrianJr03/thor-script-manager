@@ -59,7 +59,16 @@ val AynRamScriptProfile = ScriptProfile(
     // version writes them next to its files.
     writtenFiles = listOf("dropcache.conf.new", "dropcache_log.txt", "dropcache.mode"),
     status = StatusSpec("dropcache_status.txt", StatusFormat.AYNRAMSCRIPT),
-    config = ConfigSpec("dropcache.conf", example = "dropcache.conf.example"),
+    // Settings with no card of their own (dropcache_body.sh's read_config). The MB limits, FAST_POLL and REREAD_MB stay
+    // in the file: their defaults come from each package's dropcache_tuning.sh.
+    config = ConfigSpec(
+        "dropcache.conf",
+        example = "dropcache.conf.example",
+        keys = listOf(
+            ConfKey("PLUS_ZONE", ConfKeyType.Choice(listOf("normal", "movable")), default = "normal"),
+            ConfKey("PLUS_RESTORE", ConfKeyType.Toggle(on = "1", off = "0"), default = "1"),
+        ),
+    ),
     watchList = null,
     games = null,
     snapshots = null,

@@ -11,6 +11,8 @@ import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
+import jr.brian.thorsm.data.conf.ConfKeyValue
+import jr.brian.thorsm.data.conf.ConfKeys
 import jr.brian.thorsm.data.root.RootShell
 import jr.brian.thorsm.data.settings.AppSettings
 import jr.brian.thorsm.data.settings.DefaultPackage
@@ -48,7 +50,24 @@ data class ScriptOptions(
     val pcBackup: PcBackupOption? = null,
     /** How many app backups the target version keeps per app; null when that version has no app backups. */
     val appKeep: AppKeepOption? = null,
+    /** The target version's settings that have no card of their own; null when it knows none of them. */
+    val config: ConfigOption? = null,
 )
+
+/** The More settings card: [rows] as [folder]'s settings file has them, plus why the last change wasn't saved, if it wasn't. */
+data class ConfigOption(val folder: String, val rows: List<ConfKeyValue>, val error: UiText? = null) {
+    /** Choosing [value] for [key] changes the file: one of [rows], a value it takes, and not the one already read. */
+    fun changes(key: String, value: String): Boolean {
+        val row = rows.firstOrNull { it.key.key == key } ?: return false
+        return value != row.value && ConfKeys.isValid(row.key.type, value)
+    }
+
+    companion object {
+        /** The card for [folder]: only rows Settings has text for, null when none is left. */
+        fun of(folder: String, rows: List<ConfKeyValue>): ConfigOption? =
+            rows.filter { ConfKeyTexts.of(it.key.key) != null }.takeIf { it.isNotEmpty() }?.let { ConfigOption(folder, it) }
+    }
+}
 
 /**
  * The App backups to keep card: [count] (one of [choices], or what [folder]'s settings file has), plus why the last
@@ -93,6 +112,7 @@ sealed interface SettingsIntent {
     data class SetPcSizeMb(val mb: Int) : SettingsIntent
     data class SetPcSteamCloud(val backup: Boolean) : SettingsIntent
     data class SetAppKeep(val count: Int) : SettingsIntent
+    data class SetConfKey(val key: String, val value: String) : SettingsIntent
     data class SetLivePoll(val seconds: Int) : SettingsIntent
     data class SetSecondDisplay(val enabled: Boolean) : SettingsIntent
     data class SetReleaseAlerts(val enabled: Boolean) : SettingsIntent
@@ -118,6 +138,7 @@ class SettingsViewModel @AssistedInject constructor(
     private val notificationError = MutableStateFlow<UiText?>(null)
     private val pcBackupError = MutableStateFlow<UiText?>(null)
     private val appKeepError = MutableStateFlow<UiText?>(null)
+    private val configError = MutableStateFlow<UiText?>(null)
 
     /** Read again only when the installed versions, the target version or its settings file change, not on every poll. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -132,12 +153,14 @@ class SettingsViewModel @AssistedInject constructor(
                     notification = notificationOf(target),
                     pcBackup = pcBackupOf(target),
                     appKeep = appKeepOf(target),
+                    config = target?.let { ConfigOption.of(it, folders.confKeys(it)) },
                 )
             }
             .onStart { emit(ScriptOptions()) }
             .combine(notificationError) { options, error -> options.copy(notification = options.notification?.copy(error = error)) }
             .combine(pcBackupError) { options, error -> options.copy(pcBackup = options.pcBackup?.copy(error = error)) }
             .combine(appKeepError) { options, error -> options.copy(appKeep = options.appKeep?.copy(error = error)) }
+            .combine(configError) { options, error -> options.copy(config = options.config?.copy(error = error)) }
 
     val state: StateFlow<SettingsUiState> = combine(store.settingsFor(profileId), repository.state, options) { s, snapshot, options ->
         SettingsUiState(s, snapshot, folders.root.absolutePath, root.lastError, options)
@@ -164,6 +187,9 @@ class SettingsViewModel @AssistedInject constructor(
                     setPcBackup("Steam Cloud ${if (intent.backup) "backup" else "skip"}") { folders.writePcSteamCloud(it, intent.backup) }
                 }
                 is SettingsIntent.SetAppKeep -> if (state.value.options.appKeep?.changes(intent.count) == true) setAppKeep(intent.count)
+                is SettingsIntent.SetConfKey -> if (state.value.options.config?.changes(intent.key, intent.value) == true) {
+                    setConfKey(intent.key, intent.value)
+                }
                 is SettingsIntent.SetLivePoll -> store.setLivePollSeconds(intent.seconds)
                 is SettingsIntent.SetSecondDisplay -> store.setUseSecondDisplay(intent.enabled)
                 is SettingsIntent.SetReleaseAlerts -> store.setReleaseAlerts(intent.enabled, profileId)
@@ -237,6 +263,22 @@ class SettingsViewModel @AssistedInject constructor(
                 AppLog.w(TAG, e) { "could not save app backups to keep ($count) in $folder" }
                 val file = profile.config?.file.orEmpty()
                 appKeepError.value = UiText.Res(R.string.settings_save_failed, listOf(file, e.message.orEmpty()))
+            }
+        confWrites.update { it + 1 }
+        // A new settings file changes what the version folder holds.
+        repository.refresh()
+    }
+
+    /** Writes one generic setting into the target version's settings file. */
+    private suspend fun setConfKey(name: String, value: String) {
+        val folder = state.value.options.config?.folder ?: return
+        val key = profile.config?.keys?.firstOrNull { it.key == name } ?: return
+        folders.writeConfKey(folder, key, value)
+            .onSuccess { configError.value = null }
+            .onFailure { e ->
+                AppLog.w(TAG, e) { "could not save $name=$value in $folder" }
+                val file = profile.config?.file.orEmpty()
+                configError.value = UiText.Res(R.string.settings_save_failed, listOf(file, e.message.orEmpty()))
             }
         confWrites.update { it + 1 }
         // A new settings file changes what the version folder holds.

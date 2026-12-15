@@ -2,6 +2,7 @@ package jr.brian.thorsm.data.profile
 
 import jr.brian.thorsm.core.ShellSafe
 import jr.brian.thorsm.data.apps.AppNames
+import jr.brian.thorsm.data.conf.ConfKeys
 import jr.brian.thorsm.data.conf.WatchListParser
 
 /**
@@ -49,6 +50,12 @@ object ProfileValidator {
         name("status file", profile.status.file)
         name("config file", profile.config?.file)
         name("config example", profile.config?.example)
+        profile.config?.keys?.forEach { key ->
+            word("config key", key.key, CONFIG_KEY)
+            ConfKeys.values(key.type).forEach { word("config value", it) }
+            if (!ConfKeys.isValid(key.type, key.default)) add("${profile.id}: config key ${key.key} default '${key.default}' is not one of its values")
+        }
+        profile.config?.keys?.groupBy { it.key }?.filterValues { it.size > 1 }?.keys?.forEach { add("${profile.id}: duplicate config key $it") }
         name("report file", profile.reportFile)
         name("apps list file", profile.appsListFile)
         name("window file", profile.windowFile)

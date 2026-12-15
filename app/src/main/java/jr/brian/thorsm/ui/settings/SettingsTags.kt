@@ -26,6 +26,9 @@ object SettingsTags {
 
     fun appKeep(count: Int): String = "$CHIP.app_keep_$count"
 
+    /** A chip of a generic setting ([ConfigCard]): its key and value, lowercased. */
+    fun confKey(key: String, value: String): String = "$CHIP.conf_${key.lowercase()}_${value.lowercase()}"
+
     fun livePoll(seconds: Int): String = "$CHIP.live_poll_$seconds"
 
     fun secondDisplay(on: Boolean): String = "$CHIP.second_display_${onOff(on)}"

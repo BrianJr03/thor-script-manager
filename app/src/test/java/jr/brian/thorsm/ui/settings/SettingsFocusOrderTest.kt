@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import jr.brian.thorsm.data.ScriptSnapshot
+import jr.brian.thorsm.data.conf.ConfKeyValue
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.profile.ScriptProfile
@@ -198,6 +199,37 @@ class SettingsFocusOrderTest {
 
         StartMode.entries.forEach { rule.onNodeWithTag(SettingsTags.startMode(it)).assertDoesNotExist() }
     }
+
+    @Test
+    fun configCardGoesRowByRowThenLivePoll() {
+        showSettings(SaveScriptProfile, ScriptOptions(config = config))
+        val expected = config.rows.map { SettingsTags.confKey(it.key.key, it.choices.first()) } +
+            SettingsTags.livePoll(AppSettings.LIVE_POLL_CHOICES.first())
+        kit.focusTag(expected.first())
+
+        assertEquals(expected, kit.walk(Key.DirectionDown).take(expected.size))
+    }
+
+    @Test
+    fun rightGoesAlongEachConfigRow() {
+        showSettings(SaveScriptProfile, ScriptOptions(config = config))
+        config.rows.forEach { row ->
+            val chips = row.choices.map { SettingsTags.confKey(row.key.key, it) }
+            kit.focusTag(chips.first())
+            assertEquals(chips, kit.walk(Key.DirectionRight))
+        }
+    }
+
+    @Test
+    fun noConfigKeysMeansNoConfigCard() {
+        showSettings(SaveScriptProfile)
+
+        config.rows.forEach { rule.onNodeWithTag(SettingsTags.confKey(it.key.key, it.choices.first())).assertDoesNotExist() }
+    }
+
+    private val config = requireNotNull(
+        ConfigOption.of("v0.1.8", requireNotNull(SaveScriptProfile.config).keys.map { ConfKeyValue(it, it.default, inFile = true) }),
+    )
 
     private val pcBackup = PcBackupOption("1.4.0", listOf(10, 20, 50, 100, 200), sizeMb = 50, steamCloud = true)
 
