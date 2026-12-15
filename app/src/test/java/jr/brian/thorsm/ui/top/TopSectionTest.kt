@@ -42,12 +42,14 @@ class TopSectionTest {
     }
 
     @Test
-    fun `SaveScript shows Performance for its live use, without a log`() {
+    fun `SaveScript shows Performance for its event log and its live use`() {
         val caps = SaveScriptProfile.capabilities
-        assertFalse(caps.performanceLog)
+        assertTrue(caps.performanceLog)
         assertTrue(TopSection.PERFORMANCE in TopSection.visibleFor(caps))
         val noProcess = SaveScriptProfile.copy(runtime = SaveScriptProfile.runtime.copy(pidFile = null)).capabilities
-        assertFalse(TopSection.PERFORMANCE in TopSection.visibleFor(noProcess))
+        assertTrue(TopSection.PERFORMANCE in TopSection.visibleFor(noProcess))
+        val neither = SaveScriptProfile.copy(runtime = SaveScriptProfile.runtime.copy(pidFile = null, logFormat = null)).capabilities
+        assertFalse(TopSection.PERFORMANCE in TopSection.visibleFor(neither))
     }
 
     @Test

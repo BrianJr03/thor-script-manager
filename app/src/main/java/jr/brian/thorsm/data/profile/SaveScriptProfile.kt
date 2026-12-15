@@ -207,8 +207,8 @@ val SaveScriptProfile = ScriptProfile(
         cmdlineMatch = "savescript_watch",
         modeFile = null,
         logFile = "savescript_log.txt",
-        // The log is a timeline of snapshots, not memory readings; Performance shows SaveScript's live use instead.
-        logFormat = null,
+        // A timeline of backups and restores, not memory readings: Performance shows it as events.
+        logFormat = LogFormat.SAVESCRIPT,
         bootHook = "/data/boot_start.sh",
         bootMatch = "savescript_watch",
         // The files `start` copies into the runtime folder that decide what the watcher does.

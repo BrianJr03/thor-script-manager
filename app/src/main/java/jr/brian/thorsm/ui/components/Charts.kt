@@ -37,7 +37,9 @@ data class ChartMarker(val x: Long, val color: Color, val label: String?)
 
 /**
  * A line chart over time with vertical event markers. [maxLabel] and [minLabel] are the formatted extremes, shown at
- * the left edge; [description] is read by accessibility services.
+ * the left edge; [description] is read by accessibility services. [dotsOnly] draws a dot per point and no line, for
+ * points that aren't one series (each snapshot's size). [markerTicks] draws markers as short ticks on the bottom edge
+ * instead of dashed lines across the chart, for many markers that would crowd it.
  */
 @Composable
 fun TimeSeriesChart(
@@ -51,6 +53,8 @@ fun TimeSeriesChart(
     modifier: Modifier = Modifier,
     markers: List<ChartMarker> = emptyList(),
     maxGapSeconds: Long = DEFAULT_MAX_GAP_SECONDS,
+    dotsOnly: Boolean = false,
+    markerTicks: Boolean = false,
     legend: @Composable () -> Unit = {},
 ) {
     val colors = ThorSmTheme.colors
@@ -71,6 +75,7 @@ fun TimeSeriesChart(
         ) {
             val stroke = spacing.chartStroke.toPx()
             val markerStroke = spacing.markerStroke.toPx()
+            val tickHeight = spacing.md.toPx()
             val span = (xRange.last - xRange.first).coerceAtLeast(1)
             val maxY = points.maxOfOrNull { it.y }?.takeIf { it > 0f } ?: 1f
             fun xOf(x: Long) = ((x - xRange.first).toFloat() / span) * size.width
@@ -82,13 +87,19 @@ fun TimeSeriesChart(
             var lastLabelEnd = -1f
             markers.sortedBy { it.x }.forEach { marker ->
                 val x = xOf(marker.x)
-                drawLine(marker.color, Offset(x, 0f), Offset(x, size.height), markerStroke, pathEffect = DASH)
+                if (markerTicks) {
+                    drawLine(marker.color, Offset(x, size.height - tickHeight), Offset(x, size.height), stroke)
+                } else {
+                    drawLine(marker.color, Offset(x, 0f), Offset(x, size.height), markerStroke, pathEffect = DASH)
+                }
                 if (marker.label != null) {
                     drawMarkerLabel(measurer, marker.label, x, lastLabelEnd, markerStyle)?.let { lastLabelEnd = it + stroke * LABEL_GAP_STROKES }
                 }
             }
 
-            if (points.size >= 2) {
+            if (dotsOnly) {
+                points.forEach { p -> drawCircle(color, stroke * 2, Offset(xOf(p.x), yOf(p.y))) }
+            } else if (points.size >= 2) {
                 val path = Path()
                 // No line across a stretch without readings: it would look like a slow trend that never happened.
                 points.forEachIndexed { i, p ->
