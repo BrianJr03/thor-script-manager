@@ -10,6 +10,7 @@
 - Picking a script right after ThorSM opens could, rarely, not show until the next settings change.
 - DroidDeck's native Linux games now show as Linux games instead of "linux", and Copy save to… no longer offers them, since their saves can't go into a Windows container (Restore still puts them back).
 - Status tags like Not installed and Running stay on one line at large font sizes on a narrow screen, instead of wrapping into a circle or squeezing the name next to them.
+- The Performance timeline names emulators and apps the way the rest of ThorSM does (an emulator by its app's name, an app by its label) instead of SaveScript's ids. An id ThorSM can't name, like an app that isn't installed, still shows as it is.
 
 ## [1.11.0] - 2026-12-14
 
