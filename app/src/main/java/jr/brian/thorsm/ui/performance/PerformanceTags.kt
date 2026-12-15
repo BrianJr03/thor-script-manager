@@ -20,7 +20,11 @@ object PerformanceTags {
     const val CHART_CPU = "$CARD.chart_cpu"
     const val CHART_MEMORY = "$CARD.chart_memory"
     const val STORAGE = "$CARD.storage"
+    const val SNAPSHOT_SIZE = "$CARD.snapshot_size"
 
     /** A session chip, by its place in the list. */
     fun session(index: Int): String = "$PREFIX.chip.session_$index"
+
+    /** A timeline card, by its place on screen (newest first). */
+    fun timeline(index: Int): String = "$CARD.timeline_$index"
 }

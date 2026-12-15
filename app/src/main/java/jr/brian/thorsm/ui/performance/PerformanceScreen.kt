@@ -55,7 +55,11 @@ fun PerformanceScreen(
 ) {
     val reload = remember { FocusRequester() }
     SectionPane(onLeaveLeft, sectionHints(), modifier) {
-        val subtitle = if (state.showSessions) stringResource(R.string.performance_subtitle) else stringResource(R.string.performance_subtitle_usage, state.scriptName)
+        val subtitle = when {
+            state.showSessions -> stringResource(R.string.performance_subtitle)
+            state.showTimeline -> stringResource(R.string.performance_subtitle_timeline, state.scriptName)
+            else -> stringResource(R.string.performance_subtitle_usage, state.scriptName)
+        }
         SectionHeader(stringResource(R.string.performance_title), subtitle = subtitle)
         if (state.showLiveMemory) {
             LiveMemoryStrip(
@@ -63,10 +67,11 @@ fun PerformanceScreen(
                 Modifier
                     .testTag(PerformanceTags.LIVE_MEMORY)
                     // Reload sits at the right end of the row below, which the D-pad would pass by for the chips.
-                    .focusProperties { if (state.showSessions && !state.local.loading) down = reload },
+                    .focusProperties { if (state.showLog && !state.local.loading) down = reload },
             )
         }
         if (state.showSessions) LogSessions(state, reload, onIntent)
+        if (state.showTimeline) LogTimeline(state, reload, onIntent)
         state.usage?.let { ScriptUsageCards(it, state.scriptName, backupNote = state.backups) }
         state.storage?.let { BackupStorageCard(it) }
     }
@@ -94,6 +99,19 @@ private fun LogSessions(state: PerformanceUiState, reload: FocusRequester, onInt
     }
 }
 
+/** An event log: where it was read from with Reload, then its backed-up chart and timeline. */
+@Composable
+private fun LogTimeline(state: PerformanceUiState, reload: FocusRequester, onIntent: (PerformanceIntent) -> Unit) {
+    SourceRow(state, reload, onReload = { onIntent(PerformanceIntent.Reload) })
+    val local = state.local
+    when {
+        local.loading && local.events.isEmpty() -> Note(stringResource(R.string.performance_loading))
+        local.error != null && local.events.isEmpty() -> Note(stringResource(R.string.performance_error, local.error))
+        local.events.isEmpty() -> Note(stringResource(R.string.timeline_empty))
+        else -> EventTimeline(local.events)
+    }
+}
+
 @Composable
 private fun Note(text: String) {
     Text(text, style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
@@ -103,9 +121,9 @@ private fun Note(text: String) {
 private fun SourceRow(state: PerformanceUiState, reload: FocusRequester, onReload: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
         val source = when {
-            state.local.sessions.isEmpty() -> ""
+            !state.hasLog -> ""
             state.local.fromRoot -> stringResource(R.string.performance_source_root)
-            else -> stringResource(R.string.performance_source_status, state.activeFolder.orEmpty())
+            else -> stringResource(R.string.performance_source_status, state.activeFolder.orEmpty(), state.statusFile)
         }
         Text(source, style = ThorSmTheme.type.caption, color = ThorSmTheme.colors.textTertiary, modifier = Modifier.weight(1f))
         ThorButton(

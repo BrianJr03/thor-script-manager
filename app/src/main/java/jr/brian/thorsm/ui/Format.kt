@@ -6,6 +6,7 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.data.apps.PackageNames
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -42,6 +43,8 @@ fun formatDateTime(time: LocalDateTime): String = DATE_TIME.format(time)
 fun formatTime(time: LocalDateTime): String = TIME.format(time)
 
 fun formatDate(instant: Instant): String = DATE.format(instant.atZone(ZoneId.systemDefault()))
+
+fun formatDay(day: LocalDate): String = DATE.format(day)
 
 /** [text] a script wrote (its status line), with the app names in [appNames] in place of package names. */
 @Composable

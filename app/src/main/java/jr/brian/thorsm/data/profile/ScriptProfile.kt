@@ -184,6 +184,9 @@ enum class StatusFormat {
 enum class LogFormat {
     /** dropcache_log.txt: start/stop lines, periodic memory readings and drop events (see DropcacheLogParser). */
     DROPCACHE,
+
+    /** savescript_log.txt: backups, skips, restores and other events, with no readings (see SaveScriptLogParser). */
+    SAVESCRIPT,
 }
 
 /**
