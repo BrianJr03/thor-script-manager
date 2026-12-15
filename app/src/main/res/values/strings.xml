@@ -304,10 +304,11 @@
     <string name="timeline_shown">Latest %1$d of %2$d events</string>
     <string name="timeline_snapshot_size">Snapshot size</string>
     <plurals name="timeline_snapshot_size_description">
-        <item quantity="one">Size of each snapshot over time: %1$d snapshot, largest %2$s</item>
-        <item quantity="other">Size of each snapshot over time: %1$d snapshots, largest %2$s</item>
+        <item quantity="one">Size of each snapshot still kept, over time: %1$d snapshot, largest %2$s</item>
+        <item quantity="other">Size of each snapshot still kept, over time: %1$d snapshots, largest %2$s</item>
     </plurals>
-    <string name="timeline_no_snapshots">No snapshots in the log yet, so nothing to chart.</string>
+    <string name="timeline_no_snapshots">None of the snapshots in the log are still kept, so nothing to chart.</string>
+    <string name="timeline_no_list">The chart shows once the snapshot list has been read.</string>
     <string name="timeline_legend_backup">Backup</string>
     <string name="timeline_legend_restore">Restore</string>
     <string name="timeline_legend_warning">Warning</string>

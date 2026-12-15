@@ -126,7 +126,7 @@ class PerformanceFocusOrderTest {
                     showTimeline = true,
                     usage = usage,
                     scriptName = "SaveScript",
-                    storage = StorageCard(loading = false, listed = true),
+                    storage = StorageCard(loading = false, listed = true, kept = setOf(BackupKey("psp", "a"), BackupKey("ps2", "b"))),
                 ),
                 onIntent = {},
                 onLeaveLeft = {},

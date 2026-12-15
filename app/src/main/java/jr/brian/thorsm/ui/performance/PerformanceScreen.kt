@@ -108,7 +108,7 @@ private fun LogTimeline(state: PerformanceUiState, reload: FocusRequester, onInt
         local.loading && local.events.isEmpty() -> Note(stringResource(R.string.performance_loading))
         local.error != null && local.events.isEmpty() -> Note(stringResource(R.string.performance_error, local.error))
         local.events.isEmpty() -> Note(stringResource(R.string.timeline_empty))
-        else -> EventTimeline(local.events)
+        else -> EventTimeline(local.events, kept = state.storage?.keptOrNull)
     }
 }
 

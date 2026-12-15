@@ -37,13 +37,13 @@ import java.time.LocalDateTime
 
 /**
  * An event log (SaveScript's) as a chart of each snapshot's size and a timeline of its newest events, one card per day.
- * [events] are oldest first, as parsed.
+ * [events] are oldest first, as parsed. [kept] is the snapshot list's backups: only those are charted (null: no list).
  */
 @Composable
-fun EventTimeline(events: List<TimelineEvent>, modifier: Modifier = Modifier) {
+fun EventTimeline(events: List<TimelineEvent>, kept: Set<BackupKey>?, modifier: Modifier = Modifier) {
     val page = remember(events) { timelinePage(events) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.lg)) {
-        SnapshotSizeCard(events, Modifier.testTag(PerformanceTags.SNAPSHOT_SIZE))
+        SnapshotSizeCard(events, kept, Modifier.testTag(PerformanceTags.SNAPSHOT_SIZE))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
             if (page.shown < page.total) {
                 Text(stringResource(R.string.timeline_shown, page.shown, page.total), style = ThorSmTheme.type.caption, color = ThorSmTheme.colors.textTertiary)
@@ -56,20 +56,21 @@ fun EventTimeline(events: List<TimelineEvent>, modifier: Modifier = Modifier) {
     }
 }
 
-/** Each snapshot's size over time, with restores and copies marked. */
+/** The size of each snapshot still kept ([kept]), over time, with restores and copies marked. */
 @Composable
-fun SnapshotSizeCard(events: List<TimelineEvent>, modifier: Modifier = Modifier) {
-    val points = remember(events) { snapshotSizeSeries(events) }
+fun SnapshotSizeCard(events: List<TimelineEvent>, kept: Set<BackupKey>?, modifier: Modifier = Modifier) {
+    val points = remember(events, kept) { snapshotSizeSeries(events, kept) }
     val markerColor = timelineColor(TimelineKind.RESTORE)
     InfoCard(modifier) {
         if (points.isEmpty()) {
             Text(stringResource(R.string.timeline_snapshot_size), style = ThorSmTheme.type.subtitle, color = ThorSmTheme.colors.success)
-            Text(stringResource(R.string.timeline_no_snapshots), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
+            Text(stringResource(if (kept == null) R.string.timeline_no_list else R.string.timeline_no_snapshots), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textSecondary)
             return@InfoCard
         }
         val largest = points.maxOf { it.y }.toLong()
-        val first = events.first().time.chartX()
-        val last = events.last().time.chartX()
+        // From the oldest kept snapshot: pruned history before it has nothing to show.
+        val first = points.first().x
+        val last = maxOf(points.last().x, events.last().time.chartX())
         TimeSeriesChart(
             title = stringResource(R.string.timeline_snapshot_size),
             points = points,
@@ -78,7 +79,7 @@ fun SnapshotSizeCard(events: List<TimelineEvent>, modifier: Modifier = Modifier)
             maxLabel = formatBytes(largest),
             minLabel = stringResource(R.string.chart_zero),
             description = pluralStringResource(R.plurals.timeline_snapshot_size_description, points.size, points.size, formatBytes(largest)),
-            markers = events.filter { isRestore(it.kind) }.map { ChartMarker(it.time.chartX(), markerColor, null) },
+            markers = events.filter { isRestore(it.kind) && it.time.chartX() >= first }.map { ChartMarker(it.time.chartX(), markerColor, null) },
             // Each emulator's snapshots differ in size by far, so a line between them would read as a trend.
             dotsOnly = true,
             markerTicks = true,
@@ -204,7 +205,8 @@ private val PREVIEW_LOG = """
 @Composable
 private fun EventTimelinePreview() {
     PreviewSurface {
-        EventTimeline(SaveScriptLogParser(LocalDateTime.of(2026, 12, 14, 12, 0)).parse(PREVIEW_LOG).events)
+        val events = SaveScriptLogParser(LocalDateTime.of(2026, 12, 14, 12, 0)).parse(PREVIEW_LOG).events
+        EventTimeline(events, kept = events.mapNotNullTo(mutableSetOf()) { e -> e.id?.let { BackupKey(e.subject, it) } })
     }
 }
 
@@ -212,6 +214,6 @@ private fun EventTimelinePreview() {
 @Composable
 private fun SnapshotSizeEmptyPreview() {
     PreviewSurface {
-        SnapshotSizeCard(emptyList())
+        SnapshotSizeCard(emptyList(), kept = null)
     }
 }

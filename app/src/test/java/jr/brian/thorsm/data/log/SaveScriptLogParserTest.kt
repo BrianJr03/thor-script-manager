@@ -16,7 +16,7 @@ class SaveScriptLogParserTest {
     fun `a backup line keeps the emulator, size, file count and reason`() {
         val event = one("backup psp snap=20261213-100000 files=14 changed=3 bytes=4194304 reason=close")
         assertEquals(
-            TimelineEvent(LocalDateTime.of(2026, 12, 13, 10, 0), TimelineKind.BACKUP, "psp", bytes = 4_194_304, files = 14, reason = BackupReason.CLOSE),
+            TimelineEvent(LocalDateTime.of(2026, 12, 13, 10, 0), TimelineKind.BACKUP, "psp", bytes = 4_194_304, files = 14, reason = BackupReason.CLOSE, id = "20261213-100000"),
             event,
         )
     }
@@ -28,6 +28,7 @@ class SaveScriptLogParserTest {
         assertEquals(6_764_573_491L, event?.bytes)
         assertEquals(1842, event?.files)
         assertEquals(BackupReason.INTERVAL, event?.reason)
+        assertEquals("2026-12-13_100000", event?.id)
     }
 
     @Test
@@ -36,6 +37,7 @@ class SaveScriptLogParserTest {
         assertEquals(TimelineKind.APP_BACKUP, app?.kind)
         assertEquals("com.example.game", app?.subject)
         assertEquals(52_428_800L, app?.bytes)
+        assertEquals("20261213-100000", app?.id)
 
         val export = one("export psp 20261213-100000 file=psp-20261213-100000.ssx bytes=2048")
         assertEquals(TimelineKind.EXPORT, export?.kind)

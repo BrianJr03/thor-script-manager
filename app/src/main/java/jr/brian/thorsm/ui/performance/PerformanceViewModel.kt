@@ -57,7 +57,12 @@ data class StorageCard(
     val appNames: Map<String, String> = emptyMap(),
     /** Why the list couldn't be made now (the last one may still show), or why there is none. */
     val error: UiText? = null,
-)
+    /** Every snapshot and app backup in the list, for the timeline's snapshot size chart. */
+    val kept: Set<BackupKey> = emptySet(),
+) {
+    /** The backups still kept, or null before a list was read. */
+    val keptOrNull: Set<BackupKey>? get() = kept.takeIf { listed }
+}
 
 data class PerformanceUiState(
     val local: PerformanceLocal = PerformanceLocal(),
@@ -202,6 +207,8 @@ class PerformanceViewModel @AssistedInject constructor(
                 storage = withContext(io) { BackupStorage.of(read.data.snapshots, appBackups) },
                 emulators = emulators(folder),
                 appNames = labels.names(appBackups.mapTo(mutableSetOf()) { it.packageName }),
+                kept = read.data.snapshots.mapTo(mutableSetOf()) { BackupKey(it.emulator, it.id) } +
+                    appBackups.map { BackupKey(it.packageName, it.id) },
                 error = read.error,
             )
         }

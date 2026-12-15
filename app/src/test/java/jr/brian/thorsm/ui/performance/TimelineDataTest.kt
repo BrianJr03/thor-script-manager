@@ -43,20 +43,36 @@ class TimelineDataTest {
         assertEquals(TimelinePage(emptyList(), 0, 0), timelinePage(emptyList()))
     }
 
+    private val sizeEvents = listOf(
+        TimelineEvent(day1, TimelineKind.BACKUP, "psp", bytes = 100, id = "s1"),
+        TimelineEvent(day1.plusMinutes(1), TimelineKind.SKIPPED, "psp", "unchanged"),
+        TimelineEvent(day1.plusMinutes(2), TimelineKind.EXPORT, "psp", bytes = 999),
+        TimelineEvent(day1.plusMinutes(3), TimelineKind.BACKUP, "ps2", bytes = null, id = "s2"),
+        TimelineEvent(day1.plusMinutes(4), TimelineKind.APP_BACKUP, "com.example.game", bytes = 50, id = "a1"),
+        TimelineEvent(day1.plusMinutes(5), TimelineKind.BACKUP, "gamenative", bytes = 6_764_573_491, id = "s3"),
+    )
+
     @Test
-    fun `the snapshot size series is each snapshot and app backup at its own size`() {
-        val events = listOf(
-            TimelineEvent(day1, TimelineKind.BACKUP, "psp", bytes = 100),
-            TimelineEvent(day1.plusMinutes(1), TimelineKind.SKIPPED, "psp", "unchanged"),
-            TimelineEvent(day1.plusMinutes(2), TimelineKind.EXPORT, "psp", bytes = 999),
-            TimelineEvent(day1.plusMinutes(3), TimelineKind.BACKUP, "ps2", bytes = null),
-            TimelineEvent(day1.plusMinutes(4), TimelineKind.APP_BACKUP, "com.example.game", bytes = 50),
-        )
+    fun `the snapshot size series is each kept snapshot and app backup at its own size`() {
+        val kept = setOf(BackupKey("psp", "s1"), BackupKey("ps2", "s2"), BackupKey("com.example.game", "a1"))
 
         assertEquals(
             listOf(ChartPoint(day1.chartX(), 100f), ChartPoint(day1.plusMinutes(4).chartX(), 50f)),
-            snapshotSizeSeries(events),
+            snapshotSizeSeries(sizeEvents, kept),
         )
+    }
+
+    @Test
+    fun `a pruned snapshot is left out, and an id only counts under its own emulator`() {
+        val kept = setOf(BackupKey("psp", "s3"), BackupKey("com.example.game", "a1"))
+
+        assertEquals(listOf(ChartPoint(day1.plusMinutes(4).chartX(), 50f)), snapshotSizeSeries(sizeEvents, kept))
+    }
+
+    @Test
+    fun `with no snapshot list yet, or an empty one, nothing is charted`() {
+        assertEquals(emptyList<ChartPoint>(), snapshotSizeSeries(sizeEvents, kept = null))
+        assertEquals(emptyList<ChartPoint>(), snapshotSizeSeries(sizeEvents, kept = emptySet()))
     }
 
     @Test

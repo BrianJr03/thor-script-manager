@@ -70,6 +70,8 @@ data class TimelineEvent(
     val files: Int? = null,
     /** Why a backup ran ([BackupReason]). */
     val reason: String? = null,
+    /** The snapshot id of a backup, or the backup id of an app backup, as the snapshot list has it. */
+    val id: String? = null,
 )
 
 /** The reasons SaveScript logs for a backup (`reason=`). */
@@ -115,11 +117,11 @@ class SaveScriptLogParser(private val now: LocalDateTime = LocalDateTime.now()) 
             OPEN -> TimelineEvent(time, TimelineKind.OPENED, subject).takeIf { after.isEmpty() }
             CLOSED -> TimelineEvent(time, TimelineKind.CLOSED, subject).takeIf { after.isEmpty() }
             BACKUP -> keyValues(after).let { f ->
-                TimelineEvent(time, TimelineKind.BACKUP, subject, bytes = f[BYTES]?.toLongOrNull(), files = f[FILES]?.toIntOrNull(), reason = f[REASON])
+                TimelineEvent(time, TimelineKind.BACKUP, subject, bytes = f[BYTES]?.toLongOrNull(), files = f[FILES]?.toIntOrNull(), reason = f[REASON], id = f[SNAP])
                     .takeIf { f.containsKey(SNAP) }
             }
             APP_BACKUP -> keyValues(after).let { f ->
-                TimelineEvent(time, TimelineKind.APP_BACKUP, subject, bytes = f[BYTES]?.toLongOrNull()).takeIf { f.containsKey(ID) }
+                TimelineEvent(time, TimelineKind.APP_BACKUP, subject, bytes = f[BYTES]?.toLongOrNull(), id = f[ID]).takeIf { f.containsKey(ID) }
             }
             SKIP -> TimelineEvent(time, TimelineKind.SKIPPED, subject, after)
             MISSING -> TimelineEvent(time, TimelineKind.MISSING, subject, after)

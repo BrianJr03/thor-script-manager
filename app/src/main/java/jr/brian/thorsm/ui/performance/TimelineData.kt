@@ -25,9 +25,18 @@ fun timelinePage(events: List<TimelineEvent>, limit: Int = TIMELINE_LIMIT, perCa
     return TimelinePage(cards, newest.size, events.size)
 }
 
-/** Each snapshot's (and app backup's) own size, one point per backup, x in seconds. */
-fun snapshotSizeSeries(events: List<TimelineEvent>): List<ChartPoint> =
-    events.filter { it.kind in BACKUP_KINDS }.mapNotNull { event -> event.bytes?.let { ChartPoint(event.time.chartX(), it.toFloat()) } }
+/** A snapshot (emulator id + snapshot id) or an app backup (package + backup id) in the snapshot list. */
+data class BackupKey(val owner: String, val id: String)
+
+/**
+ * Each backup in [events] that is still kept, at its own size, x in seconds. [kept] is the snapshot list's backups;
+ * null while there is no list, which charts nothing rather than pruned backups that are long gone.
+ */
+fun snapshotSizeSeries(events: List<TimelineEvent>, kept: Set<BackupKey>?): List<ChartPoint> {
+    if (kept == null) return emptyList()
+    return events.filter { it.kind in BACKUP_KINDS && it.id?.let { id -> BackupKey(it.subject, id) in kept } == true }
+        .mapNotNull { event -> event.bytes?.let { ChartPoint(event.time.chartX(), it.toFloat()) } }
+}
 
 /** A restore, copy or import: marked on the snapshot size chart. */
 fun isRestore(kind: TimelineKind): Boolean = kind in RESTORE_KINDS
