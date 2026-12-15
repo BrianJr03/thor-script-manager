@@ -4,13 +4,12 @@
 
 ### Added
 - Settings: a new More SaveScript settings card (More AynRamScript settings for AynRamScript) for script settings ThorSM had no place for yet. SaveScript: save states, snapshots to keep, daily snapshots, snapshots while an emulator is open, and all of Azahar's SD card. AynRamScript: the Plus RAM zone and giving RAM back after the game. It shows only the settings your version reads, and a change touches only that setting's line in the version's settings file.
-- Performance: SaveScript now shows a timeline from its log, newest first: backups, skips, missing saves, restores, copies, warnings and errors, each with a colored dot. A chart above it shows the size of each snapshot you still have, with restores marked.
+- Performance: SaveScript now shows a timeline from its log, newest first: backups, skips, missing saves, restores, copies, warnings and errors, each with a colored dot, and emulators and apps by name (an id shows as it is when ThorSM can't name it). A chart above it shows the size of each snapshot you still have, with restores marked.
 
 ### Fixed
 - Picking a script right after ThorSM opens could, rarely, not show until the next settings change.
 - DroidDeck's native Linux games now show as Linux games instead of "linux", and Copy save to… no longer offers them, since their saves can't go into a Windows container (Restore still puts them back).
 - Status tags like Not installed and Running stay on one line at large font sizes on a narrow screen, instead of wrapping into a circle or squeezing the name next to them.
-- The Performance timeline names emulators and apps the way the rest of ThorSM does (an emulator by its app's name, an app by its label) instead of SaveScript's ids. An id ThorSM can't name, like an app that isn't installed, still shows as it is.
 - Copy save to… no longer offers DroidDeck's Steam data, which SaveScript won't copy since each app has its own Steam account id (Restore still puts it back).
 - Rail labels like Performance stay on one line at large font sizes, shrinking to fit instead of breaking mid-word.
 
