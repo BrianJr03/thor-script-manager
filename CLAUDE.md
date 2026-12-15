@@ -1,0 +1,25 @@
+# ThorSM project instructions
+
+Global rules in `~/.claude/CLAUDE.md` apply.
+
+## Board
+
+- Linked repos: `BrianJr03/thor-script-manager` and the sibling `BrianJr03/save-script` (SaveScript, cloned at `../save-script`). Tickets for both go on the same board.
+
+## UI rules
+
+- Rail sections stay in **A to Z order, with Uninstall last** (today: Active, Browse, Code, Performance, Settings, Tools, Uninstall). A new or renamed section goes in its alphabetical slot. The order of `TopSection` entries drives the rail, L1/R1 stepping and the tests, so keep the enum sorted.
+
+## Release notes
+
+- Two files, both kept:
+  - `CHANGELOG.md`: Keep a Changelog (`## [Unreleased]`, `### Added` / `### Changed` / `### Fixed`). Every user-facing commit adds its entry under `## [Unreleased]` in the same commit.
+  - `RELEASE_NOTES.md`: the current release only (`Thor Script Manager <version>` then plain bullets). The `build-release.yml` workflow uses it as the GitHub release body (`body_path`). Rewritten at release time from that version's changelog section.
+- Version: `versionName` in `app/build.gradle.kts`; at release, `## [Unreleased]` becomes `## [<version>] - <date>` (commit `chore: release <version>`).
+
+## Squad
+
+- Board: **#6** "ThorSM" (owner `BrianJr03`), https://github.com/users/BrianJr03/projects/6. Shared with SaveScript (`../save-script`).
+- Base branch: `main`. Tickets on `feature/<N>-<slug>` / `fix/<N>-<slug>` with a PR to `main`.
+- Build + test: `./gradlew testDebugUnitTest lintDebug assembleDebug`.
+- Verification: adb scripts on the Thor (serial `114202`, both screens). Ask before installing on the device or running anything that writes to real saves or scripts.
