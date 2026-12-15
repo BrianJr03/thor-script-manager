@@ -10,6 +10,15 @@ Global rules in `~/.claude/CLAUDE.md` apply.
 
 - Rail sections stay in **A to Z order, with Uninstall last** (today: Active, Browse, Code, Performance, Settings, Tools, Uninstall). A new or renamed section goes in its alphabetical slot. The order of `TopSection` entries drives the rail, L1/R1 stepping and the tests, so keep the enum sorted.
 
+## Release
+
+- Ships from: `main`, directly (feature work goes through PRs, the release commit doesn't).
+- Cut: push the `versionName` change to `main` (starts an early-access build), then `gh workflow run build-release.yml --ref main -f create_release=true -f release_tag=v<version> -f release_name="Thor Script Manager <version>"`. The release body is `RELEASE_NOTES.md`.
+- Version: `versionName` / `versionCode` in `app/build.gradle.kts`; commit `chore: release <version>`.
+- Build check: `./gradlew testDebugUnitTest lintDebug`.
+- Hotfix: workflow upload mode (`create_release=false`, `release_tag=v<version>`).
+- Install: app id `jr.brian.thorsm` (debug `.debug`), Thor serial `114202`. Local release signing from `keystore.properties`.
+
 ## Release notes
 
 - Two files, both kept:
