@@ -38,6 +38,7 @@ import jr.brian.thorsm.ui.components.OthersRunning
 import jr.brian.thorsm.ui.components.StatusDot
 import jr.brian.thorsm.ui.components.StatusPill
 import jr.brian.thorsm.ui.components.othersRunningDescription
+import jr.brian.thorsm.ui.components.pillInRow
 import jr.brian.thorsm.ui.components.runningLabel
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
@@ -199,7 +200,7 @@ private fun ScriptRow(option: ScriptOption, current: Boolean, onSelect: () -> Un
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        if (current) StatusPill(stringResource(R.string.switcher_current), colors.accent)
+        if (current) StatusPill(stringResource(R.string.switcher_current), colors.accent, Modifier.pillInRow())
     }
 }
 

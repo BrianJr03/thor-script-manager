@@ -12,6 +12,7 @@ import jr.brian.thorsm.data.snapshots.Snapshot
 import jr.brian.thorsm.data.snapshots.SnapshotGames
 import jr.brian.thorsm.data.snapshots.SnapshotReason
 import jr.brian.thorsm.data.snapshots.SnapshotsData
+import jr.brian.thorsm.ui.tools.WatchedEmulator
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.test.TestScope
@@ -185,6 +186,29 @@ class CopySaveTest {
         assertNull(runningGame(system))
         assertEquals(UiText.Res(R.string.copy_save_warn_running, listOf("GameNative")), runningNote("GameNative", system))
         assertEquals("GTAIV.exe", runningGame("gamehub.lite, Z:/games/GTA IV/GTAIV.exe"))
+    }
+
+    @Test
+    fun `DroidDeck's Linux games are never offered for copying`() {
+        val linux = "linux:.local/share/AntivirusSurvivors"
+        val windows = "compatdata/4689340:users/steamuser/AppData/Roaming/Balatro"
+        val droiddeck = WatchedEmulator("droiddeck", "com.droiddeck", "DroidDeck")
+        fun emulator(vararg keys: String) = SnapshotEmulator(
+            droiddeck,
+            listOf(Snapshot("droiddeck", "s1", 1, 10, 3, null, false, SnapshotReason.CLOSE, SnapshotGames.Chosen(keys.toList()))),
+        )
+        assertNull(CopyFlow.start(emulator(linux), "s1"))
+        val flow = CopyFlow.start(emulator(linux, windows), "s1")!!
+        assertEquals(listOf(windows), flow.games.map { it.key })
+        assertEquals(windows, flow.game)
+    }
+
+    @Test
+    fun `refusals SaveScript gives a code for read in the user's words`() {
+        assertEquals(UiText.Res(R.string.copy_save_refuse_linux), refusalNote(CopyRefusal(CopyRefusal.LINUX_GAME, "can't")))
+        assertEquals(UiText.Res(R.string.copy_save_refuse_userdata), refusalNote(CopyRefusal(CopyRefusal.STEAM_USERDATA, "can't")))
+        assertEquals(UiText.Res(R.string.copy_save_refuse_missing), refusalNote(CopyRefusal(CopyRefusal.NO_CONTAINER, "can't")))
+        assertEquals(UiText.Res(R.string.copy_save_refuse_other, listOf("wine_user says no")), refusalNote(CopyRefusal("wine_user", "wine_user says no")))
     }
 
     private fun reachReview(c: SnapshotsController) {

@@ -112,6 +112,7 @@ data class CopyRefusal(val code: String, val message: String) {
     companion object {
         const val NO_CONTAINER = "no_container"
         const val STEAM_USERDATA = "steam_userdata"
+        const val LINUX_GAME = "linux_game"
         const val FAILED = "failed"
     }
 }

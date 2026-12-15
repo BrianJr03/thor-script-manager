@@ -32,6 +32,7 @@ import jr.brian.thorsm.data.games.GameKind
 import jr.brian.thorsm.data.games.containerLabel
 import jr.brian.thorsm.ui.BYTES_PER_KB
 import jr.brian.thorsm.ui.PreviewData
+import jr.brian.thorsm.ui.components.pillInRow
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
 import jr.brian.thorsm.ui.focus.onTap
@@ -99,7 +100,7 @@ fun GameRowItem(
                 }
             }
         }
-        GamePills(row, showNew)
+        GamePills(row, showNew, Modifier.pillInRow())
         if (!row.gone) Text(formatBytes(row.bytes), style = ThorSmTheme.type.label, color = colors.textSecondary)
     }
 }

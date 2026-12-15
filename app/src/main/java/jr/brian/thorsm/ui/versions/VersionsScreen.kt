@@ -45,6 +45,7 @@ import jr.brian.thorsm.ui.components.SectionHeader
 import jr.brian.thorsm.ui.components.StatusPill
 import jr.brian.thorsm.ui.components.ThorButton
 import jr.brian.thorsm.ui.components.ThorDialog
+import jr.brian.thorsm.ui.components.pillInRow
 import jr.brian.thorsm.ui.components.sectionHints
 import jr.brian.thorsm.ui.focus.gamepadActions
 import jr.brian.thorsm.ui.formatDate
@@ -172,7 +173,7 @@ fun InstalledVersionCard(
                 version.releaseName
             }
             Text(name, style = ThorSmTheme.type.title, color = colors.textPrimary, modifier = Modifier.weight(1f))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xs)) {
+            FlowRow(Modifier.pillInRow(), horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xs)) {
                 if (running) StatusPill(stringResource(R.string.state_running), colors.ram)
                 if (isActive) StatusPill(stringResource(R.string.pill_active), colors.accent)
                 if (isLastRan) StatusPill(stringResource(R.string.pill_last_ran), colors.textSecondary)
@@ -240,8 +241,8 @@ fun ReleaseCard(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm)) {
             Text(release.tag, style = ThorSmTheme.type.title, color = colors.textPrimary)
             release.publishedAt?.let { Text(formatDate(it), style = ThorSmTheme.type.body, color = colors.textSecondary, modifier = Modifier.weight(1f)) }
-            if (latest) StatusPill(stringResource(R.string.pill_latest), colors.ram)
-            if (release.prerelease) StatusPill(stringResource(R.string.pill_prerelease), colors.warning)
+            if (latest) StatusPill(stringResource(R.string.pill_latest), colors.ram, Modifier.pillInRow())
+            if (release.prerelease) StatusPill(stringResource(R.string.pill_prerelease), colors.warning, Modifier.pillInRow())
         }
         if (installedPackages.isNotEmpty()) {
             Text(stringResource(R.string.versions_installed_packages, installedPackages.joinToString()), style = ThorSmTheme.type.label, color = colors.ram)

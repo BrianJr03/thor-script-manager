@@ -1,5 +1,6 @@
 package jr.brian.thorsm.ui.components
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -28,6 +29,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,6 +43,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.tooling.preview.Preview
 import jr.brian.thorsm.BuildConfig
 import jr.brian.thorsm.R
 import jr.brian.thorsm.ui.focus.focusControl
@@ -50,6 +53,7 @@ import jr.brian.thorsm.ui.focus.thorFocus
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import kotlin.math.roundToInt
 
 enum class ButtonKind { Primary, Secondary, Danger, Ram }
 
@@ -302,8 +306,18 @@ fun StatusPill(text: String, color: Color, modifier: Modifier = Modifier) {
             .border(spacing.border, color, ThorSmTheme.shapes.pill)
             .padding(horizontal = spacing.md, vertical = spacing.xs),
     ) {
-        Text(text, style = ThorSmTheme.type.label, color = color)
+        Text(text, style = ThorSmTheme.type.label, color = color, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
+}
+
+/**
+ * Caps a [StatusPill] to a share of the width left in its row, so a pill beside a weighted label (or ahead of an icon)
+ * ellipsizes instead of squashing them at a large font. Not for pills in a FlowRow, which wrap instead.
+ */
+fun Modifier.pillInRow(): Modifier = layout { measurable, constraints ->
+    val cap = if (constraints.hasBoundedWidth) (constraints.maxWidth * PILL_ROW_SHARE).roundToInt() else constraints.maxWidth
+    val placeable = measurable.measure(constraints.copy(minWidth = minOf(constraints.minWidth, cap), maxWidth = cap))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 /** A label/value line in an info card. [valueLeading] (a status dot, say) sits in front of the value. */
@@ -331,6 +345,7 @@ fun InfoRow(
 
 private const val DISABLED_ALPHA = 0.5f
 private const val PILL_ALPHA = 0.15f
+private const val PILL_ROW_SHARE = 0.5f
 private const val LABEL_WEIGHT = 0.4f
 private const val VALUE_WEIGHT = 0.6f
 
@@ -371,5 +386,33 @@ private fun SectionHeaderPreview() {
 private fun SectionHeaderDebugPreview() {
     PreviewSurface {
         SectionHeaderContent(stringResource(R.string.browse_title), stringResource(R.string.browse_subtitle), debugMarker = true)
+    }
+}
+
+/** Light and dark previews at the narrowest section pane (single screen, control panel inline) at twice the font size. */
+@Preview(name = "Narrowest light, large font", uiMode = Configuration.UI_MODE_NIGHT_NO, showBackground = true, widthDp = 225, fontScale = 2f)
+@Preview(name = "Narrowest dark, large font", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true, widthDp = 225, fontScale = 2f)
+private annotation class NarrowestLargeFontPreviews
+
+@NarrowestLargeFontPreviews
+@Composable
+private fun StatusPillLargeFontPreview() {
+    val colors = ThorSmTheme.colors
+    PreviewSurface {
+        Column(verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
+            StatusPill(stringResource(R.string.emulators_not_installed), colors.textSecondary)
+            StatusPill(stringResource(R.string.state_running), colors.ram)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
+                Text(
+                    stringResource(R.string.summary_title),
+                    style = ThorSmTheme.type.subtitle,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                StatusPill(stringResource(R.string.emulators_not_installed), colors.warning, Modifier.pillInRow())
+            }
+        }
     }
 }

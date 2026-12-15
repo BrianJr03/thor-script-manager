@@ -18,6 +18,7 @@ import jr.brian.thorsm.ui.components.ChartPoint
 import jr.brian.thorsm.ui.components.InfoCard
 import jr.brian.thorsm.ui.components.StatusPill
 import jr.brian.thorsm.ui.components.TimeSeriesChart
+import jr.brian.thorsm.ui.components.pillInRow
 import jr.brian.thorsm.ui.formatKb
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
@@ -42,7 +43,7 @@ private fun UsageSummaryCard(usage: ScriptUsage, scriptName: String, backupNote:
     InfoCard(Modifier.fillMaxWidth().testTag(PerformanceTags.USAGE)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.md)) {
             Text(stringResource(R.string.usage_title, scriptName), style = ThorSmTheme.type.subtitle, color = colors.textPrimary, modifier = Modifier.weight(1f))
-            if (usage.loaded && !usage.failed) UsageStatePill(usage.running)
+            if (usage.loaded && !usage.failed) UsageStatePill(usage.running, Modifier.pillInRow())
         }
         when {
             !usage.loaded -> UsageNote(stringResource(R.string.usage_reading, scriptName))
@@ -55,11 +56,11 @@ private fun UsageSummaryCard(usage: ScriptUsage, scriptName: String, backupNote:
 }
 
 @Composable
-private fun UsageStatePill(running: Boolean) {
+private fun UsageStatePill(running: Boolean, modifier: Modifier = Modifier) {
     if (running) {
-        StatusPill(stringResource(R.string.state_running), ThorSmTheme.colors.success)
+        StatusPill(stringResource(R.string.state_running), ThorSmTheme.colors.success, modifier)
     } else {
-        StatusPill(stringResource(R.string.state_stopped), ThorSmTheme.colors.textSecondary)
+        StatusPill(stringResource(R.string.state_stopped), ThorSmTheme.colors.textSecondary, modifier)
     }
 }
 

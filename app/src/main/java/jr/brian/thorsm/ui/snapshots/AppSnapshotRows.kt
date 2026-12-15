@@ -21,6 +21,7 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.data.apps.AppBackup
 import jr.brian.thorsm.ui.apps.backupTime
 import jr.brian.thorsm.ui.components.StatusPill
+import jr.brian.thorsm.ui.components.pillInRow
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -52,7 +53,7 @@ fun AppSnapshotsRow(
                 color = colors.textSecondary,
             )
         }
-        if (!app.installed) NotInstalledPill()
+        if (!app.installed) NotInstalledPill(Modifier.pillInRow())
         // Decorative: the row opens a list, which its title says.
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.textSecondary)
     }
