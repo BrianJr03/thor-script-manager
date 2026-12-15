@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Picking a script right after ThorSM opens could, rarely, not show until the next settings change.
+
 ## [1.11.0] - 2026-12-14
 
 ### Added
