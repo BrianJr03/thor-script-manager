@@ -299,13 +299,16 @@ how long they're kept, and restore. Commands:
   data ticked. Filters (All, Ticked, Unticked, New), a search from 10 games, Tick shown and Untick shown help with
   long lists. New games that aren't backed up are counted on the card. Cancel drops your ticks; B keeps them for the
   next time you open that emulator's games. On the Thor the bottom screen shows the focused game's details.
-- **PC games** (GameHub Lite and GameNative, marked PC) are in the same picker. A Wine container with two or more
-  games gets a header (Shared 1 to 5, Container <id>, or for a local container its most likely game, such as Local
-  game · GTA IV, else its short id) showing how many are ticked, and one-game containers share an Own containers
-  header. GameNative (one game per container) and a list with a single container stay flat. A on a header ticks or
-  unticks its whole container, and L2/R2 jump between headers (20 rows when there are none). Games show their real
-  name when SaveScript finds one, otherwise their save folder's name; an engine's or publisher's folder (RenPy, Godot,
-  Rockstar Games) with no real name gets a Guessed pill. A GameNative Steam container reads Steam game · <name> when
+- **PC games** (GameHub Lite, GameNative and, from SaveScript 0.1.6, DroidDeck, marked PC) are in the same picker. A
+  Wine container with two or more games gets a header (Shared 1 to 5, Container <id>, or for a local container its
+  most likely game, such as Local game · GTA IV, else its short id) showing how many are ticked, and one-game
+  containers share an Own containers header. A Steam game's container (GameNative's and DroidDeck's) always gets its
+  own header (Steam game <appid>), even with one game. DroidDeck also has Non-Steam game <short id> for a game added
+  by hand, Steam data for its Steam userdata folders (also always a header) and Linux games for its native Linux
+  games. A list with a single container stays flat. A on a header ticks or unticks its whole container, and L2/R2 jump
+  between headers (20 rows when there are none). Games show their real name when SaveScript finds one, otherwise their
+  save folder's name; an engine's or publisher's folder (RenPy, Godot, Rockstar Games) with no real name gets a
+  Guessed pill. A Steam game container reads Steam game · <name>, and a non-Steam one Non-Steam game · <name>, when
   one of its games has a name. A ticked game that's no longer found (its container or save folder is gone) stays
   listed with a Gone pill, so it can be unticked. The row's second line and the details name the container the same
   way; its id is part of the game's ID.
@@ -331,12 +334,14 @@ how long they're kept, and restore. Commands:
   (focus on Cancel), writes `savescript_app_request.txt` and runs `apprestore request` in the background: SaveScript
   backs up the app as it is now, reinstalls the APK from the backup if needed (an older version is allowed) and puts its
   data, Android/data, obb and permissions back.
-- **Copy save to…** (X on a GameHub Lite or GameNative snapshot) copies one game's save from that snapshot into
-  another PC app, or another container of the same app. Pick the game, the app and the container (those that already
-  have the game first, marked Has this game), then review: each file is New, Overwrite, Same or Target newer, with the
-  target files it leaves alone, and warnings for Steam Cloud, a running app and a profile folder that differs (pick the
-  target's). ThorSM writes `savescript_move_request.txt` and runs `move request plan` (root) for the review and the
-  container list, then after a confirmation `move request`: SaveScript closes the target app, keeps its saves in a
+- **Copy save to…** (X on a GameHub Lite, GameNative or DroidDeck snapshot) copies one game's save from that snapshot
+  into another PC app (GameHub Lite, GameNative or DroidDeck), or another container of the same app. It doesn't offer
+  DroidDeck's Linux games (their saves can't go into a Windows container) or its Steam data (each app has its own
+  Steam account id); Restore still puts both back. Pick the game, the app and the container (those that already have
+  the game first, marked Has this game), then review: each file is New, Overwrite, Same or Target newer, with the
+  target files it leaves alone, and warnings for Steam Cloud, a running app and a profile folder that differs (pick
+  the target's). ThorSM writes `savescript_move_request.txt` and runs `move request plan` (root) for the review and
+  the container list, then after a confirmation `move request`: SaveScript closes the target app, keeps its saves in a
   pre-move snapshot and copies, deleting nothing. Both write `savescript_move.txt`, which ThorSM reads as data.
 - **Export and import** (SaveScript 0.1.6 or later) move a snapshot to another device. Select on a snapshot (or
   Export in the restore question) exports it to `Download/SaveScript-export` as a `.savescript.tar` to share or copy.
