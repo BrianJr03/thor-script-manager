@@ -1,5 +1,6 @@
 package jr.brian.thorsm.ui.top
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -26,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -33,6 +36,8 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import jr.brian.thorsm.ui.focus.PaddedBringIntoView
 import jr.brian.thorsm.ui.focus.focusControl
 import jr.brian.thorsm.ui.focus.focusState
@@ -163,8 +168,23 @@ private fun RailItem(
     ) {
         val tint = if (selected) colors.accent else colors.textSecondary
         Icon(section.icon, contentDescription = null, tint = tint, modifier = Modifier.size(spacing.xl))
-        Text(stringResource(section.labelRes), style = ThorSmTheme.type.subtitle, color = if (selected) colors.textPrimary else colors.textSecondary)
+        RailLabel(stringResource(section.labelRes), if (selected) colors.textPrimary else colors.textSecondary)
     }
+}
+
+/** One line in the fixed-width rail: shrinks toward caption size at large font instead of breaking mid-word. */
+@Composable
+private fun RailLabel(text: String, color: Color, modifier: Modifier = Modifier) {
+    val type = ThorSmTheme.type
+    Text(
+        text,
+        modifier = modifier,
+        style = type.subtitle,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = type.caption.fontSize, maxFontSize = type.subtitle.fontSize),
+    )
 }
 
 @ThemePreviews
@@ -187,6 +207,15 @@ private fun RailWithSwitcherPreview() {
             onRight = {},
             switcher = { ScriptSwitcherPill(ScriptOption("otherscript", "OtherScript", running = false), onOpen = {}, modifier = it) },
         )
+    }
+}
+
+@Preview(name = "Light, large font", uiMode = Configuration.UI_MODE_NIGHT_NO, showBackground = true, widthDp = 640, heightDp = 640, fontScale = 2f)
+@Preview(name = "Dark, large font", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true, widthDp = 640, heightDp = 640, fontScale = 2f)
+@Composable
+private fun RailLargeFontPreview() {
+    PreviewSurface {
+        Rail(TopSection.PERFORMANCE, TopSection.entries, remember { emptyMap() }, {}, {})
     }
 }
 

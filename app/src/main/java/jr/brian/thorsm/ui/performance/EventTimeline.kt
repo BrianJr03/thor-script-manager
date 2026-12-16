@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import jr.brian.thorsm.R
+import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.log.BackupReason
 import jr.brian.thorsm.data.log.SaveScriptLogParser
 import jr.brian.thorsm.data.log.TimelineEvent
@@ -38,9 +39,10 @@ import java.time.LocalDateTime
 /**
  * An event log (SaveScript's) as a chart of each snapshot's size and a timeline of its newest events, one card per day.
  * [events] are oldest first, as parsed. [kept] is the snapshot list's backups: only those are charted (null: no list).
+ * [names] is what to call each emulator id or app package; one without a name shows as it is.
  */
 @Composable
-fun EventTimeline(events: List<TimelineEvent>, kept: Set<BackupKey>?, modifier: Modifier = Modifier) {
+fun EventTimeline(events: List<TimelineEvent>, kept: Set<BackupKey>?, names: Map<String, UiText>, modifier: Modifier = Modifier) {
     val page = remember(events) { timelinePage(events) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.lg)) {
         SnapshotSizeCard(events, kept, Modifier.testTag(PerformanceTags.SNAPSHOT_SIZE))
@@ -51,7 +53,7 @@ fun EventTimeline(events: List<TimelineEvent>, kept: Set<BackupKey>?, modifier: 
             TimelineLegend()
         }
         page.cards.forEachIndexed { index, card ->
-            TimelineDayCard(card, Modifier.testTag(PerformanceTags.timeline(index)))
+            TimelineDayCard(card, names, Modifier.testTag(PerformanceTags.timeline(index)))
         }
     }
 }
@@ -99,22 +101,22 @@ private fun TimelineLegend() {
 
 /** One day's events, newest first. */
 @Composable
-fun TimelineDayCard(card: TimelineCard, modifier: Modifier = Modifier) {
+fun TimelineDayCard(card: TimelineCard, names: Map<String, UiText>, modifier: Modifier = Modifier) {
     InfoCard(modifier) {
         Text(formatDay(card.day), style = ThorSmTheme.type.subtitle, color = ThorSmTheme.colors.textPrimary)
-        card.events.forEach { TimelineRow(it) }
+        card.events.forEach { TimelineRow(it, names) }
     }
 }
 
 /** A colored dot, the time, what happened and the script's own detail under it. */
 @Composable
-fun TimelineRow(event: TimelineEvent, modifier: Modifier = Modifier) {
+fun TimelineRow(event: TimelineEvent, names: Map<String, UiText>, modifier: Modifier = Modifier) {
     val spacing = ThorSmTheme.spacing
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
         EventDot(timelineColor(event.kind), Modifier.padding(top = spacing.sm))
         Text(formatTime(event.time), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textTertiary)
         Column(Modifier.weight(1f)) {
-            Text(timelineTitle(event), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textPrimary)
+            Text(timelineTitle(event, names), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textPrimary)
             timelineDetail(event)?.let { Text(it, style = ThorSmTheme.type.caption, color = ThorSmTheme.colors.textSecondary) }
         }
     }
@@ -145,8 +147,9 @@ fun timelineColor(kind: TimelineKind): Color {
 }
 
 @Composable
-private fun timelineTitle(event: TimelineEvent): String {
-    val subject = event.subject
+private fun timelineTitle(event: TimelineEvent, names: Map<String, UiText>): String {
+    val subject = names[event.subject]?.resolve() ?: event.subject
+    val target = names[event.detail]?.resolve() ?: event.detail
     return when (event.kind) {
         TimelineKind.STARTED -> stringResource(R.string.timeline_started)
         TimelineKind.STOPPED -> stringResource(R.string.timeline_stopped)
@@ -160,9 +163,9 @@ private fun timelineTitle(event: TimelineEvent): String {
         TimelineKind.UNSTABLE -> stringResource(R.string.timeline_unstable, subject)
         TimelineKind.RESTORE -> stringResource(R.string.timeline_restore, subject)
         TimelineKind.APP_RESTORE -> stringResource(R.string.timeline_app_restore, subject)
-        TimelineKind.MOVE -> stringResource(R.string.timeline_move, subject, event.detail)
+        TimelineKind.MOVE -> stringResource(R.string.timeline_move, subject, target)
         TimelineKind.EXPORT -> stringResource(R.string.timeline_export, subject)
-        TimelineKind.IMPORT -> stringResource(R.string.timeline_import, subject, event.detail)
+        TimelineKind.IMPORT -> stringResource(R.string.timeline_import, subject, target)
         TimelineKind.WARNING -> stringResource(R.string.timeline_warning)
         TimelineKind.ERROR -> stringResource(R.string.timeline_error)
     }
@@ -206,7 +209,11 @@ private val PREVIEW_LOG = """
 private fun EventTimelinePreview() {
     PreviewSurface {
         val events = SaveScriptLogParser(LocalDateTime.of(2026, 12, 14, 12, 0)).parse(PREVIEW_LOG).events
-        EventTimeline(events, kept = events.mapNotNullTo(mutableSetOf()) { e -> e.id?.let { BackupKey(e.subject, it) } })
+        EventTimeline(
+            events,
+            kept = events.mapNotNullTo(mutableSetOf()) { e -> e.id?.let { BackupKey(e.subject, it) } },
+            names = mapOf("psp" to UiText.Raw("PPSSPP")),
+        )
     }
 }
 

@@ -4,6 +4,7 @@ import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.games.LINUX_CONTAINER
 import jr.brian.thorsm.data.games.PcLocation
+import jr.brian.thorsm.data.games.STEAM_DATA_CONTAINER
 import jr.brian.thorsm.data.snapshots.CopyPlan
 import jr.brian.thorsm.data.snapshots.CopyRefusal
 import jr.brian.thorsm.data.snapshots.CopyRequest
@@ -122,17 +123,19 @@ data class CopyFlow(
 
         /**
          * A flow for [snapshot] of [emulator]: its PC games ([SnapshotGames.Chosen] keys with a container, DroidDeck's
-         * Linux games left out since SaveScript won't copy them), the one game already picked when there's only one. Null
-         * when it has none to copy.
+         * Linux games and Steam data left out since SaveScript won't copy them: Steam data is per Steam account), the one
+         * game already picked when there's only one. Null when it has none to copy.
          */
         fun start(emulator: SnapshotEmulator, snapshot: String): CopyFlow? {
             val chosen = emulator.snapshot(snapshot)?.games as? SnapshotGames.Chosen ?: return null
             val games = chosen.keys.mapNotNull { key ->
-                PcLocation.of(key)?.takeIf { it.container != LINUX_CONTAINER }?.let { CopyGame(key, emulator.gameNames[key] ?: folderOf(it), it) }
+                PcLocation.of(key)?.takeIf { it.container !in UNCOPYABLE }?.let { CopyGame(key, emulator.gameNames[key] ?: folderOf(it), it) }
             }
             if (games.isEmpty()) return null
             return CopyFlow(emulator.id, snapshot, games, game = games.singleOrNull()?.key)
         }
+
+        private val UNCOPYABLE = setOf(LINUX_CONTAINER, STEAM_DATA_CONTAINER)
 
         private fun folderOf(location: PcLocation): String = location.path.trimEnd('/').substringAfterLast('/')
     }

@@ -43,6 +43,8 @@ data class PerformanceLocal(
     val error: String? = null,
     /** An event log's events (SaveScript's), oldest first; empty for a log of sessions. */
     val events: List<TimelineEvent> = emptyList(),
+    /** What the timeline calls each emulator id and app package in [events]; others show their id. */
+    val names: Map<String, UiText> = emptyMap(),
 )
 
 /** The backup storage card: SaveScript's snapshots per emulator and app backups per app, from its snapshot list. */
@@ -178,7 +180,10 @@ class PerformanceViewModel @AssistedInject constructor(
                 }
                 LogFormat.SAVESCRIPT -> read.onSuccess { log ->
                     val events = withContext(io) { SaveScriptLogParser().parse(log.text).events }
-                    local.value = PerformanceLocal(loading = false, events = events, fromRoot = log.fromRoot)
+                    // The last names stay until these resolve, so a reload doesn't flash raw ids.
+                    local.update { PerformanceLocal(loading = false, events = events, fromRoot = log.fromRoot, names = it.names) }
+                    val names = resolveNames(events)
+                    local.update { it.copy(names = names) }
                 }
             }
             read.onFailure { e -> local.update { it.copy(loading = false, error = e.message) } }
@@ -212,6 +217,13 @@ class PerformanceViewModel @AssistedInject constructor(
                 error = read.error,
             )
         }
+    }
+
+    /** The names of the emulators (from the watch list) and apps installed here that [events] name. */
+    private suspend fun resolveNames(events: List<TimelineEvent>): Map<String, UiText> {
+        val ids = timelineIds(events)
+        val emulators = repository.state.first { it.loaded }.targetFolder?.let { emulators(it) }.orEmpty()
+        return timelineNames(ids, emulators, labels.names(ids - emulators.keys))
     }
 
     /** [folder]'s watch list by id, named after the apps installed here. */

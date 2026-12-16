@@ -1,8 +1,11 @@
 package jr.brian.thorsm.ui.performance
 
+import jr.brian.thorsm.R
+import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.log.TimelineEvent
 import jr.brian.thorsm.data.log.TimelineKind
 import jr.brian.thorsm.ui.components.ChartPoint
+import jr.brian.thorsm.ui.tools.WatchedEmulator
 import java.time.LocalDate
 
 /** One card of the timeline: up to [TIMELINE_CARD_ROWS] events of one day, newest first. */
@@ -43,3 +46,29 @@ fun isRestore(kind: TimelineKind): Boolean = kind in RESTORE_KINDS
 
 private val BACKUP_KINDS = setOf(TimelineKind.BACKUP, TimelineKind.APP_BACKUP)
 private val RESTORE_KINDS = setOf(TimelineKind.RESTORE, TimelineKind.APP_RESTORE, TimelineKind.MOVE, TimelineKind.IMPORT)
+
+/** The emulator ids and app packages [events] name: each subject, and the target of a copy or import. */
+fun timelineIds(events: List<TimelineEvent>): Set<String> = buildSet {
+    events.forEach { event ->
+        add(event.subject)
+        if (event.kind in TARGET_KINDS) add(event.detail)
+    }
+    remove("")
+}
+
+/**
+ * What the timeline calls each of [ids]: an installed watched emulator's name (with its id when another has the same
+ * name), else an installed app's name from [appNames]. Ids with neither are left out and show as they are.
+ */
+fun timelineNames(ids: Set<String>, emulators: Map<String, WatchedEmulator>, appNames: Map<String, String>): Map<String, UiText> =
+    ids.mapNotNull { id ->
+        val emulator = emulators[id]?.takeIf { it.installed }
+        val name = when {
+            emulator == null -> appNames[id]?.let { UiText.Raw(it) }
+            emulator.showId -> UiText.Res(R.string.emulator_name_with_id, listOf(emulator.name, emulator.id))
+            else -> UiText.Raw(emulator.name)
+        }
+        name?.let { id to it }
+    }.toMap()
+
+private val TARGET_KINDS = setOf(TimelineKind.MOVE, TimelineKind.IMPORT)

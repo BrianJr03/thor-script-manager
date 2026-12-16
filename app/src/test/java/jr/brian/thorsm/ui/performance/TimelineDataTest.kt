@@ -1,8 +1,11 @@
 package jr.brian.thorsm.ui.performance
 
+import jr.brian.thorsm.R
+import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.log.TimelineEvent
 import jr.brian.thorsm.data.log.TimelineKind
 import jr.brian.thorsm.ui.components.ChartPoint
+import jr.brian.thorsm.ui.tools.WatchedEmulator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -83,5 +86,42 @@ class TimelineDataTest {
         assertTrue(isRestore(TimelineKind.IMPORT))
         assertFalse(isRestore(TimelineKind.EXPORT))
         assertFalse(isRestore(TimelineKind.BACKUP))
+    }
+
+    @Test
+    fun `the ids are each subject and a copy's or import's target`() {
+        val events = listOf(
+            TimelineEvent(day1, TimelineKind.STARTED),
+            TimelineEvent(day1, TimelineKind.SKIPPED, "peanuts", "unchanged"),
+            TimelineEvent(day1, TimelineKind.APP_BACKUP, "gamehub.lite", id = "b1"),
+            TimelineEvent(day1, TimelineKind.MOVE, "psp", "ppsspp.gold"),
+            TimelineEvent(day1, TimelineKind.IMPORT, "ps2", "nethersx2"),
+            TimelineEvent(day1, TimelineKind.ERROR, detail = "cannot write"),
+        )
+
+        assertEquals(setOf("peanuts", "gamehub.lite", "psp", "ppsspp.gold", "ps2", "nethersx2"), timelineIds(events))
+    }
+
+    @Test
+    fun `emulators take their app's name and packages their label, the rest are left out`() {
+        val emulators = mapOf(
+            "peanuts" to WatchedEmulator("peanuts", "com.peanuts", "Peanuts Native"),
+            "azahar" to WatchedEmulator("azahar", "org.azahar", "Azahar", showId = true),
+            "gc" to WatchedEmulator("gc", "org.dolphin", label = null),
+        )
+        val names = timelineNames(
+            setOf("peanuts", "azahar", "gc", "gamehub.lite", "com.gone"),
+            emulators,
+            appNames = mapOf("gamehub.lite" to "GameHub Lite"),
+        )
+
+        assertEquals(
+            mapOf(
+                "peanuts" to UiText.Raw("Peanuts Native"),
+                "azahar" to UiText.Res(R.string.emulator_name_with_id, listOf("Azahar", "azahar")),
+                "gamehub.lite" to UiText.Raw("GameHub Lite"),
+            ),
+            names,
+        )
     }
 }

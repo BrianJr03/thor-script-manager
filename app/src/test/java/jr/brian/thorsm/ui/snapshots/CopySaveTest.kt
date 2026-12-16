@@ -204,6 +204,21 @@ class CopySaveTest {
     }
 
     @Test
+    fun `DroidDeck's Steam data is never offered for copying`() {
+        val steamData = "steam:userdata/352814189/4689340"
+        val windows = "compatdata/4689340:users/steamuser/AppData/Roaming/Balatro"
+        val droiddeck = WatchedEmulator("droiddeck", "com.droiddeck", "DroidDeck")
+        fun emulator(vararg keys: String) = SnapshotEmulator(
+            droiddeck,
+            listOf(Snapshot("droiddeck", "s1", 1, 10, 3, null, false, SnapshotReason.CLOSE, SnapshotGames.Chosen(keys.toList()))),
+        )
+        assertNull(CopyFlow.start(emulator(steamData), "s1"))
+        val flow = CopyFlow.start(emulator(steamData, windows, "linux:.local/share/AntivirusSurvivors"), "s1")!!
+        assertEquals(listOf(windows), flow.games.map { it.key })
+        assertEquals(windows, flow.game)
+    }
+
+    @Test
     fun `refusals SaveScript gives a code for read in the user's words`() {
         assertEquals(UiText.Res(R.string.copy_save_refuse_linux), refusalNote(CopyRefusal(CopyRefusal.LINUX_GAME, "can't")))
         assertEquals(UiText.Res(R.string.copy_save_refuse_userdata), refusalNote(CopyRefusal(CopyRefusal.STEAM_USERDATA, "can't")))
