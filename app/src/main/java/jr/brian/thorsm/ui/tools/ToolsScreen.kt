@@ -135,7 +135,10 @@ fun ToolsScreen(
         }
         sync.group(sync.conflict) != null -> {
             // The Linked games card puts focus back itself (SyncUiState.focus): on the row, not always Link a game.
-            SyncConflictHost(requireNotNull(sync.group(sync.conflict)), sync.busy, sync.picking, onSyncIntent, onLeaveLeft, modifier)
+            SyncConflictHost(
+                requireNotNull(sync.group(sync.conflict)), sync.busy, sync.picking, onSyncIntent, onLeaveLeft, modifier,
+                shrinkPick = sync.shrinkPick,
+            )
         }
         sync.editor != null -> {
             SyncGroupEditorPane(sync.editor, sync.apps, onSyncIntent, onLeaveLeft, modifier)

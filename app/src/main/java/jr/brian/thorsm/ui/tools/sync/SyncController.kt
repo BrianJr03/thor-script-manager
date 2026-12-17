@@ -48,8 +48,17 @@ sealed interface SyncIntent {
     data class OpenConflict(val id: String) : SyncIntent
     data object CloseConflict : SyncIntent
 
-    /** The user picked whose save wins (the conflict pane's onPick): copies [source]'s save into the other app. */
+    /**
+     * The user picked whose save wins (the conflict pane's onPick, or Sync now): copies [source]'s save into the other
+     * app. In the conflict pane, a save that looks smaller first asks for [ConfirmShrink].
+     */
     data class PickWinner(val id: String, val source: String) : SyncIntent
+
+    /** On the review: the user picked whose save the first sync copies. */
+    data class PickSource(val source: String) : SyncIntent
+
+    /** The user confirmed the smaller-save warning (review or conflict pane); only then is FORCE sent. */
+    data object ConfirmShrink : SyncIntent
     data object DismissMessage : SyncIntent
 
     /** The card moved focus where [SyncUiState.focus] asked. */
@@ -82,8 +91,11 @@ interface SyncSource {
     /** Runs `sync status` and reads it, by group id; null when it couldn't be read. */
     suspend fun status(folder: String): Map<String, SyncGroupStatus>?
 
-    /** Copies group [id]'s save from [source] into the other app (`sync request`); null when it ran, else why not. */
-    suspend fun request(folder: String, id: String, source: String): UiText?
+    /**
+     * Copies group [id]'s save from [source] into the other app (`sync request`, with `FORCE 1` when [force]); null
+     * when it ran, else why not.
+     */
+    suspend fun request(folder: String, id: String, source: String, force: Boolean = false): UiText?
 
     /**
      * Undo last sync for group [id] (`sync request` with `UNDO 1`): SaveScript puts back only that game in the last
@@ -137,8 +149,17 @@ class SyncController(
             SyncIntent.OpenEditor -> openEditor(refresh = true)
             SyncIntent.RetryGames -> openEditor(refresh = true)
             is SyncIntent.PickGame -> local.update { s ->
-                s.copy(editor = s.editor?.takeIf { e -> e.candidates.any { it.key == intent.key } }?.copy(chosen = intent.key, step = SyncStep.REVIEW) ?: s.editor)
+                val editor = s.editor ?: return@update s
+                val candidate = editor.candidates.firstOrNull { it.key == intent.key } ?: return@update s
+                val only = candidate.onlySide?.emulator?.id
+                s.copy(editor = editor.copy(chosen = intent.key, step = SyncStep.REVIEW, source = only, shrinkConfirmed = false))
             }
+            is SyncIntent.PickSource -> local.update { s ->
+                val editor = s.editor?.takeIf { it.step == SyncStep.REVIEW && !it.linking } ?: return@update s
+                if (editor.chosenCandidate?.side(intent.source) == null) return@update s
+                s.copy(editor = editor.copy(source = intent.source, shrinkConfirmed = false))
+            }
+            SyncIntent.ConfirmShrink -> confirmShrink()
             SyncIntent.Back -> local.update(::back)
             SyncIntent.CloseEditor -> local.update { if (it.editor?.linking == true) it else it.copy(editor = null, focus = SyncFocus.Link) }
             SyncIntent.Link -> link()
@@ -155,7 +176,7 @@ class SyncController(
             SyncIntent.ConfirmUndo -> undo()
             is SyncIntent.OpenConflict -> local.update { it.copy(conflict = intent.id) }
             SyncIntent.CloseConflict -> local.update(::closeConflict)
-            is SyncIntent.PickWinner -> sync(intent.id, intent.source)
+            is SyncIntent.PickWinner -> pickWinner(intent.id, intent.source)
             SyncIntent.DismissMessage -> local.update { it.copy(message = null, focus = it.focus ?: SyncFocus.Link) }
             SyncIntent.FocusDone -> local.update { it.copy(focus = null) }
         }
@@ -166,6 +187,7 @@ class SyncController(
         return when {
             s.confirmUnlink != null -> s.copy(confirmUnlink = null)
             s.confirmUndo != null -> s.copy(confirmUndo = null)
+            s.shrinkPick != null && s.picking == null -> s.copy(shrinkPick = null)
             s.conflict != null -> closeConflict(s)
             editor == null -> s
             editor.linking -> s
@@ -176,7 +198,7 @@ class SyncController(
 
     /** Out of the conflict pane, back to its row; not while its copy runs. */
     private fun closeConflict(s: SyncUiState): SyncUiState =
-        if (s.picking != null || s.conflict == null) s else s.copy(conflict = null, focus = SyncFocus.Row(s.conflict))
+        if (s.picking != null || s.conflict == null) s else s.copy(conflict = null, shrinkPick = null, focus = SyncFocus.Row(s.conflict))
 
     private suspend fun load(folder: String, withStatus: Boolean) {
         val supported = source.supported(folder)
@@ -223,7 +245,10 @@ class SyncController(
         val folder = now.folder ?: return
         val editor = now.editor ?: return
         val candidate = editor.chosenCandidate ?: return
+        val from = editor.source ?: return
         if (!editor.canLink) return
+        // canLink already holds a smaller-looking source back until the user confirms it.
+        val force = editor.looksSmaller && editor.shrinkConfirmed
         local.update { it.copy(editor = editor.copy(linking = true, error = null)) }
         scope.launch {
             val games = source.scripts.value.profile.games
@@ -243,7 +268,7 @@ class SyncController(
                 return@launch
             }
             load(folder, withStatus = false)
-            val synced = runSync(folder, linked, candidate.source.emulator.id)
+            val synced = runSync(folder, linked, from, force)
             local.update { it.copy(editor = null, linked = linked.takeIf { synced }, focus = SyncFocus.Row(linked)) }
         }
     }
@@ -266,25 +291,54 @@ class SyncController(
         }
     }
 
+    /**
+     * The winner picked in the conflict pane, or Sync now on a row. In the pane, a save that looks smaller than the one
+     * it replaces waits for [SyncIntent.ConfirmShrink]; Sync now goes straight on (SaveScript holds a shrink itself).
+     */
+    private fun pickWinner(id: String, from: String) {
+        val now = local.value
+        if (now.busy) return
+        val row = now.group(id)
+        if (now.conflict == id && row != null && row.pickLooksSmaller(from)) {
+            local.update { it.copy(shrinkPick = from) }
+            return
+        }
+        sync(id, from, force = false)
+    }
+
+    /** The user confirmed the smaller-save warning: on the review Link may run, in the conflict pane the copy runs. */
+    private fun confirmShrink() {
+        val now = local.value
+        val editor = now.editor
+        if (editor != null) {
+            if (editor.looksSmaller && !editor.linking) local.update { it.copy(editor = editor.copy(shrinkConfirmed = true)) }
+            return
+        }
+        val id = now.conflict ?: return
+        val from = now.shrinkPick ?: return
+        local.update { it.copy(shrinkPick = null) }
+        sync(id, from, force = true)
+    }
+
     /** Sync now on a failed row, or the winner picked in the conflict pane; the pane closes once it ran. */
-    private fun sync(id: String, from: String) {
+    private fun sync(id: String, from: String, force: Boolean) {
         val now = local.value
         val folder = now.folder ?: return
         if (now.busy) return
         val fromPane = now.conflict == id
-        if (fromPane) local.update { it.copy(picking = from) }
+        if (fromPane) local.update { it.copy(picking = from, shrinkPick = null) }
         scope.launch {
-            runSync(folder, id, from)
+            runSync(folder, id, from, force)
             local.update { s -> s.copy(picking = null, conflict = if (fromPane) null else s.conflict, focus = SyncFocus.Row(id)) }
         }
     }
 
-    /** Runs `sync request` for group [id] from [from]; true when it ran. */
-    private suspend fun runSync(folder: String, id: String, from: String): Boolean {
+    /** Runs `sync request` for group [id] from [from] (with FORCE when [force]); true when it ran. */
+    private suspend fun runSync(folder: String, id: String, from: String, force: Boolean): Boolean {
         syncing = id
         publish(folder) { it.copy(busy = true, linked = null) }
         val error = try {
-            source.request(folder, id, from)
+            source.request(folder, id, from, force)
         } finally {
             syncing = null
         }

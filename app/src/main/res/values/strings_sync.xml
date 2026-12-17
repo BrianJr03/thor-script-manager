@@ -54,11 +54,18 @@
     <string name="sync_side_none">No save yet</string>
     <string name="sync_editor_empty">Neither %1$s nor %2$s has a save yet. Play a game once, then come back.</string>
     <string name="sync_editor_all_linked">Every game with a save is already linked.</string>
-    <string name="sync_editor_review">%1$s\'s save is the newest, so it goes into %2$s. The save it replaces is kept in a snapshot first.</string>
-    <string name="sync_editor_same_age">Both saves changed at the same time. %1$s\'s save goes into %2$s, and the one it replaces is kept in a snapshot first.</string>
+    <string name="sync_editor_pick_source">Both apps have a save. Pick the one to keep. It goes into the other app, and the save it replaces is kept in a snapshot first.</string>
+    <string name="sync_editor_review">%1$s\'s save goes into %2$s. The save it replaces is kept in a snapshot first.</string>
     <string name="sync_editor_link">Link</string>
     <string name="sync_editor_linking">Linking…</string>
-    <string name="sync_newest">Newest</string>
     <string name="sync_side_changed">Changed %1$s · %2$s</string>
+    <string name="sync_use_save">Use this save</string>
+    <string name="sync_using_save">Using this save</string>
+    <string name="sync_picked">Picked</string>
+    <string name="sync_looks_smaller">Looks smaller</string>
+    <string name="sync_shrink_warning">%1$s\'s save looks smaller than %2$s\'s. Copying it replaces %2$s\'s save.</string>
+    <string name="sync_shrink_confirm">Copy it anyway</string>
+    <string name="sync_shrink_confirmed">Confirmed. Link copies %1$s\'s save anyway.</string>
+    <string name="sync_needs_look_shrink">%1$s\'s save looks smaller than the other app\'s, so nothing was copied. Choose which save to keep.</string>
     <string name="sync_conflict_copying">Copying save…</string>
 </resources>

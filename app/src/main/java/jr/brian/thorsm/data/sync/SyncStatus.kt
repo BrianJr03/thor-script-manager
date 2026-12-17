@@ -109,18 +109,20 @@ object SyncResultParser {
 /**
  * A `sync request`: copy [source]'s latest snapshot into the other app of group [group] (the conflict's winner), or,
  * with [undo] ([SyncRequest.undo]), put back the save the last sync's target had before it (A7: SaveScript restores
- * only that game, from LAST's -presync snapshot).
+ * only that game, from LAST's -presync snapshot). [force] skips SaveScript's shrink hold (A17); ThorSM sets it only
+ * after the user confirmed that a smaller-looking save should replace the other app's.
  */
-data class SyncRequest(val group: String, val source: String?, val undo: Boolean = false) {
+data class SyncRequest(val group: String, val source: String?, val undo: Boolean = false, val force: Boolean = false) {
     /**
-     * savescript_sync_request.txt: `GROUP`, then `SRC` or `UNDO 1`. Null when the group or app id isn't one SaveScript
-     * takes.
+     * savescript_sync_request.txt: `GROUP`, then `SRC` (and `FORCE 1` with [force]) or `UNDO 1`. Null when the group or
+     * app id isn't one SaveScript takes.
      */
     fun requestText(): String? {
         if (!SyncGroupIds.isValid(group)) return null
         if (undo) return "GROUP\t$group\nUNDO\t1\n"
         if (source == null || !SnapshotIds.isValid(source)) return null
-        return "GROUP\t$group\nSRC\t$source\n"
+        val text = "GROUP\t$group\nSRC\t$source\n"
+        return if (force) "${text}FORCE\t1\n" else text
     }
 
     companion object {
