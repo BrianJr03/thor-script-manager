@@ -219,6 +219,7 @@ val SaveScriptProfile = ScriptProfile(
         statusCommandId = SaveScriptCommands.SYNC_STATUS.id,
         requestCommandId = SaveScriptCommands.SYNC.id,
         requestFile = "savescript_sync_request.txt",
+        minVersion = "0.1.12",
     ),
     reportFile = "savescript_report.txt",
     appsListFile = null,

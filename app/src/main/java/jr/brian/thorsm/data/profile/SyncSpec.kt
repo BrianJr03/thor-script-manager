@@ -5,7 +5,7 @@ package jr.brian.thorsm.data.profile
  * line in the settings file per linked game, and [masterKey] (`SYNC=0`) to turn every link off. Only apps in [family]
  * can be linked, in pairs. ThorSM writes [requestFile] and runs [requestCommandId] for the first copy, and
  * [statusCommandId] (a list command) to read how each group is doing. A version knows it when its settings file or
- * example mentions [masterKey] or a [groupPrefix] line.
+ * example mentions [masterKey] or a [groupPrefix] line and its version line is at least [minVersion].
  */
 data class SyncSpec(
     val masterKey: String,
@@ -15,4 +15,6 @@ data class SyncSpec(
     val statusCommandId: String,
     val requestCommandId: String,
     val requestFile: String,
+    /** The first version whose copy keeps folders only the other app has and holds a copy that would shrink a save. */
+    val minVersion: String,
 )

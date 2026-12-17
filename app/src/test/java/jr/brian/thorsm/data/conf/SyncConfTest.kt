@@ -202,10 +202,19 @@ class SyncConfTest {
 
     @Test
     fun `a version knows sync when its settings or example mention it`() {
-        assertTrue(SyncConf.supported(null, "# Save sync\nSYNC=1\n", spec))
-        assertTrue(SyncConf.supported("#SYNC=1\n", null, spec))
-        assertTrue(SyncConf.supported("KEEP=10\n", "#SYNC_g1=\"bananative=x|asterwake=x\"\n", spec))
-        assertFalse(SyncConf.supported("KEEP=10\n", "ENABLED=\n", spec))
-        assertFalse(SyncConf.supported(null, null, spec))
+        assertTrue(SyncConf.supported(null, "# Save sync\nSYNC=1\n", "0.1.12", spec))
+        assertTrue(SyncConf.supported("#SYNC=1\n", null, "0.1.12", spec))
+        assertTrue(SyncConf.supported("KEEP=10\n", "#SYNC_g1=\"bananative=x|asterwake=x\"\n", "0.1.12", spec))
+        assertFalse(SyncConf.supported("KEEP=10\n", "ENABLED=\n", "0.1.12", spec))
+        assertFalse(SyncConf.supported(null, null, "0.1.12", spec))
+    }
+
+    @Test
+    fun `linking needs a version whose copy keeps the other app's folders`() {
+        val conf = "SYNC=1\n"
+        assertFalse(SyncConf.supported(conf, null, "0.1.11", spec))
+        assertFalse(SyncConf.supported(conf, null, null, spec))
+        assertTrue(SyncConf.supported(conf, null, "0.1.12", spec))
+        assertTrue(SyncConf.supported(conf, null, "0.2.0", spec))
     }
 }
