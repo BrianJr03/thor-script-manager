@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- SaveScript's save sync messages (syncing, ready, close the app to get your latest save, conflicts) now show as a toast (needs the SaveScript version that sends them).
+
 ## [1.13.0] - 2026-12-17
 
 ### Added
