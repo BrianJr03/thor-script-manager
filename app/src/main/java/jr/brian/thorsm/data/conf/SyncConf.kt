@@ -2,6 +2,7 @@ package jr.brian.thorsm.data.conf
 
 import jr.brian.thorsm.data.games.GamesConf
 import jr.brian.thorsm.data.games.GamesListParser
+import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.profile.GamesSpec
 import jr.brian.thorsm.data.profile.SyncSpec
 import jr.brian.thorsm.data.profile.WatchListSpec
@@ -51,9 +52,13 @@ object SyncConf {
     private const val ID_PREFIX = "g"
     private const val MEMBERS = 2
 
-    /** Whether a version knows save sync: its settings text or its example names the master key or a group line. */
-    fun supported(settings: String?, example: String?, spec: SyncSpec): Boolean =
-        listOfNotNull(settings, example).any { text -> ConfKeys.mentions(text, spec.masterKey) || anyGroupLine(spec).containsMatchIn(text) }
+    /**
+     * Whether a version can link games: its settings text or its example names the master key or a group line, and its
+     * [version] line is at least [SyncSpec.minVersion] (older ones copy a save in a way that can break a game).
+     */
+    fun supported(settings: String?, example: String?, version: String?, spec: SyncSpec): Boolean =
+        version != null && VersionFolders.versionKey(version) >= VersionFolders.versionKey(spec.minVersion) &&
+            listOfNotNull(settings, example).any { text -> ConfKeys.mentions(text, spec.masterKey) || anyGroupLine(spec).containsMatchIn(text) }
 
     fun isValidId(id: String): Boolean = SyncGroupIds.isValid(id)
 

@@ -80,7 +80,7 @@ class ServicesSyncSource(
 
     override suspend fun supported(folder: String): Boolean {
         val example = profile.config?.example?.let { folders.readFile(folder, it) }
-        return SyncConf.supported(folders.settingsText(folder), example, spec)
+        return SyncConf.supported(folders.settingsText(folder), example, folders.scriptVersion(folder), spec)
     }
 
     override suspend fun settings(folder: String): String? = folders.settingsText(folder)
