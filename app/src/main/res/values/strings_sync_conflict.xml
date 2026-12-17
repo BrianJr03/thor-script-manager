@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Save sync: picking which save to keep when both apps of a sync group have new progress. -->
+<!-- Save sync: picking which save to keep when both apps of a linked game have new progress. -->
 <resources>
     <string name="sync_conflict_title">Choose which save to keep</string>
-    <string name="sync_conflict_body">Both apps have new progress for %1$s, so nothing was copied. The save you keep is copied into the other app. A safety snapshot of the other app is taken first, so you can undo it.</string>
+    <string name="sync_conflict_body">Both apps have new progress for %1$s. The save you keep goes into the other app, and you can undo it.</string>
     <string name="sync_conflict_last_played">Last played</string>
     <string name="sync_conflict_size">Size</string>
     <string name="sync_conflict_played_last">Played last</string>
@@ -11,5 +11,5 @@
     <string name="sync_conflict_keep">Keep this save</string>
     <!-- Undo last sync: the confirm text (restoring the -presync snapshot leaves SaveScript's sync ledger as it was). -->
     <string name="sync_undo_title">Undo the last sync?</string>
-    <string name="sync_undo_body">%1$s gets back the save it had before the sync. Next time either app closes, ThorSM will ask which save to keep.</string>
+    <string name="sync_undo_body">%1$s gets back the save it had before the sync. Next time either app closes, %2$s will ask which save to keep.</string>
 </resources>

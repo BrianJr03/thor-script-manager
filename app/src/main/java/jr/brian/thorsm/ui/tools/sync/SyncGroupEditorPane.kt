@@ -42,7 +42,6 @@ import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.tools.ListEntryFocus
 import jr.brian.thorsm.ui.tools.ListEntryFocusEffect
 import jr.brian.thorsm.ui.tools.WatchedEmulator
-import jr.brian.thorsm.ui.tools.emulatorName
 import jr.brian.thorsm.ui.tools.rememberListEntryFocus
 import jr.brian.thorsm.ui.top.SectionPane
 
@@ -69,7 +68,8 @@ fun SyncGroupEditorPane(
     key(editor.step) {
         val entry = rememberListEntryFocus()
         val hasRows = when (editor.step) {
-            SyncStep.GAME -> !editor.loading && editor.candidates.isNotEmpty()
+            // With no games, the first focus goes to Refresh or Try again under the note.
+            SyncStep.GAME -> !editor.loading
             SyncStep.REVIEW -> editor.canLink
         }
         ListEntryFocusEffect(entry, hasRows = hasRows, logTag = TAG)
@@ -124,15 +124,15 @@ private fun GameStep(editor: SyncEditor, apps: List<WatchedEmulator>, entry: Lis
     when {
         editor.loading -> Text(stringResource(R.string.sync_editor_loading), style = body, color = colors.textSecondary)
         editor.candidates.isEmpty() -> {
-            val first = apps.getOrNull(0)?.let { emulatorName(it) }.orEmpty()
-            val second = apps.getOrNull(1)?.let { emulatorName(it) }.orEmpty()
-            Text(stringResource(R.string.sync_editor_empty, first, second), style = body, color = colors.textSecondary)
-            if (editor.error != null) {
-                ThorButton(
-                    stringResource(R.string.action_try_again), { onIntent(SyncIntent.RetryGames) },
-                    Modifier.testTag(SyncTags.EDITOR_TRY_AGAIN),
-                )
-            }
+            val first = apps.getOrNull(0)?.let { syncAppName(it) }.orEmpty()
+            val second = apps.getOrNull(1)?.let { syncAppName(it) }.orEmpty()
+            val note = if (editor.allLinked) stringResource(R.string.sync_editor_all_linked) else stringResource(R.string.sync_editor_empty, first, second)
+            Text(note, style = body, color = colors.textSecondary)
+            ThorButton(
+                stringResource(if (editor.error != null) R.string.action_try_again else R.string.action_refresh), { onIntent(SyncIntent.RetryGames) },
+                Modifier.testTag(if (editor.error != null) SyncTags.EDITOR_TRY_AGAIN else SyncTags.EDITOR_REFRESH),
+                focusRequester = entry.firstRow,
+            )
         }
     }
     editor.candidates.forEachIndexed { index, candidate ->
@@ -156,9 +156,9 @@ fun SyncCandidateRow(candidate: SyncCandidate, onPick: () -> Unit, modifier: Mod
         Text(candidate.name, style = ThorSmTheme.type.subtitle, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(candidate.key, style = ThorSmTheme.type.mono, color = colors.textTertiary)
         LinkedAppsStrip(candidate.apps)
-        candidate.withoutSave.forEach { app ->
+        if (candidate.withoutSave.isNotEmpty()) {
             Text(
-                stringResource(R.string.sync_editor_one_side, emulatorName(app), emulatorName(candidate.source.emulator)),
+                stringResource(R.string.sync_editor_only_in, candidate.sides.map { syncAppName(it.emulator) }.joinToString()),
                 style = ThorSmTheme.type.caption,
                 color = colors.textSecondary,
             )
@@ -166,20 +166,20 @@ fun SyncCandidateRow(candidate: SyncCandidate, onPick: () -> Unit, modifier: Mod
     }
 }
 
-/** Each app's save side by side (the newest marked), then what Link does with them. */
+/** What Link does, then each app's save (the newest marked). */
 @Composable
 private fun ReviewStep(candidate: SyncCandidate) {
     val spacing = ThorSmTheme.spacing
     Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-        candidate.apps.forEach { app -> key(app.id) { SyncSideCard(app, candidate) } }
         Text(reviewText(candidate), style = ThorSmTheme.type.body, color = ThorSmTheme.colors.textPrimary)
+        candidate.apps.forEach { app -> key(app.id) { SyncSideCard(app, candidate) } }
     }
 }
 
 @Composable
 private fun reviewText(candidate: SyncCandidate): String {
-    val from = emulatorName(candidate.source.emulator)
-    val to = candidate.targets.map { emulatorName(it) }.joinToString()
+    val from = syncAppName(candidate.source.emulator)
+    val to = candidate.targets.map { syncAppName(it) }.joinToString()
     return when {
         candidate.withoutSave.isNotEmpty() -> stringResource(R.string.sync_editor_one_side, to, from)
         candidate.newest == null -> stringResource(R.string.sync_editor_same_age, from, to)

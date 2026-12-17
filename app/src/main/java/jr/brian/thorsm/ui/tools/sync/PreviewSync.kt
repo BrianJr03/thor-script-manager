@@ -1,5 +1,7 @@
 package jr.brian.thorsm.ui.tools.sync
 
+import jr.brian.thorsm.R
+import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.sync.SyncMember
 import jr.brian.thorsm.ui.tools.WatchedEmulator
 
@@ -33,6 +35,11 @@ internal object PreviewSync {
     )
 
     val state = SyncUiState(available = true, folder = "v0.1.11", supported = true, watcherRunning = true, apps = apps, groups = rows)
+    val failedRow = SyncGroupRow(
+        "g5", "0100152000022000", "Mario Kart 8 Deluxe", apps, SyncRowStatus.FAILED, paused = false,
+        reason = "not enough free space", retrySource = "bananative",
+    )
+    val withMessage = state.copy(groups = rows.take(1) + failedRow, message = UiText.Res(R.string.sync_needs_root), linked = "g1")
     val empty = state.copy(groups = emptyList())
     val tooOld = empty.copy(supported = false)
     val appMissing = empty.copy(apps = listOf(banana, asterwakeMissing))

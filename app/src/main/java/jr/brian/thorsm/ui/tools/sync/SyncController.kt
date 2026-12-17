@@ -51,6 +51,9 @@ sealed interface SyncIntent {
     /** The user picked whose save wins (the conflict pane's onPick): copies [source]'s save into the other app. */
     data class PickWinner(val id: String, val source: String) : SyncIntent
     data object DismissMessage : SyncIntent
+
+    /** The card moved focus where [SyncUiState.focus] asked. */
+    data object FocusDone : SyncIntent
 }
 
 /** The games list's units for the editor, and why it couldn't be made (null when it was). */
@@ -101,6 +104,9 @@ class SyncController(
     private var report: Map<String, SyncGroupStatus>? = null
     private var syncing: String? = null
 
+    /** Groups whose last sync was undone, with that sync's time, until a newer one shows. */
+    private var undone: Map<String, Long?> = emptyMap()
+
     val state: StateFlow<SyncUiState> = combine(source.scripts, local) { scripts, s ->
         s.copy(busy = s.busy || scripts.busy != null, watcherRunning = scripts.active.running)
     }.stateIn(scope, started, local.value)
@@ -119,29 +125,30 @@ class SyncController(
     fun onIntent(intent: SyncIntent) {
         when (intent) {
             SyncIntent.Refresh -> local.value.folder?.let { f -> scope.launch { load(f, withStatus = true) } }
-            SyncIntent.OpenEditor -> openEditor(refresh = false)
+            SyncIntent.OpenEditor -> openEditor(refresh = true)
             SyncIntent.RetryGames -> openEditor(refresh = true)
             is SyncIntent.PickGame -> local.update { s ->
                 s.copy(editor = s.editor?.takeIf { e -> e.candidates.any { it.key == intent.key } }?.copy(chosen = intent.key, step = SyncStep.REVIEW) ?: s.editor)
             }
             SyncIntent.Back -> local.update(::back)
-            SyncIntent.CloseEditor -> local.update { it.copy(editor = null) }
+            SyncIntent.CloseEditor -> local.update { if (it.editor?.linking == true) it else it.copy(editor = null, focus = SyncFocus.Link) }
             SyncIntent.Link -> link()
-            is SyncIntent.SetPaused -> edit { conf -> SyncConf.withPaused(conf, source.spec, intent.id, intent.paused) }
+            is SyncIntent.SetPaused -> edit(SyncFocus.Row(intent.id)) { conf -> SyncConf.withPaused(conf, source.spec, intent.id, intent.paused) }
             is SyncIntent.AskUnlink -> local.update { it.copy(confirmUnlink = intent.id) }
             SyncIntent.CancelUnlink -> local.update { it.copy(confirmUnlink = null) }
             SyncIntent.ConfirmUnlink -> {
                 val id = local.value.confirmUnlink ?: return
                 local.update { it.copy(confirmUnlink = null) }
-                edit { conf -> SyncConf.withoutGroup(conf, source.spec, id) }
+                edit(SyncFocus.Link) { conf -> SyncConf.withoutGroup(conf, source.spec, id) }
             }
             is SyncIntent.AskUndo -> local.update { it.copy(confirmUndo = intent.id) }
             SyncIntent.CancelUndo -> local.update { it.copy(confirmUndo = null) }
             SyncIntent.ConfirmUndo -> undo()
             is SyncIntent.OpenConflict -> local.update { it.copy(conflict = intent.id) }
-            SyncIntent.CloseConflict -> local.update { if (it.busy) it else it.copy(conflict = null) }
+            SyncIntent.CloseConflict -> local.update(::closeConflict)
             is SyncIntent.PickWinner -> sync(intent.id, intent.source)
-            SyncIntent.DismissMessage -> local.update { it.copy(message = null) }
+            SyncIntent.DismissMessage -> local.update { it.copy(message = null, focus = it.focus ?: SyncFocus.Link) }
+            SyncIntent.FocusDone -> local.update { it.copy(focus = null) }
         }
     }
 
@@ -150,13 +157,17 @@ class SyncController(
         return when {
             s.confirmUnlink != null -> s.copy(confirmUnlink = null)
             s.confirmUndo != null -> s.copy(confirmUndo = null)
-            s.conflict != null -> if (s.busy) s else s.copy(conflict = null)
+            s.conflict != null -> closeConflict(s)
             editor == null -> s
             editor.linking -> s
             editor.step == SyncStep.REVIEW -> s.copy(editor = editor.copy(step = SyncStep.GAME))
-            else -> s.copy(editor = null)
+            else -> s.copy(editor = null, focus = SyncFocus.Link)
         }
     }
+
+    /** Out of the conflict pane, back to its row; not while its copy runs. */
+    private fun closeConflict(s: SyncUiState): SyncUiState =
+        if (s.picking != null || s.conflict == null) s else s.copy(conflict = null, focus = SyncFocus.Row(s.conflict))
 
     private suspend fun load(folder: String, withStatus: Boolean) {
         val supported = source.supported(folder)
@@ -178,7 +189,7 @@ class SyncController(
         local.update { s ->
             if (s.folder != folder) return@update s
             val next = change(s)
-            next.copy(groups = lines?.let { syncRows(it, next.apps, names, report, syncing) }.orEmpty())
+            next.copy(groups = lines?.let { syncRows(it, next.apps, names, report, syncing, undone) }.orEmpty())
         }
     }
 
@@ -186,12 +197,14 @@ class SyncController(
         val now = local.value
         val folder = now.folder ?: return
         if (!now.canLink) return
-        local.update { it.copy(editor = SyncEditor(loading = true)) }
+        local.update { it.copy(editor = SyncEditor(loading = true), linked = null) }
         scope.launch {
             val games = source.games(folder, refresh)
             names = names + games.units.mapNotNull { u -> u.name?.let { u.key to it } }
-            val candidates = syncCandidates(games.units, local.value.apps, lines)
-            local.update { s -> s.copy(editor = s.editor?.copy(loading = false, candidates = candidates, error = games.error)) }
+            val apps = local.value.apps
+            val candidates = syncCandidates(games.units, apps, lines)
+            val allLinked = candidates.isEmpty() && syncCandidates(games.units, apps, null).isNotEmpty()
+            local.update { s -> s.copy(editor = s.editor?.copy(loading = false, candidates = candidates, error = games.error, allLinked = allLinked)) }
         }
     }
 
@@ -219,56 +232,64 @@ class SyncController(
                 local.update { s -> s.copy(editor = s.editor?.copy(linking = false, error = error)) }
                 return@launch
             }
-            local.update { it.copy(editor = null) }
             load(folder, withStatus = false)
-            runSync(folder, linked, candidate.source.emulator.id)
+            val synced = runSync(folder, linked, candidate.source.emulator.id)
+            local.update { it.copy(editor = null, linked = linked.takeIf { synced }, focus = SyncFocus.Row(linked)) }
         }
     }
 
     private fun undo() {
         val now = local.value
         val folder = now.folder ?: return
-        val (emulator, snapshot) = now.group(now.confirmUndo)?.undo ?: return
-        local.update { it.copy(confirmUndo = null, busy = true) }
+        val row = now.group(now.confirmUndo) ?: return
+        val (emulator, snapshot) = row.undo ?: return
+        local.update { it.copy(confirmUndo = null, busy = true, linked = null) }
         scope.launch {
             val error = try {
                 source.undo(folder, emulator, snapshot)
             } finally {
                 publish(folder) { it.copy(busy = false) }
             }
-            if (error != null) publish(folder) { it.copy(message = error) }
+            if (error == null) undone = undone + (row.id to row.lastTime)
+            publish(folder) { it.copy(message = error, focus = SyncFocus.Row(row.id)) }
             load(folder, withStatus = true)
         }
     }
 
+    /** Sync now on a failed row, or the winner picked in the conflict pane; the pane closes once it ran. */
     private fun sync(id: String, from: String) {
-        val folder = local.value.folder ?: return
-        scope.launch { runSync(folder, id, from) }
+        val now = local.value
+        val folder = now.folder ?: return
+        if (now.busy) return
+        val fromPane = now.conflict == id
+        if (fromPane) local.update { it.copy(picking = from) }
+        scope.launch {
+            runSync(folder, id, from)
+            local.update { s -> s.copy(picking = null, conflict = if (fromPane) null else s.conflict, focus = SyncFocus.Row(id)) }
+        }
     }
 
-    private suspend fun runSync(folder: String, id: String, from: String) {
+    /** Runs `sync request` for group [id] from [from]; true when it ran. */
+    private suspend fun runSync(folder: String, id: String, from: String): Boolean {
         syncing = id
-        publish(folder) { it.copy(busy = true) }
+        publish(folder) { it.copy(busy = true, linked = null) }
         val error = try {
             source.request(folder, id, from)
         } finally {
             syncing = null
         }
-        publish(folder) { s ->
-            s.copy(
-                busy = false,
-                message = error?.let { e -> UiText.Res(R.string.sync_request_failed, listOf(e)) },
-                conflict = s.conflict.takeIf { error != null && it == id },
-            )
-        }
+        publish(folder) { it.copy(busy = false, message = error?.let { e -> UiText.Res(R.string.sync_request_failed, listOf(e)) }) }
         load(folder, withStatus = true)
+        return error == null
     }
 
-    private fun edit(change: (String) -> String) {
+    /** Writes [change] to the settings, then puts focus on [focus]; a success clears the last error. */
+    private fun edit(focus: SyncFocus, change: (String) -> String) {
         val folder = local.value.folder ?: return
+        local.update { it.copy(linked = null) }
         scope.launch {
             val error = source.write(folder, change)
-            if (error != null) local.update { it.copy(message = error) }
+            local.update { it.copy(message = error, focus = focus) }
             load(folder, withStatus = true)
         }
     }

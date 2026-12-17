@@ -29,6 +29,12 @@ data class SyncGroupRow(
     val undo: Pair<String, String>? = null,
     /** Each app's save as `sync status` saw it, for the conflict pane. */
     val saves: List<SyncMember> = emptyList(),
+    /** Why the last sync failed, as SaveScript said; null when it didn't fail or said nothing. */
+    val reason: String? = null,
+    /** The app Sync now copies from: the last sync's source, else the newest save, else the first app. */
+    val retrySource: String? = null,
+    /** Undo last sync ran since this sync; Undo stays hidden until a newer sync. */
+    val undone: Boolean = false,
 )
 
 /** One app's save of a game that both apps have, from the games list. */
@@ -59,6 +65,12 @@ data class SyncCandidate(val key: String, val name: String, val apps: List<Watch
 
 enum class SyncStep { GAME, REVIEW }
 
+/** Where focus goes on the card: a row's first button, or Link a game. */
+sealed interface SyncFocus {
+    data class Row(val id: String) : SyncFocus
+    data object Link : SyncFocus
+}
+
 /** Linking a game: pick it, then review which save wins, then Link. */
 data class SyncEditor(
     val step: SyncStep = SyncStep.GAME,
@@ -67,6 +79,8 @@ data class SyncEditor(
     val chosen: String? = null,
     val error: UiText? = null,
     val linking: Boolean = false,
+    /** Saves were found, but every one is linked already. */
+    val allLinked: Boolean = false,
 ) {
     val chosenCandidate: SyncCandidate? get() = candidates.firstOrNull { it.key == chosen }
 
@@ -102,6 +116,12 @@ data class SyncUiState(
     val conflict: String? = null,
     val message: UiText? = null,
     val busy: Boolean = false,
+    /** The app whose save the conflict pane is copying now. */
+    val picking: String? = null,
+    /** The group just linked, for the one-time "is linked" line. */
+    val linked: String? = null,
+    /** Where focus goes once a pane over the card closes or a row changes; cleared by [SyncIntent.FocusDone]. */
+    val focus: SyncFocus? = null,
 ) {
     /** Every app of the family is installed, so a game can be linked. */
     val appsInstalled: Boolean get() = apps.isNotEmpty() && apps.all { it.installed }
@@ -141,8 +161,10 @@ fun syncRows(
     names: Map<String, String>,
     report: Map<String, SyncGroupStatus>?,
     syncing: String?,
+    undone: Map<String, Long?> = emptyMap(),
 ): List<SyncGroupRow> = lines.groups.map { group ->
     val status = report?.get(group.id)
+    val newest = status?.members?.filter { it.liveMtime != null }?.maxByOrNull { it.liveMtime ?: 0 }?.emulator
     SyncGroupRow(
         id = group.id,
         key = group.key,
@@ -155,6 +177,9 @@ fun syncRows(
         lastTarget = status?.last?.target,
         undo = status?.last?.undo,
         saves = status?.members.orEmpty(),
+        reason = status?.reason?.takeIf { it.isNotBlank() },
+        retrySource = status?.last?.source ?: newest ?: group.members.first().emulator,
+        undone = group.id in undone && undone[group.id] == status?.last?.time,
     )
 }
 

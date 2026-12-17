@@ -13,6 +13,7 @@ import jr.brian.thorsm.data.profile.SaveScriptProfile
 import jr.brian.thorsm.data.profile.capabilities
 import jr.brian.thorsm.data.sync.SyncGroupStatus
 import jr.brian.thorsm.data.sync.SyncLast
+import jr.brian.thorsm.data.sync.SyncMember
 import jr.brian.thorsm.data.sync.SyncState
 import jr.brian.thorsm.ui.tools.WatchedEmulator
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -78,6 +79,105 @@ class SyncControllerTest {
         controller.onIntent(SyncIntent.OpenEditor)
         assertNull(controller.state.value.editor)
         assertTrue(syncCandidates(units, listOf(banana, asterwake.copy(label = null)), null).isEmpty())
+    }
+
+    @Test
+    fun `the editor makes the games list again each time it opens`() = withController { controller, source ->
+        controller.onIntent(SyncIntent.OpenEditor)
+        controller.onIntent(SyncIntent.CloseEditor)
+        controller.onIntent(SyncIntent.OpenEditor)
+        assertEquals(listOf(true, true), source.gameReads)
+    }
+
+    @Test
+    fun `with every save linked the editor says so`() = withController { controller, _ ->
+        controller.onIntent(SyncIntent.OpenEditor)
+        controller.onIntent(SyncIntent.PickGame(mkw))
+        controller.onIntent(SyncIntent.Link)
+        controller.onIntent(SyncIntent.OpenEditor)
+        controller.onIntent(SyncIntent.PickGame(dk))
+        controller.onIntent(SyncIntent.Link)
+        controller.onIntent(SyncIntent.OpenEditor)
+        val editor = requireNotNull(controller.state.value.editor)
+        assertTrue(editor.candidates.isEmpty())
+        assertTrue(editor.allLinked)
+    }
+
+    @Test
+    fun `nothing to link at all is not every save linked`() = withController(units = emptyList()) { controller, _ ->
+        controller.onIntent(SyncIntent.OpenEditor)
+        assertFalse(requireNotNull(controller.state.value.editor).allLinked)
+    }
+
+    @Test
+    fun `a failed sync shows why and Sync now copies from the last source`() = withController { controller, source ->
+        source.conf += "SYNC_g1=\"bananative=$dk|asterwake=$dk\"\n"
+        source.state = SyncState.ERROR
+        source.reason = "not enough free space"
+        controller.onIntent(SyncIntent.Refresh)
+        val row = controller.state.value.groups.single()
+        assertEquals(SyncRowStatus.FAILED, row.status)
+        assertEquals("not enough free space", row.reason)
+        // The fake's last sync went asterwake to bananative.
+        assertEquals("asterwake", row.retrySource)
+
+        source.state = SyncState.OK
+        controller.onIntent(SyncIntent.PickWinner(row.id, requireNotNull(row.retrySource)))
+        assertEquals(listOf(Triple("g1", "asterwake", "v0.1.11")), source.requests)
+        assertEquals(SyncFocus.Row("g1"), controller.state.value.focus)
+        assertEquals(SyncRowStatus.IN_SYNC, controller.state.value.groups.single().status)
+    }
+
+    @Test
+    fun `with no last sync, Sync now copies from the newest save`() = withController { controller, source ->
+        source.conf += "SYNC_g1=\"bananative=$dk|asterwake=$dk\"\n"
+        source.state = SyncState.ERROR
+        source.withLast = false
+        controller.onIntent(SyncIntent.Refresh)
+        val row = controller.state.value.groups.single()
+        assertNull(row.reason)
+        assertEquals("bananative", row.retrySource)
+    }
+
+    @Test
+    fun `focus goes to the row after Link, a conflict or an undo, and to Link a game after Back or Unlink`() = withController { controller, _ ->
+        controller.onIntent(SyncIntent.OpenEditor)
+        controller.onIntent(SyncIntent.Back)
+        assertEquals(SyncFocus.Link, controller.state.value.focus)
+        controller.onIntent(SyncIntent.FocusDone)
+        assertNull(controller.state.value.focus)
+
+        controller.onIntent(SyncIntent.OpenEditor)
+        controller.onIntent(SyncIntent.PickGame(dk))
+        controller.onIntent(SyncIntent.Link)
+        assertEquals(SyncFocus.Row("g1"), controller.state.value.focus)
+        assertEquals("g1", controller.state.value.linked)
+
+        controller.onIntent(SyncIntent.OpenConflict("g1"))
+        controller.onIntent(SyncIntent.CloseConflict)
+        assertNull(controller.state.value.conflict)
+        assertEquals(SyncFocus.Row("g1"), controller.state.value.focus)
+
+        controller.onIntent(SyncIntent.AskUndo("g1"))
+        controller.onIntent(SyncIntent.ConfirmUndo)
+        assertEquals(SyncFocus.Row("g1"), controller.state.value.focus)
+        assertTrue(controller.state.value.groups.single().undone)
+
+        controller.onIntent(SyncIntent.AskUnlink("g1"))
+        controller.onIntent(SyncIntent.ConfirmUnlink)
+        assertEquals(SyncFocus.Link, controller.state.value.focus)
+    }
+
+    @Test
+    fun `an error stays until dismissed or the next action works`() = withController { controller, source ->
+        source.conf += "SYNC_g1=\"bananative=$dk|asterwake=$dk\"\n"
+        controller.onIntent(SyncIntent.Refresh)
+        source.requestError = UiText.Raw("busy")
+        controller.onIntent(SyncIntent.PickWinner("g1", "bananative"))
+        assertTrue(controller.state.value.message != null)
+        source.requestError = null
+        controller.onIntent(SyncIntent.SetPaused("g1", true))
+        assertNull(controller.state.value.message)
     }
 
     @Test
@@ -180,6 +280,7 @@ class SyncControllerTest {
     private fun withController(
         supported: Boolean = true,
         apps: List<WatchedEmulator> = listOf(banana, asterwake),
+        units: List<GameUnit> = this.units,
         block: suspend TestScope.(SyncController, FakeSource) -> Unit,
     ) = runTest(UnconfinedTestDispatcher()) {
         val source = FakeSource(conf, units, apps, supported)
@@ -204,13 +305,20 @@ class SyncControllerTest {
         override val spec = SaveScriptProfile.sync!!
         var state = SyncState.OK
         var statusRuns = 0
+        var reason: String? = null
+        var withLast = true
+        var requestError: UiText? = null
+        val gameReads = mutableListOf<Boolean>()
         val requests = mutableListOf<Triple<String, String, String>>()
         val undos = mutableListOf<Pair<String, String>>()
 
         override suspend fun supported(folder: String) = isSupported
         override suspend fun settings(folder: String) = conf
         override suspend fun apps(folder: String) = installed
-        override suspend fun games(folder: String, refresh: Boolean) = SyncGames(units, null)
+        override suspend fun games(folder: String, refresh: Boolean): SyncGames {
+            gameReads += refresh
+            return SyncGames(units, null)
+        }
 
         override suspend fun write(folder: String, edit: (String) -> String): UiText? {
             conf = edit(conf)
@@ -220,13 +328,18 @@ class SyncControllerTest {
         override suspend fun status(folder: String): Map<String, SyncGroupStatus> {
             statusRuns++
             return SyncConf.read(conf, spec).groups.associate { g ->
-                g.id to SyncGroupStatus(g.id, state, null, emptyList(), SyncLast(1L, g.members[1].emulator, g.members[0].emulator, PRESYNC))
+                val members = listOf(
+                    SyncMember(g.members[0].emulator, g.key, installed = true, liveMtime = 500, liveBytes = 10, changedSinceSync = false),
+                    SyncMember(g.members[1].emulator, g.key, installed = true, liveMtime = 400, liveBytes = 10, changedSinceSync = false),
+                )
+                val last = SyncLast(1L, g.members[1].emulator, g.members[0].emulator, PRESYNC).takeIf { withLast }
+                g.id to SyncGroupStatus(g.id, state, reason, members, last)
             }
         }
 
         override suspend fun request(folder: String, id: String, source: String): UiText? {
             requests += Triple(id, source, folder)
-            return null
+            return requestError
         }
 
         override suspend fun undo(folder: String, emulator: String, snapshot: String): UiText? {

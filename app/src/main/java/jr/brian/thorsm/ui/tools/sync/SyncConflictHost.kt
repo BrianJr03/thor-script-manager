@@ -13,7 +13,6 @@ import androidx.compose.ui.focus.focusRequester
 import jr.brian.thorsm.ui.components.sectionHints
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
-import jr.brian.thorsm.ui.tools.emulatorName
 import jr.brian.thorsm.ui.top.SectionPane
 
 /**
@@ -22,7 +21,14 @@ import jr.brian.thorsm.ui.top.SectionPane
  * runs.
  */
 @Composable
-fun SyncConflictHost(row: SyncGroupRow, busy: Boolean, onIntent: (SyncIntent) -> Unit, onLeaveLeft: () -> Unit, modifier: Modifier = Modifier) {
+fun SyncConflictHost(
+    row: SyncGroupRow,
+    busy: Boolean,
+    picking: String?,
+    onIntent: (SyncIntent) -> Unit,
+    onLeaveLeft: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val first = remember { FocusRequester() }
     BackHandler { onIntent(SyncIntent.Back) }
     LaunchedEffect(row.id) {
@@ -30,7 +36,7 @@ fun SyncConflictHost(row: SyncGroupRow, busy: Boolean, onIntent: (SyncIntent) ->
         withFrameNanos { }
         first.requestFocus(FocusDirection.Enter)
     }
-    val names = row.members.associate { it.id to emulatorName(it) }
+    val names = row.members.associate { it.id to syncAppName(it) }
     SectionPane(onLeaveLeft, sectionHints(), modifier) {
         SyncConflictPane(
             game = row.name,
@@ -40,6 +46,7 @@ fun SyncConflictHost(row: SyncGroupRow, busy: Boolean, onIntent: (SyncIntent) ->
             onCancel = { onIntent(SyncIntent.CloseConflict) },
             modifier = Modifier.focusRequester(first).focusGroup(),
             busy = busy,
+            picking = picking,
         )
     }
 }
@@ -47,5 +54,5 @@ fun SyncConflictHost(row: SyncGroupRow, busy: Boolean, onIntent: (SyncIntent) ->
 @ThemePreviews
 @Composable
 private fun SyncConflictHostPreview() {
-    PreviewSurface { SyncConflictHost(PreviewSync.rows[1].copy(saves = PreviewSync.conflictSaves), busy = false, onIntent = {}, onLeaveLeft = {}) }
+    PreviewSurface { SyncConflictHost(PreviewSync.rows[1].copy(saves = PreviewSync.conflictSaves), busy = false, picking = null, onIntent = {}, onLeaveLeft = {}) }
 }

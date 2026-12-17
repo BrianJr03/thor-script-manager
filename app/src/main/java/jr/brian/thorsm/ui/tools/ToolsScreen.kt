@@ -134,11 +134,10 @@ fun ToolsScreen(
             AppBackupsPane(appBackups, state.snapshot.profile.name, onAppBackupsIntent, onLeaveLeft, modifier)
         }
         sync.group(sync.conflict) != null -> {
-            returnFocus = syncButton
-            SyncConflictHost(requireNotNull(sync.group(sync.conflict)), sync.busy, onSyncIntent, onLeaveLeft, modifier)
+            // The Linked games card puts focus back itself (SyncUiState.focus): on the row, not always Link a game.
+            SyncConflictHost(requireNotNull(sync.group(sync.conflict)), sync.busy, sync.picking, onSyncIntent, onLeaveLeft, modifier)
         }
         sync.editor != null -> {
-            returnFocus = syncButton
             SyncGroupEditorPane(sync.editor, sync.apps, onSyncIntent, onLeaveLeft, modifier)
         }
         apps != null -> {

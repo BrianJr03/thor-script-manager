@@ -40,6 +40,7 @@ fun SyncConflictPane(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     busy: Boolean = false,
+    picking: String? = null,
 ) {
     val spacing = ThorSmTheme.spacing
     val newest = members.filter { it.liveMtime != null }.maxByOrNull { it.liveMtime ?: 0 }?.takeIf { members.size > 1 }
@@ -55,10 +56,11 @@ fun SyncConflictPane(
                     enabled = !busy,
                     onKeep = { onPick(member.emulator) },
                     modifier = Modifier.weight(1f),
+                    copying = busy && picking == member.emulator,
                 )
             }
         }
-        ThorButton(stringResource(R.string.action_cancel), onCancel, Modifier.testTag(SyncConflictTags.CANCEL))
+        ThorButton(stringResource(R.string.action_cancel), onCancel, Modifier.testTag(SyncConflictTags.CANCEL), enabled = !busy)
     }
 }
 
@@ -71,6 +73,7 @@ fun SyncSaveCard(
     enabled: Boolean,
     onKeep: () -> Unit,
     modifier: Modifier = Modifier,
+    copying: Boolean = false,
 ) {
     val colors = ThorSmTheme.colors
     val unknown = stringResource(R.string.value_unknown)
@@ -85,7 +88,7 @@ fun SyncSaveCard(
         InfoRow(stringResource(R.string.sync_conflict_last_played), member.liveMtime?.let { formatDateTime(localTime(it)) } ?: unknown)
         InfoRow(stringResource(R.string.sync_conflict_size), member.liveBytes?.let { formatBytes(it) } ?: unknown)
         ThorButton(
-            stringResource(R.string.sync_conflict_keep),
+            stringResource(if (copying) R.string.sync_conflict_copying else R.string.sync_conflict_keep),
             onKeep,
             Modifier.fillMaxWidth().testTag(SyncConflictTags.keep(member.emulator)),
             kind = ButtonKind.Primary,
