@@ -21,6 +21,8 @@
     <string name="sync_never">Not synced yet</string>
     <string name="sync_needs_look_note">Both apps have new progress. Choose which save to keep.</string>
     <string name="sync_failed_reason">The last sync didn\'t finish: %1$s</string>
+    <string name="sync_needs_look_undone">You undid the last sync. Choose which save to keep.</string>
+    <string name="sync_failed_excluded">Some of this game\'s files are excluded from backups, so it can\'t sync.</string>
     <string name="sync_failed_no_reason">The last sync didn\'t finish. Both saves are unchanged.</string>
     <string name="sync_now">Sync now</string>
     <string name="sync_pause">Pause</string>

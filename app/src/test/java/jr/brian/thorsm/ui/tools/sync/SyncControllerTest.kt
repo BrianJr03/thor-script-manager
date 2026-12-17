@@ -211,6 +211,32 @@ class SyncControllerTest {
     }
 
     @Test
+    fun `an undone sync is a choice, held until a save is picked (A10)`() = withController { controller, source ->
+        source.conf += "SYNC_g1=\"bananative=$dk|asterwake=$dk\"\n"
+        source.state = SyncState.CONFLICT
+        source.reason = "undo"
+        controller.onIntent(SyncIntent.Refresh)
+        val row = controller.state.value.groups.single()
+        assertEquals(SyncRowStatus.NEEDS_LOOK, row.status)
+        assertEquals(SyncReason.UNDONE, row.knownReason)
+        assertNull(row.reason)
+        controller.onIntent(SyncIntent.OpenConflict("g1"))
+        assertEquals("g1", controller.state.value.conflict)
+    }
+
+    @Test
+    fun `excluded files fail in ThorSM's words (A15)`() = withController { controller, source ->
+        source.conf += "SYNC_g1=\"bananative=$dk|asterwake=$dk\"\n"
+        source.state = SyncState.ERROR
+        source.reason = "excluded files"
+        controller.onIntent(SyncIntent.Refresh)
+        val row = controller.state.value.groups.single()
+        assertEquals(SyncRowStatus.FAILED, row.status)
+        assertEquals(SyncReason.EXCLUDED_FILES, row.knownReason)
+        assertNull(row.reason)
+    }
+
+    @Test
     fun `a group SaveScript never synced shows Sync now`() = withController { controller, source ->
         source.conf += "SYNC_g1=\"bananative=$dk|asterwake=$dk\"\n"
         source.state = SyncState.ERROR

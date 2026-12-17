@@ -83,7 +83,7 @@ fun SyncGroupsCard(
         SyncUnlinkDialog(row, scriptName, onConfirm = { onIntent(SyncIntent.ConfirmUnlink) }, onCancel = { onIntent(SyncIntent.CancelUnlink) })
     }
     state.group(state.confirmUndo)?.let { row ->
-        SyncUndoDialog(row, onConfirm = { onIntent(SyncIntent.ConfirmUndo) }, onCancel = { onIntent(SyncIntent.CancelUndo) })
+        SyncUndoDialog(row, scriptName, onConfirm = { onIntent(SyncIntent.ConfirmUndo) }, onCancel = { onIntent(SyncIntent.CancelUndo) })
     }
 }
 
@@ -145,9 +145,12 @@ private fun ColumnScope.LinkedLine(state: SyncUiState) {
     }
 }
 
-/** Undo the last sync of [row]? Its target app gets the save it had before. Cancel has the first focus. */
+/**
+ * Undo the last sync of [row]? Its target app gets the save it had before, and [scriptName] holds the game until a save
+ * is picked (A10). Cancel has the first focus.
+ */
 @Composable
-fun SyncUndoDialog(row: SyncGroupRow, onConfirm: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+fun SyncUndoDialog(row: SyncGroupRow, scriptName: String, onConfirm: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
     val target = memberName(row, row.undo?.first)
     ThorDialog(
         title = stringResource(R.string.sync_undo_title),
@@ -157,7 +160,7 @@ fun SyncUndoDialog(row: SyncGroupRow, onConfirm: () -> Unit, onCancel: () -> Uni
         dismiss = DialogAction(stringResource(R.string.action_cancel), onCancel),
         focusDismiss = true,
     ) {
-        DialogText(stringResource(R.string.sync_undo_body, target, stringResource(R.string.app_name)))
+        DialogText(stringResource(R.string.sync_undo_body, target, scriptName))
     }
 }
 

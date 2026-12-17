@@ -116,13 +116,21 @@ private fun SyncRowNote(row: SyncGroupRow) {
     val announced = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     val body = ThorSmTheme.type.body
     when {
-        row.status == SyncRowStatus.NEEDS_LOOK -> Text(stringResource(R.string.sync_needs_look_note), announced, style = body, color = colors.warning)
-        row.status == SyncRowStatus.FAILED -> Text(
-            row.reason?.let { stringResource(R.string.sync_failed_reason, it) } ?: stringResource(R.string.sync_failed_no_reason),
-            announced, style = body, color = colors.danger,
+        row.status == SyncRowStatus.NEEDS_LOOK -> Text(
+            stringResource(if (row.knownReason == SyncReason.UNDONE) R.string.sync_needs_look_undone else R.string.sync_needs_look_note),
+            announced, style = body, color = colors.warning,
         )
+        row.status == SyncRowStatus.FAILED -> Text(failedText(row), announced, style = body, color = colors.danger)
         row.undone -> Text(stringResource(R.string.sync_undone, memberName(row, row.undo?.first)), announced, style = body, color = colors.success)
     }
+}
+
+/** Why the last sync failed: excluded files in ThorSM's words, SaveScript's reason, or that both saves are unchanged. */
+@Composable
+private fun failedText(row: SyncGroupRow): String = when {
+    row.knownReason == SyncReason.EXCLUDED_FILES -> stringResource(R.string.sync_failed_excluded)
+    row.reason != null -> stringResource(R.string.sync_failed_reason, row.reason)
+    else -> stringResource(R.string.sync_failed_no_reason)
 }
 
 /** "Last synced Dec 16 14:02, Banana Native to Asterwake", or not synced yet. */

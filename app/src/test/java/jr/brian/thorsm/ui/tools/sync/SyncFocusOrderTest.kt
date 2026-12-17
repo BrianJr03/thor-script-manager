@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.ui.focus.FocusOrderTestKit
@@ -67,6 +69,22 @@ class SyncFocusOrderTest {
         rule.waitForIdle()
         assertEquals(SyncTags.choose("g2"), kit.focused())
         assertTrue(SyncIntent.FocusDone in intents)
+    }
+
+    @Test
+    fun undoneRowAsksForAChoice() {
+        val row = PreviewSync.rows[1].copy(knownReason = SyncReason.UNDONE)
+        kit.setContent { SyncGroupRow(row, enabled = true, onIntent = {}) }
+        rule.onNodeWithText("You undid the last sync. Choose which save to keep.").assertExists()
+        rule.onNodeWithTag(SyncTags.choose(row.id)).assertExists()
+    }
+
+    @Test
+    fun excludedFilesRowExplainsWhy() {
+        val row = PreviewSync.failedRow.copy(reason = null, knownReason = SyncReason.EXCLUDED_FILES)
+        kit.setContent { SyncGroupRow(row, enabled = true, onIntent = {}) }
+        rule.onNodeWithText("Some of this game's files are excluded from backups, so it can't sync.").assertExists()
+        rule.onNodeWithTag(SyncTags.syncNow(row.id)).assertExists()
     }
 
     @Test

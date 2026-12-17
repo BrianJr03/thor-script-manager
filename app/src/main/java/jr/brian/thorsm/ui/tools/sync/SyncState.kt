@@ -35,7 +35,22 @@ data class SyncGroupRow(
     val retrySource: String? = null,
     /** Undo last sync ran since this sync; Undo stays hidden until a newer sync. */
     val undone: Boolean = false,
+    /** A reason SaveScript gives that ThorSM words itself ([reason] is then null). */
+    val knownReason: SyncReason? = null,
 )
+
+/** SaveScript's reasons the card explains in its own words. */
+enum class SyncReason(val word: String) {
+    /** `conflict undo` (A10): the last sync was undone and SaveScript holds the game until a save is picked. */
+    UNDONE("undo"),
+
+    /** `error excluded files` (A15): an EXCLUDE_ or GAMES_ cut inside the game's saves keeps it from syncing. */
+    EXCLUDED_FILES("excluded files");
+
+    companion object {
+        fun of(word: String?): SyncReason? = entries.firstOrNull { it.word == word }
+    }
+}
 
 /** One app's save of a game that both apps have, from the games list. */
 data class SyncSide(val emulator: WatchedEmulator, val mtime: Long, val bytes: Long)
@@ -178,7 +193,8 @@ fun syncRows(
         lastTarget = status?.last?.target,
         undo = status?.last?.undo,
         saves = status?.members.orEmpty(),
-        reason = status?.reason?.takeIf { it.isNotBlank() && it != NEVER_SYNCED },
+        reason = status?.reason?.takeIf { it.isNotBlank() && it != NEVER_SYNCED && SyncReason.of(it) == null },
+        knownReason = SyncReason.of(status?.reason),
         retrySource = status?.last?.source ?: newest ?: group.members.first().emulator,
         undone = status?.last?.preSnapshot?.let { it in undone } == true,
     )
