@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-17
+
 ### Added
 - Tools: a new Linked games card links a Switch 2 game across Banana Native and Asterwake, so its save follows you whichever app you play in. Pick the game (it can have a save in just one app), check which save is copied, and Link. When both apps have a save, they're shown side by side and neither is picked for you: you choose which one to keep. If it looks much smaller than the other app's save, ThorSM warns you and copies it only after you confirm. Linking also backs the game up in both apps and turns both on in Watched emulators. Each linked game shows whether it's in sync, waiting for an app to close, or needs a look. When both apps have new progress, or the save about to be copied looks smaller than the other app's, nothing is copied until you choose which save to keep. Undo last sync puts back the save the other app had before, for that game only, and Sync now tries a failed sync again. Pause or Unlink a game any time; unlinking never deletes a save (needs SaveScript 0.1.12 or newer).
 - Performance: the SaveScript timeline shows save syncs between Banana Native and Asterwake, a sync waiting for an app to close, and a sync held because both apps have new progress (needs SaveScript 0.1.11 or newer).
