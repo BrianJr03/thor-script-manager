@@ -163,7 +163,7 @@ internal fun BrowserRow(
 }
 
 /**
- * Imported, Pre-restore, Pre-move, Close, Interval and States, the ones that apply. A manual snapshot has no reason
+ * Imported, Pre-restore, Pre-move, Pre-sync, Close, Interval and States, the ones that apply. A manual snapshot has no reason
  * badge; an imported one shows Imported in its place (its reason was the other device's).
  */
 @Composable
@@ -173,6 +173,7 @@ fun SnapshotBadges(snapshot: Snapshot, modifier: Modifier = Modifier) {
         snapshot.imported -> R.string.snapshots_badge_imported to colors.accent
         snapshot.preRestore -> R.string.snapshots_badge_prerestore to colors.warning
         snapshot.preMove -> R.string.snapshots_badge_premove to colors.warning
+        snapshot.preSync -> R.string.snapshots_badge_presync to colors.warning
         snapshot.reason == SnapshotReason.CLOSE -> R.string.snapshots_badge_close to colors.textSecondary
         snapshot.reason == SnapshotReason.INTERVAL -> R.string.snapshots_badge_interval to colors.textSecondary
         else -> null

@@ -69,6 +69,18 @@ object SaveScriptCommands {
      */
     val APP_RESTORE = ScriptCommandSpec("APP_RESTORE", "apprestore request", emptyList(), CommandKind.RESTORE)
 
+    /**
+     * Writes savescript_sync.txt: every sync group's state, its two apps' saves and its last sync. Changes nothing. No
+     * launcher ships for it.
+     */
+    val SYNC_STATUS = ScriptCommandSpec("SYNC_STATUS", "sync status", emptyList(), CommandKind.LIST, outputFile = "savescript_sync.txt")
+
+    /**
+     * Copies a linked game's save from the app named in savescript_sync_request.txt (`GROUP`, `SRC`) into the other one,
+     * keeping the target's save in a pre-sync snapshot first. Answers in savescript_sync.txt. No launcher ships for it.
+     */
+    val SYNC = ScriptCommandSpec("SYNC", "sync request", emptyList(), CommandKind.RESTORE)
+
     /** [RESTORE] for [emulator]'s snapshot [snapshot]; null when either isn't a safe id (see [ScriptCommandSpec.withValues]). */
     fun restore(emulator: String, snapshot: String): ScriptCommandSpec? = RESTORE.withValues(listOf(emulator, snapshot))
     val AUTOSTART_ON = ScriptCommandSpec(
@@ -107,7 +119,7 @@ val SaveScriptProfile = ScriptProfile(
     userFiles = listOf(
         "savescript.conf", "savescript_status.txt", "savescript_report.txt", "savescript_list.txt", "savescript_games.txt",
         "savescript_move_request.txt", "savescript_move.txt", "savescript_export_request.txt", "savescript_import_request.txt",
-        "savescript_transfer.txt", "savescript_app_request.txt",
+        "savescript_transfer.txt", "savescript_app_request.txt", "savescript_sync_request.txt", "savescript_sync.txt",
     ),
     // `games` writes savescript_games.txt.tmp and renames it. The log lives in /data/local/tmp/savescript; listed in case a
     // version writes it next to its files.
@@ -115,7 +127,7 @@ val SaveScriptProfile = ScriptProfile(
     // restore) write savescript_progress.txt, each through a .tmp and a rename.
     writtenFiles = listOf(
         "savescript_games.txt.tmp", "savescript_log.txt", "savescript_move.txt.tmp", "savescript_transfer.txt.tmp",
-        "savescript_apps.txt.tmp", "savescript_progress.txt", "savescript_progress.txt.tmp",
+        "savescript_apps.txt.tmp", "savescript_progress.txt", "savescript_progress.txt.tmp", "savescript_sync.txt.tmp",
     ),
     status = StatusSpec("savescript_status.txt", StatusFormat.AYNRAMSCRIPT),
     // Settings with no card of their own; DEST (a path), the watcher's timing (SETTLE, OPEN_*, CLOSE_ADJ), AUTOSTART (the
@@ -198,6 +210,16 @@ val SaveScriptProfile = ScriptProfile(
             SaveScriptCommands.APP_RESTORE.id,
         ),
     ),
+    // Save sync (save-script #112, 0.1.11): `SYNC_<id>="bananative=<title id>|asterwake=<title id>"` links a Switch 2
+    // game across Banana Native and Asterwake; `sync status` and `sync request` answer in savescript_sync.txt.
+    sync = SyncSpec(
+        masterKey = "SYNC",
+        groupPrefix = "SYNC_",
+        family = listOf("bananative", "asterwake"),
+        statusCommandId = SaveScriptCommands.SYNC_STATUS.id,
+        requestCommandId = SaveScriptCommands.SYNC.id,
+        requestFile = "savescript_sync_request.txt",
+    ),
     reportFile = "savescript_report.txt",
     appsListFile = null,
     windowFile = null,
@@ -221,6 +243,6 @@ val SaveScriptProfile = ScriptProfile(
         SaveScriptCommands.LIST, SaveScriptCommands.GAMES, SaveScriptCommands.RESTORE, SaveScriptCommands.MOVE_PLAN,
         SaveScriptCommands.MOVE, SaveScriptCommands.EXPORT, SaveScriptCommands.IMPORT_PLAN, SaveScriptCommands.IMPORT,
         SaveScriptCommands.APP_LIST, SaveScriptCommands.APP_BACKUP, SaveScriptCommands.APP_RESTORE,
-        SaveScriptCommands.AUTOSTART_ON, SaveScriptCommands.AUTOSTART_OFF, SaveScriptCommands.UNINSTALL,
+        SaveScriptCommands.SYNC_STATUS, SaveScriptCommands.SYNC, SaveScriptCommands.AUTOSTART_ON, SaveScriptCommands.AUTOSTART_OFF, SaveScriptCommands.UNINSTALL,
     ),
 )

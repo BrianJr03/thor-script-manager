@@ -43,6 +43,15 @@ enum class TimelineKind {
     /** `move <src> <key> -> <dst> <dc> files= ...`: a save copied to another emulator. */
     MOVE,
 
+    /** `sync <id> <key> <src> -> <dst> pre= files=`: a save sync group copied one app's save into the other. */
+    SYNC,
+
+    /** `skip sync <id> <dst> open`: a sync waits for its target app to close. */
+    SYNC_WAITING,
+
+    /** `warn sync <id> <key> conflict`: both apps of a sync group have new progress, so nothing was copied. */
+    SYNC_CONFLICT,
+
     /** `export <emu> <snapshot> file= bytes=` */
     EXPORT,
 
@@ -70,7 +79,10 @@ data class TimelineEvent(
     val files: Int? = null,
     /** Why a backup ran ([BackupReason]). */
     val reason: String? = null,
-    /** The snapshot id of a backup, or the backup id of an app backup, as the snapshot list has it. */
+    /**
+     * The snapshot id of a backup, or the backup id of an app backup, as the snapshot list has it. For a sync, the
+     * target's -presync snapshot; for a sync conflict, the group id.
+     */
     val id: String? = null,
 )
 
@@ -81,6 +93,7 @@ object BackupReason {
     const val INTERVAL = "interval"
     const val PRE_RESTORE = "prerestore"
     const val PRE_MOVE = "premove"
+    const val PRE_SYNC = "presync"
 }
 
 data class SaveScriptLog(val events: List<TimelineEvent>) {
@@ -123,18 +136,24 @@ class SaveScriptLogParser(private val now: LocalDateTime = LocalDateTime.now()) 
             APP_BACKUP -> keyValues(after).let { f ->
                 TimelineEvent(time, TimelineKind.APP_BACKUP, subject, bytes = f[BYTES]?.toLongOrNull(), id = f[ID]).takeIf { f.containsKey(ID) }
             }
-            SKIP -> TimelineEvent(time, TimelineKind.SKIPPED, subject, after)
+            SKIP -> SYNC_WAITING_LINE.matchEntire(rest)?.let { TimelineEvent(time, TimelineKind.SYNC_WAITING, it.groupValues[1]) }
+                ?: TimelineEvent(time, TimelineKind.SKIPPED, subject, after)
             MISSING -> TimelineEvent(time, TimelineKind.MISSING, subject, after)
             UNSTABLE -> TimelineEvent(time, TimelineKind.UNSTABLE, subject)
             RESTORE -> TimelineEvent(time, TimelineKind.RESTORE, subject).takeIf { keyValues(after).containsKey(SNAP) }
             // Only the summary line; apprestore also logs its steps (leftovers removed, APKs installed).
             APP_RESTORE -> TimelineEvent(time, TimelineKind.APP_RESTORE, subject).takeIf { after.startsWith("$ID=") }
             MOVE -> MOVE_LINE.matchEntire(rest)?.let { TimelineEvent(time, TimelineKind.MOVE, it.groupValues[1], it.groupValues[2], files = keyValues(rest)[FILES]?.toIntOrNull()) }
+            SYNC -> SYNC_LINE.matchEntire(rest)?.let {
+                val f = keyValues(rest)
+                TimelineEvent(time, TimelineKind.SYNC, it.groupValues[1], it.groupValues[2], files = f[FILES]?.toIntOrNull(), id = f[PRE])
+            }
             EXPORT -> keyValues(after).let { f ->
                 TimelineEvent(time, TimelineKind.EXPORT, subject, bytes = f[BYTES]?.toLongOrNull()).takeIf { f.containsKey(BYTES) }
             }
             IMPORT -> IMPORT_LINE.matchEntire(rest)?.let { TimelineEvent(time, TimelineKind.IMPORT, it.groupValues[1], it.groupValues[2]) }
-            WARN -> TimelineEvent(time, TimelineKind.WARNING, detail = rest)
+            WARN -> SYNC_CONFLICT_LINE.matchEntire(rest)?.let { TimelineEvent(time, TimelineKind.SYNC_CONFLICT, detail = it.groupValues[2], id = it.groupValues[1]) }
+                ?: TimelineEvent(time, TimelineKind.WARNING, detail = rest)
             ERROR -> TimelineEvent(time, TimelineKind.ERROR, detail = rest)
             else -> null
         }
@@ -154,6 +173,7 @@ class SaveScriptLogParser(private val now: LocalDateTime = LocalDateTime.now()) 
         const val RESTORE = "restore"
         const val APP_RESTORE = "apprestore"
         const val MOVE = "move"
+        const val SYNC = "sync"
         const val EXPORT = "export"
         const val IMPORT = "import"
         const val WARN = "warn"
@@ -164,12 +184,21 @@ class SaveScriptLogParser(private val now: LocalDateTime = LocalDateTime.now()) 
         const val BYTES = "bytes"
         const val FILES = "files"
         const val REASON = "reason"
+        const val PRE = "pre"
 
         /** `<src> <key> -> <dst> <dc> files=...`; a PC game's key can have spaces. */
         val MOVE_LINE = Regex("""^(\S+) .+? -> (\S+) .*$""")
 
         /** `<emu> <snapshot> -> <target> <new id> ...` */
         val IMPORT_LINE = Regex("""^(\S+) \S+ -> (\S+)(?: .*)?$""")
+        /** `<id> <key> <src> -> <dst> pre=... files=...` */
+        val SYNC_LINE = Regex("""^\S+ \S+ (\S+) -> (\S+)(?: .*)?$""")
+
+        /** `sync <id> <dst> open`, after `skip`. */
+        val SYNC_WAITING_LINE = Regex("""^sync \S+ (\S+) open$""")
+
+        /** `sync <id> <key> conflict`, after `warn`. */
+        val SYNC_CONFLICT_LINE = Regex("""^sync (\S+) (\S+) conflict$""")
         val KEY_VALUE = Regex("""(\w+)=(\S*)""")
 
         fun keyValues(text: String): Map<String, String> =

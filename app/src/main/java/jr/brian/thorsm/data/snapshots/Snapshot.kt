@@ -19,6 +19,9 @@ enum class SnapshotReason(val word: String) {
     /** The safety snapshot a copy (move) of another app's save takes of the target app first. */
     PREMOVE("premove"),
 
+    /** The safety snapshot a save sync takes of the target app before copying the other app's save in. */
+    PRESYNC("presync"),
+
     /** Brought in from another device's export; the original reason stays with the other device. */
     IMPORTED("imported");
 
@@ -61,6 +64,10 @@ data class Snapshot(
     val preMove: Boolean
         get() = reason == SnapshotReason.PREMOVE || (reason == null && id.endsWith(PREMOVE_SUFFIX))
 
+    /** The safety snapshot of a save sync into this app: by its header, or by its id when the header couldn't be read. */
+    val preSync: Boolean
+        get() = reason == SnapshotReason.PRESYNC || (reason == null && id.endsWith(PRESYNC_SUFFIX))
+
     /** Brought in from another device's export: by its header, or by its id (`-imported`, `-imported2`...) without one. */
     val imported: Boolean get() = reason == SnapshotReason.IMPORTED || (reason == null && isImportedId(id))
 
@@ -70,6 +77,9 @@ data class Snapshot(
 
         /** SaveScript ends a pre-move snapshot's id with this. */
         const val PREMOVE_SUFFIX = "-premove"
+
+        /** SaveScript ends a pre-sync snapshot's id with this. */
+        const val PRESYNC_SUFFIX = "-presync"
     }
 }
 

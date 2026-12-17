@@ -68,6 +68,11 @@ import jr.brian.thorsm.ui.snapshots.SnapshotsUiState
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
+import jr.brian.thorsm.ui.tools.sync.SyncConflictHost
+import jr.brian.thorsm.ui.tools.sync.SyncGroupEditorPane
+import jr.brian.thorsm.ui.tools.sync.SyncGroupsCard
+import jr.brian.thorsm.ui.tools.sync.SyncIntent
+import jr.brian.thorsm.ui.tools.sync.SyncUiState
 import jr.brian.thorsm.ui.top.SectionPane
 import java.io.File
 import kotlinx.coroutines.launch
@@ -86,6 +91,8 @@ fun ToolsScreen(
     onSnapshotsIntent: (SnapshotsIntent) -> Unit = {},
     appBackups: AppBackupsUiState = AppBackupsUiState(),
     onAppBackupsIntent: (AppBackupsIntent) -> Unit = {},
+    sync: SyncUiState = SyncUiState(),
+    onSyncIntent: (SyncIntent) -> Unit = {},
 ) {
     val context = LocalContext.current
     val report = state.report
@@ -99,6 +106,7 @@ fun ToolsScreen(
     val emulatorsButton = remember { FocusRequester() }
     val snapshotsButton = remember { FocusRequester() }
     val appBackupsButton = remember { FocusRequester() }
+    val syncButton = remember { FocusRequester() }
     var returnFocus by remember { mutableStateOf<FocusRequester?>(null) }
     when {
         state.local.showReport && report != null -> {
@@ -125,6 +133,13 @@ fun ToolsScreen(
             returnFocus = appBackupsButton
             AppBackupsPane(appBackups, state.snapshot.profile.name, onAppBackupsIntent, onLeaveLeft, modifier)
         }
+        sync.group(sync.conflict) != null -> {
+            // The Linked games card puts focus back itself (SyncUiState.focus): on the row, not always Link a game.
+            SyncConflictHost(requireNotNull(sync.group(sync.conflict)), sync.busy, sync.picking, onSyncIntent, onLeaveLeft, modifier)
+        }
+        sync.editor != null -> {
+            SyncGroupEditorPane(sync.editor, sync.apps, onSyncIntent, onLeaveLeft, modifier)
+        }
         apps != null -> {
             returnFocus = appsButton
             AppsPickerPane(apps, onIntent, onLeaveLeft, modifier)
@@ -136,8 +151,8 @@ fun ToolsScreen(
         else -> {
             ToolsHome(
                 state, control, onIntent, onControl, onLeaveLeft,
-                ToolsButtons(reportButton, appsButton, emulatorsButton, snapshotsButton, appBackupsButton), modifier, snapshots, onSnapshotsIntent,
-                appBackups, onAppBackupsIntent,
+                ToolsButtons(reportButton, appsButton, emulatorsButton, snapshotsButton, appBackupsButton, syncButton), modifier, snapshots,
+                onSnapshotsIntent, appBackups, onAppBackupsIntent, sync, onSyncIntent,
             )
             returnFocus?.let { target ->
                 LaunchedEffect(target) {
@@ -163,6 +178,8 @@ private fun ToolsHome(
     onSnapshotsIntent: (SnapshotsIntent) -> Unit = {},
     appBackups: AppBackupsUiState = AppBackupsUiState(),
     onAppBackupsIntent: (AppBackupsIntent) -> Unit = {},
+    sync: SyncUiState = SyncUiState(),
+    onSyncIntent: (SyncIntent) -> Unit = {},
 ) {
     val colors = ThorSmTheme.colors
     val folder = state.folder
@@ -199,6 +216,13 @@ private fun ToolsHome(
                 onGamesIntent = onIntent,
                 modifier = Modifier.tourTarget(TourSpot.TOOLS),
             )
+        }
+        if (sync.available && capabilities.syncGroups) {
+            SyncGroupsCard(
+                sync, state.snapshot.profile.name, state.snapshot.profile.config?.file.orEmpty(), enabled = folder != null && !busy,
+                onIntent = onSyncIntent, linkButton = buttons.sync, modifier = Modifier.tourTarget(TourSpot.TOOLS),
+            )
+            LaunchedEffect(folder) { onSyncIntent(SyncIntent.Refresh) }
         }
         if (snapshots.available) {
             SnapshotsCard(
@@ -238,6 +262,7 @@ private class ToolsButtons(
     val emulators: FocusRequester,
     val snapshots: FocusRequester,
     val appBackups: FocusRequester,
+    val sync: FocusRequester,
 )
 
 @Composable

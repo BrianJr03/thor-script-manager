@@ -27,9 +27,14 @@ data class ProfileCapabilities(
     val uninstall: Boolean,
     /** Backing up a whole app: an app backups spec with its list and backup commands, next to the snapshots. */
     val appBackups: Boolean = false,
+    /**
+     * The Sync groups card: a sync spec with its status and request commands, a request file ThorSM may write, and the
+     * watch list and games lines a link adds to. Whether a version knows it is read from its settings (SyncConf).
+     */
+    val syncGroups: Boolean = false,
 ) {
     /** Tools has something to show. */
-    val tools: Boolean get() = watchedApps || watchedEmulators || report || snapshots || appBackups
+    val tools: Boolean get() = watchedApps || watchedEmulators || report || snapshots || appBackups || syncGroups
 
     /** Performance has something to show: the log's sessions, or the script's live use. */
     val performance: Boolean get() = performanceLog || processStats
@@ -49,4 +54,6 @@ val ScriptProfile.capabilities: ProfileCapabilities
         uninstall = command(AynRamScriptCommands.UNINSTALL.id) != null,
         appBackups = config != null && snapshots != null && progress != null &&
             appBackups?.let { appListCommand(it) != null && appBackupCommand(it) != null } == true,
+        syncGroups = config != null && watchList != null && games?.let { gamesCommand(it) } != null &&
+            sync?.let { syncStatusCommand(it) != null && syncRequestCommand(it) != null && it.requestFile in userFiles } == true,
     )

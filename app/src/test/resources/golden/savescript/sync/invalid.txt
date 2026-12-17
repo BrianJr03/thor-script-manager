@@ -1,0 +1,9 @@
+SYNC	1797442330	0.1.11	status
+GROUP	g3	invalid	asterwake not in ENABLED
+MEMBER	g3	bananative	0100ABCD12345000	1	-	-	0
+MEMBER	g3	asterwake	0100ABCD12345000	0	-	-	0
+LAST	g3	-	-	-	-
+GROUP	g4	error	restore failed
+MEMBER	g4	bananative	01006F8002326000	1	1797441000	524288	1
+MEMBER	g4	asterwake	01006F8002326000	1	1797300000	524288	0
+LAST	g4	-	-	-	-

@@ -72,6 +72,7 @@ import jr.brian.thorsm.ui.theme.ThorSmTheme
 import jr.brian.thorsm.ui.tools.LocalDetailsOnBottomScreen
 import jr.brian.thorsm.ui.tools.ToolsScreen
 import jr.brian.thorsm.ui.tools.ToolsViewModel
+import jr.brian.thorsm.ui.tools.sync.SyncViewModel
 import jr.brian.thorsm.ui.uninstall.UninstallScreen
 import jr.brian.thorsm.ui.update.AppUpdateViewModel
 
@@ -426,10 +427,13 @@ private fun SectionsHost(
                 val snapshotsState by snapshots.state.collectAsStateWithLifecycle()
                 val appBackups = profileViewModel<AppBackupsViewModel, AppBackupsViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
                 val appBackupsState by appBackups.state.collectAsStateWithLifecycle()
+                val sync = profileViewModel<SyncViewModel, SyncViewModel.Factory>(profileId) { factory, id -> factory.create(id) }
+                val syncState by sync.state.collectAsStateWithLifecycle()
                 ToolsScreen(
                     state, controlState, vm::onIntent, control::onIntent, vm::reportFile, onLeaveLeft,
                     snapshots = snapshotsState, onSnapshotsIntent = snapshots::onIntent,
                     appBackups = appBackupsState, onAppBackupsIntent = appBackups::onIntent,
+                    sync = syncState, onSyncIntent = sync::onIntent,
                 )
             }
             TopSection.UNINSTALL -> {

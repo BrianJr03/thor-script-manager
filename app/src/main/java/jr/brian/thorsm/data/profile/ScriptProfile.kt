@@ -78,6 +78,8 @@ data class ScriptProfile(
     val deviceReportUrl: String? = null,
     /** How the script updates a version folder in place from its own menu; null when it can't. */
     val selfUpdate: SelfUpdateSpec? = null,
+    /** Linking a game across apps so its save stays the same (SaveScript's `SYNC_` lines); null when the script can't. */
+    val sync: SyncSpec? = null,
 ) {
     /**
      * The variant an asset name stands for, matched the way ThorSM always has: the name must end with the text after
@@ -151,6 +153,13 @@ data class ScriptProfile(
 
     /** [spec]'s app restore command, when this profile has it as a restore command (in the background too). */
     fun appRestoreCommand(spec: AppBackupsSpec): ScriptCommandSpec? = command(spec.restoreCommandId)?.takeIf { it.kind == CommandKind.RESTORE }
+
+    /** [spec]'s status command, when this profile has it as a list command with an output file. */
+    fun syncStatusCommand(spec: SyncSpec): ScriptCommandSpec? =
+        command(spec.statusCommandId)?.takeIf { it.kind == CommandKind.LIST && it.outputFile != null }
+
+    /** [spec]'s request command, when this profile has it as a restore command (it copies a save like one). */
+    fun syncRequestCommand(spec: SyncSpec): ScriptCommandSpec? = command(spec.requestCommandId)?.takeIf { it.kind == CommandKind.RESTORE }
 
     /** The toggle command that turns its setting [on] or off. */
     fun toggleCommand(on: Boolean): ScriptCommandSpec? =

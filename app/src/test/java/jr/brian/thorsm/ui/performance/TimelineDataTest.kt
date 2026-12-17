@@ -124,4 +124,20 @@ class TimelineDataTest {
             names,
         )
     }
+
+    @Test
+    fun `a sync is marked like a copy and names both apps`() {
+        val events = listOf(
+            TimelineEvent(day1, TimelineKind.SYNC, "bananative", "asterwake", files = 3, id = "s-presync"),
+            TimelineEvent(day1, TimelineKind.SYNC_WAITING, "eden"),
+            TimelineEvent(day1, TimelineKind.SYNC_CONFLICT, detail = "0100ABCD12345000", id = "g1"),
+        )
+
+        assertTrue(isRestore(TimelineKind.SYNC))
+        assertFalse(isRestore(TimelineKind.SYNC_CONFLICT))
+        assertFalse(isRestore(TimelineKind.SYNC_WAITING))
+        assertEquals(setOf("bananative", "asterwake", "eden"), timelineIds(events))
+        // A sync's id is the target's safety snapshot, never charted as the source's.
+        assertEquals(emptyList<ChartPoint>(), snapshotSizeSeries(events, setOf(BackupKey("bananative", "s-presync"))))
+    }
 }
