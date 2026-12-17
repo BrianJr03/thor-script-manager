@@ -9,6 +9,7 @@
     <string name="sync_needs_update">Update %1$s to link games across apps.</string>
     <string name="sync_apps_missing">Install %1$s to link a game.</string>
     <string name="sync_master_off">Sync is turned off in %1$s, so linked games won\'t sync until it\'s on.</string>
+    <string name="sync_notifications_off">Notifications are off for ThorSM, so %1$s\'s sync messages won\'t pop up. Turn them on to see when a game syncs or needs a look.</string>
     <string name="sync_watcher_off">%1$s isn\'t running. Linked games sync once it starts.</string>
     <string name="sync_status_in_sync">In sync</string>
     <string name="sync_status_syncing">Syncing</string>
