@@ -63,9 +63,9 @@ content pane. The rail only shows the sections the active script can use.
 | Active | The active script's controls (AynRamScript: Start, Stop, Autostart on/off; SaveScript: Start, Stop, Back up, Autostart on/off), then the active version, the one that ran last, running state, process and autostart. For AynRamScript also the watched apps (Choose apps), the mode (plus/basic) and a live memory strip; for SaveScript the watched emulators (Choose emulators, and each one's games), Snapshots (browse, restore, export and import) and App backups (back up a whole app). |
 | Browse | Every script ThorSM supports (AynRamScript, SaveScript): what it does, its repo, the latest release, what's installed, whether an update is out and whether it runs. A opens its page: installed version folders and the GitHub releases with date and notes. A on a release shows its full notes (they scroll with touch or the right stick) and installs it with the package you pick. Install a release and package, start a version, delete a folder, or Make active. Opening a page doesn't switch scripts. |
 | Code | Any installed version's scripts, a line at a time: the launcher, the control script, the files the running copy is made from, and the settings example. The bottom screen explains the line you're on: what it does, what it touches in the system, and what the function around it is for. L2/R2 jump 20 lines. |
-| Performance | For AynRamScript, its log split into sessions. Charts over time for free memory, file cache, memory pressure and free memory outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. For every script, its own CPU and memory, live, over the last 5 minutes (a SaveScript backup shows as a spike). Read with root only while Performance is on screen. For SaveScript, a timeline of its log (backups, skips, missing saves, restores, copies, warnings and errors, newest first, one card per day) under a chart of each snapshot's size with restores marked, and the space its backups take: the total and a bar per emulator with its snapshot count, largest first. |
+| Performance | For AynRamScript, its log split into sessions. Charts over time for free memory, file cache, memory pressure and free memory outside Movable, with markers for drops (rule and MB freed), plus passes and blocks given back. A per-session summary and the watched-app sessions. For every script, its own CPU and memory, live, over the last 5 minutes (a SaveScript backup shows as a spike). Read with root only while Performance is on screen. For SaveScript, a timeline of its log (backups, skips, missing saves, restores, copies, syncs, warnings and errors, newest first, one card per day) under a chart of each snapshot's size with restores and syncs marked, and the space its backups take: the total and a bar per emulator with its snapshot count, largest first. |
 | Settings | Package to install by default (for scripts with packages), Start mode (Plus or Basic, for scripts with modes), Start without the menu and Notification (AynRamScript 8.8 or later), PC save backups (size limit per game and Steam Cloud games, SaveScript versions that have them), App backups to keep (SaveScript 0.1.8 or newer, `APP_KEEP` in savescript.conf), `More <script> settings` (the script's other settings with no card of their own, for versions whose settings file has them: SaveScript's save states, snapshots to keep, daily snapshots, interval and Azahar's whole SD card; AynRamScript's Plus RAM zone and RAM restore), live memory refresh rate, second display on/off, new release notifications for the active script, root and storage status, install folder, app updates, Replay tour. |
-| Tools | The watched-apps picker (AynRamScript), the watched-emulators and games pickers, Snapshots and App backups (SaveScript) and Report: runs the script's report, shows it, Share, and for AynRamScript, Send device report (opens the script's Device report issue on GitHub, filled in; the full report is also copied for you to paste if needed). |
+| Tools | The watched-apps picker (AynRamScript), the watched-emulators and games pickers, Snapshots, App backups and Linked games (SaveScript; Linked games needs 0.1.11 or newer) and Report: runs the script's report, shows it, Share, and for AynRamScript, Send device report (opens the script's Device report issue on GitHub, filled in; the full report is also copied for you to paste if needed). |
 | Uninstall | What uninstalling the active script does, and the button for it (after a confirmation). Version folders stay. |
 
 **Bottom screen** (the first non-zero display): a compact control panel for the active script, with its running
@@ -323,7 +323,7 @@ how long they're kept, and restore. Commands:
   folders stay.
 - **Snapshots** (Browse snapshots, in Active or Tools) restores a backup: pick an emulator, then one of its
   snapshots, newest first, with its date, size, files, the emulator's version, the games it holds and badges
-  (Pre-restore, Pre-move, Close, Interval, States, Imported). ThorSM has SaveScript write `savescript_list.txt` with `list` (root) and
+  (Pre-restore, Pre-move, Pre-sync, Close, Interval, States, Imported). ThorSM has SaveScript write `savescript_list.txt` with `list` (root) and
   reads each snapshot's `.meta` header as data. Restore asks first (focus starts on Cancel), then runs
   `restore <emu> <id>`: SaveScript checks the snapshot, closes the emulator, keeps your current files in a
   pre-restore snapshot and copies the snapshot back. With a SaveScript version newer than 0.1.7, a restore, a copy, an
@@ -360,6 +360,18 @@ how long they're kept, and restore. Commands:
   reading `savescript_app_request.txt`) while ThorSM follows `savescript_progress.txt`: phase, amount and time
   left, on the shared progress card. It can't be stopped once started. On the Thor the bottom screen shows the
   focused app's size per part.
+- **Linked games** (in Tools; SaveScript 0.1.11 or newer, found by `SYNC` or `SYNC_` lines in the version's
+  `savescript.conf` or `savescript.conf.example`) keeps one Switch 2 game's save the same in Banana Native and
+  Asterwake. After you close either app, SaveScript copies that game's save into the other one, after keeping the
+  save it replaces in a Pre-sync snapshot. If the other app is open, it waits until it closes. Link a game lists
+  the games with a save in either app and shows which save goes where; Link writes a
+  `SYNC_<id>="bananative=<title id>|asterwake=<title id>"` line, adds the title id to both apps' `GAMES_` lines,
+  turns both on in `ENABLED=` and runs `sync request` (reading `savescript_sync_request.txt`) for the first copy.
+  Each row reads `savescript_sync.txt` (`sync status`) and shows In sync, Syncing, Waiting for app to close, Needs
+  a look, Failed (with why, and Sync now) or Paused. When both apps have new progress nothing is copied: Choose
+  save shows each side's last played time and size, and the save you keep goes into the other app. Undo last sync
+  gives the other app back that game's save from before the last sync. Pause comments the line out and Unlink
+  removes it; neither touches a save. SaveScript posts a notification while it syncs (`SYNC_NOTIFY`).
 
 Its settings live in `savescript.conf` in the version folder; without one, the values in `savescript.conf.example`
 apply. The first save in Watched emulators creates `savescript.conf` as a copy of the example, comments and all, with

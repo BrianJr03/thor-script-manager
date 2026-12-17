@@ -9,7 +9,7 @@
     <string name="sync_conflict_not_installed">Not installed</string>
     <string name="sync_conflict_no_save">No save yet</string>
     <string name="sync_conflict_keep">Keep this save</string>
-    <!-- Undo last sync: the confirm text (restoring the -presync snapshot leaves SaveScript's sync ledger as it was). -->
+    <!-- Undo last sync: the confirm text (SaveScript puts back only that game from the pre-sync snapshot and leaves its sync ledger as it was). -->
     <string name="sync_undo_title">Undo the last sync?</string>
     <string name="sync_undo_body">%1$s gets back the save it had before the sync. Next time either app closes, %2$s will ask which save to keep.</string>
 </resources>
