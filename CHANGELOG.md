@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- A new app icon: the Thor's two screens, a script prompt on top and a meter below. It also works as a themed icon on Android 13.
+
 ## [1.13.0] - 2026-12-17
 
 ### Added
