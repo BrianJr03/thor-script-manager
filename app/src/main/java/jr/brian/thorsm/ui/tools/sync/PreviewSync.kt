@@ -39,6 +39,16 @@ internal object PreviewSync {
         "g5", "0100152000022000", "Mario Kart 8 Deluxe", apps, SyncRowStatus.FAILED, paused = false,
         reason = "not enough free space", retrySource = "bananative",
     )
+    /** The Mario Kart World incident: Asterwake's fresh 1.4 MB save held next to Banana Native's full 10 MB one. */
+    val shrinkRow = SyncGroupRow(
+        "g6", "0400C3F00006E000", "Mario Kart World", apps, SyncRowStatus.NEEDS_LOOK, paused = false, NOW - 120 * HOUR, "bananative", "asterwake",
+        saves = listOf(
+            SyncMember("bananative", "0400C3F00006E000", installed = true, NOW - 120 * HOUR, 10 * MB, changedSinceSync = false),
+            SyncMember("asterwake", "0400C3F00006E000", installed = true, NOW - HOUR, MB + 2 * MB / 5, changedSinceSync = true),
+        ),
+        knownReason = SyncReason.SHRINK,
+        smallerApp = "asterwake",
+    )
     val withMessage = state.copy(groups = rows.take(1) + failedRow, message = UiText.Res(R.string.sync_needs_root), linked = "g1")
     val empty = state.copy(groups = emptyList())
     val tooOld = empty.copy(supported = false)
@@ -51,8 +61,16 @@ internal object PreviewSync {
         listOf(SyncSide(banana, NOW - 30 * HOUR, 2 * MB), SyncSide(asterwake, NOW - 3 * HOUR, 2 * MB)),
     )
 
+    private val mkwBoth = SyncCandidate(
+        "0400C3F00006E000", "Mario Kart World", apps,
+        listOf(SyncSide(banana, NOW - 120 * HOUR, 10 * MB), SyncSide(asterwake, NOW - HOUR, MB + 2 * MB / 5)),
+    )
+
     val editorGames = SyncEditor(loading = false, candidates = listOf(dk, mkw))
-    val editorReviewOneSide = editorGames.copy(step = SyncStep.REVIEW, chosen = mkw.key)
+    val editorReviewOneSide = editorGames.copy(step = SyncStep.REVIEW, chosen = mkw.key, source = banana.id)
     val editorReviewBoth = editorGames.copy(step = SyncStep.REVIEW, chosen = dk.key)
+    val editorReviewPicked = editorReviewBoth.copy(source = banana.id)
+    val editorReviewShrink = SyncEditor(loading = false, candidates = listOf(mkwBoth), step = SyncStep.REVIEW, chosen = mkwBoth.key, source = asterwake.id)
+    val editorReviewShrinkConfirmed = editorReviewShrink.copy(shrinkConfirmed = true)
     val editorEmpty = SyncEditor(loading = false)
 }

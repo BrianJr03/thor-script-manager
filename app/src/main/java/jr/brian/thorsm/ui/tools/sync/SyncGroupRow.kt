@@ -116,13 +116,18 @@ private fun SyncRowNote(row: SyncGroupRow) {
     val announced = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     val body = ThorSmTheme.type.body
     when {
-        row.status == SyncRowStatus.NEEDS_LOOK -> Text(
-            stringResource(if (row.knownReason == SyncReason.UNDONE) R.string.sync_needs_look_undone else R.string.sync_needs_look_note),
-            announced, style = body, color = colors.warning,
-        )
+        row.status == SyncRowStatus.NEEDS_LOOK -> Text(needsLookText(row), announced, style = body, color = colors.warning)
         row.status == SyncRowStatus.FAILED -> Text(failedText(row), announced, style = body, color = colors.danger)
         row.undone -> Text(stringResource(R.string.sync_undone, memberName(row, row.undo?.first)), announced, style = body, color = colors.success)
     }
+}
+
+/** Why the game waits for a choice: the last sync was undone, a save looked smaller (A17), or both have new progress. */
+@Composable
+private fun needsLookText(row: SyncGroupRow): String = when (row.knownReason) {
+    SyncReason.UNDONE -> stringResource(R.string.sync_needs_look_undone)
+    SyncReason.SHRINK -> stringResource(R.string.sync_needs_look_shrink, memberName(row, row.smallerApp))
+    else -> stringResource(R.string.sync_needs_look_note)
 }
 
 /** Why the last sync failed: excluded files in ThorSM's words, SaveScript's reason, or that both saves are unchanged. */
@@ -238,6 +243,12 @@ private fun SyncGroupRowPreview() {
 @Composable
 private fun SyncGroupRowFailedPreview() {
     PreviewSurface { SyncGroupRow(PreviewSync.failedRow, enabled = true, onIntent = {}) }
+}
+
+@ThemePreviews
+@Composable
+private fun SyncGroupRowShrinkPreview() {
+    PreviewSurface { SyncGroupRow(PreviewSync.shrinkRow, enabled = true, onIntent = {}) }
 }
 
 @ThemePreviews

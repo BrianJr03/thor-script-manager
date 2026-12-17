@@ -80,6 +80,15 @@ class SaveScriptSyncGoldenTest {
         assertNull(SyncRequest.undo("G1").requestText())
     }
 
+    @Test
+    fun `FORCE 1 follows SRC only when the user confirmed a smaller save (A17, A18)`() {
+        assertEquals("GROUP\tg1\nSRC\tasterwake\nFORCE\t1\n", SyncRequest("g1", "asterwake", force = true).requestText())
+        assertEquals("GROUP\tg1\nSRC\tasterwake\n", SyncRequest("g1", "asterwake", force = false).requestText())
+        assertNull(SyncRequest("G1", "asterwake", force = true).requestText())
+        // Undo never checks the shrink hold, so it never sends FORCE.
+        assertEquals("GROUP\tg1\nUNDO\t1\n", SyncRequest("g1", null, undo = true, force = true).requestText())
+    }
+
     private fun parse(name: String): SyncResult = requireNotNull(SyncResultParser.parse(File("$INPUT/$name.txt").readText())) { name }
 
     private fun describe(result: SyncResult): String = buildString {

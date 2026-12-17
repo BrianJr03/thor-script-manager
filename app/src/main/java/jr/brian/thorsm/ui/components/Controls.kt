@@ -197,10 +197,15 @@ fun InfoCard(modifier: Modifier = Modifier, focusable: Boolean = true, content: 
 /**
  * A card that holds controls (buttons, chips). The card itself never takes focus; the D-pad goes straight to the
  * controls inside, which show their own focus. Coming down into it lands on the first control, not on whichever one
- * happens to sit nearest; coming up from below keeps the nearest one (the bottom row).
+ * happens to sit nearest; coming up from below keeps the nearest one (the bottom row). [borderColor] marks a picked
+ * card (accent) or one to be careful with (warning).
  */
 @Composable
-fun ControlsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun ControlsCard(
+    modifier: Modifier = Modifier,
+    borderColor: Color = ThorSmTheme.colors.border,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val shape = ThorSmTheme.shapes.card
     val group = remember { FocusRequester() }
     Column(
@@ -217,7 +222,7 @@ fun ControlsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope
             .focusGroup()
             .clip(shape)
             .background(ThorSmTheme.colors.surface)
-            .border(ThorSmTheme.spacing.border, ThorSmTheme.colors.border, shape)
+            .border(ThorSmTheme.spacing.border, borderColor, shape)
             .padding(ThorSmTheme.spacing.lg),
         verticalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.sm),
         content = content,

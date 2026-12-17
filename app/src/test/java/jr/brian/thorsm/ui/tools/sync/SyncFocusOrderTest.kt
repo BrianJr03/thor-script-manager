@@ -62,6 +62,28 @@ class SyncFocusOrderTest {
     }
 
     @Test
+    fun reviewWithTwoSavesStartsOnTheFirstSaveThenMovesOnAfterAPick() {
+        var editor by mutableStateOf(PreviewSync.editorReviewBoth)
+        kit.setContent { SyncGroupEditorPane(editor, PreviewSync.apps, onIntent = {}, onLeaveLeft = {}) }
+        assertEquals(SyncTags.useSave(PreviewSync.banana.id), kit.focused())
+
+        // A smaller-looking pick goes to Copy it anyway, the confirm to Link.
+        editor = PreviewSync.editorReviewShrink
+        rule.waitForIdle()
+        assertEquals(SyncTags.SHRINK_CONFIRM, kit.focused())
+        editor = PreviewSync.editorReviewShrinkConfirmed
+        rule.waitForIdle()
+        assertEquals(SyncTags.EDITOR_LINK, kit.focused())
+    }
+
+    @Test
+    fun shrinkRowNamesTheSmallerSave() {
+        kit.setContent { SyncGroupRow(PreviewSync.shrinkRow, enabled = true, onIntent = {}) }
+        rule.onNodeWithText("Asterwake's save looks smaller than the other app's, so nothing was copied. Choose which save to keep.").assertExists()
+        rule.onNodeWithTag(SyncTags.choose(PreviewSync.shrinkRow.id)).assertExists()
+    }
+
+    @Test
     fun cardFocusesTheRowsFirstButtonThenReportsDone() {
         val intents = mutableListOf<SyncIntent>()
         val state = PreviewSync.state.copy(focus = SyncFocus.Row("g2"))

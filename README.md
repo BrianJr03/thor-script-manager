@@ -364,12 +364,15 @@ how long they're kept, and restore. Commands:
   `savescript.conf` or `savescript.conf.example`) keeps one Switch 2 game's save the same in Banana Native and
   Asterwake. After you close either app, SaveScript copies that game's save into the other one, after keeping the
   save it replaces in a Pre-sync snapshot. If the other app is open, it waits until it closes. Link a game lists
-  the games with a save in either app and shows which save goes where; Link writes a
+  the games with a save in either app and shows which save goes where. With a save in both, the two sit side by
+  side and the user picks one (none is preselected); a pick under half the other save's size shows a warning, and
+  only after Copy it anyway does the request carry `FORCE 1`. Link writes a
   `SYNC_<id>="bananative=<title id>|asterwake=<title id>"` line, adds the title id to both apps' `GAMES_` lines,
   turns both on in `ENABLED=` and runs `sync request` (reading `savescript_sync_request.txt`) for the first copy.
   Each row reads `savescript_sync.txt` (`sync status`) and shows In sync, Syncing, Waiting for app to close, Needs
-  a look, Failed (with why, and Sync now) or Paused. When both apps have new progress nothing is copied: Choose
-  save shows each side's last played time and size, and the save you keep goes into the other app. Undo last sync
+  a look, Failed (with why, and Sync now) or Paused. When both apps have new progress, or the save to copy looked
+  smaller than the other (`conflict shrink`), nothing is copied: Choose save shows each side's last played time and
+  size, and the save you keep goes into the other app (a smaller-looking one after the same warning). Undo last sync
   gives the other app back that game's save from before the last sync. Pause comments the line out and Unlink
   removes it; neither touches a save. SaveScript posts a notification while it syncs (`SYNC_NOTIFY`).
 

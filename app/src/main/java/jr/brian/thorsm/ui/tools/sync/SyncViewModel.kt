@@ -111,9 +111,9 @@ class ServicesSyncSource(
         return SyncResultParser.parse(text)?.groups?.associateBy { it.id }
     }
 
-    override suspend fun request(folder: String, id: String, source: String): UiText? {
-        AppLog.i(TAG) { "syncing group $id from $source with $folder" }
-        return run(folder, SyncRequest(id, source))
+    override suspend fun request(folder: String, id: String, source: String, force: Boolean): UiText? {
+        AppLog.i(TAG) { "syncing group $id from $source with $folder (force $force)" }
+        return run(folder, SyncRequest(id, source, force = force))
     }
 
     override suspend fun undo(folder: String, id: String): UiText? {

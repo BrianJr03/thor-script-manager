@@ -37,6 +37,8 @@ data class SyncGroupRow(
     val undone: Boolean = false,
     /** A reason SaveScript gives that ThorSM words itself ([reason] is then null). */
     val knownReason: SyncReason? = null,
+    /** On a [SyncReason.SHRINK] hold, the app whose save looked smaller (the one that would have been copied). */
+    val smallerApp: String? = null,
 )
 
 /** SaveScript's reasons the card explains in its own words. */
@@ -45,12 +47,23 @@ enum class SyncReason(val word: String) {
     UNDONE("undo"),
 
     /** `error excluded files` (A15): an EXCLUDE_ or GAMES_ cut inside the game's saves keeps it from syncing. */
-    EXCLUDED_FILES("excluded files");
+    EXCLUDED_FILES("excluded files"),
+
+    /** `conflict shrink` (A17): the save to copy looked partial next to the other app's, so nothing was copied. */
+    SHRINK("shrink");
 
     companion object {
         fun of(word: String?): SyncReason? = entries.firstOrNull { it.word == word }
     }
 }
+
+/**
+ * A save of [sourceBytes] looks partial next to one of [targetBytes]: under half its size (A17). SaveScript also holds
+ * a copy that lacks top-level folders the target has, but neither the games list nor `sync status` says which folders
+ * a save has, so ThorSM can only compare sizes. False when either size is unknown or the target has no save.
+ */
+fun saveLooksSmaller(sourceBytes: Long?, targetBytes: Long?): Boolean =
+    sourceBytes != null && targetBytes != null && targetBytes > 0 && sourceBytes * 2 < targetBytes
 
 /** One app's save of a game that both apps have, from the games list. */
 data class SyncSide(val emulator: WatchedEmulator, val mtime: Long, val bytes: Long)
@@ -60,17 +73,26 @@ data class SyncSide(val emulator: WatchedEmulator, val mtime: Long, val bytes: L
  * members), [sides] the apps that have a save of it; an app without one gets the first copy.
  */
 data class SyncCandidate(val key: String, val name: String, val apps: List<WatchedEmulator>, val sides: List<SyncSide>) {
-    /** The side whose save changed last; null when they changed at the same second. */
+    /** The side whose save changed last; null when they changed at the same second. Shown, never picked for the user. */
     val newest: SyncSide? get() {
         val top = sides.maxByOrNull { it.mtime } ?: return null
         return top.takeIf { sides.count { it.mtime == top.mtime } == 1 }
     }
 
-    /** The app the first sync copies from: the newest save, or the first app when they're the same age. */
-    val source: SyncSide get() = newest ?: sides.first()
+    /** More than one app has a save, so the user picks the source. */
+    val needsPick: Boolean get() = sides.size > 1
 
-    /** The apps the first sync copies into. */
-    val targets: List<WatchedEmulator> get() = apps.filter { it.id != source.emulator.id }
+    /** The only save, which the first sync copies without asking; null when the user has to pick. */
+    val onlySide: SyncSide? get() = sides.singleOrNull()
+
+    /** The apps the first sync from [sourceId] copies into. */
+    fun targets(sourceId: String): List<WatchedEmulator> = apps.filter { it.id != sourceId }
+
+    /** [sourceId]'s save looks smaller than a save it would replace ([saveLooksSmaller]). */
+    fun looksSmaller(sourceId: String): Boolean {
+        val source = side(sourceId) ?: return false
+        return sides.any { it.emulator.id != sourceId && saveLooksSmaller(source.bytes, it.bytes) }
+    }
 
     /** The apps with no save of this game yet. */
     val withoutSave: List<WatchedEmulator> get() = apps.filter { app -> sides.none { it.emulator.id == app.id } }
@@ -86,7 +108,10 @@ sealed interface SyncFocus {
     data object Link : SyncFocus
 }
 
-/** Linking a game: pick it, then review which save wins, then Link. */
+/**
+ * Linking a game: pick it, then pick whose save the first sync copies ([source]; the only save is picked for the user,
+ * never the newer of two), confirm the warning when it looks smaller ([shrinkConfirmed]), then Link.
+ */
 data class SyncEditor(
     val step: SyncStep = SyncStep.GAME,
     val loading: Boolean = true,
@@ -96,10 +121,18 @@ data class SyncEditor(
     val linking: Boolean = false,
     /** Saves were found, but every one is linked already. */
     val allLinked: Boolean = false,
+    /** The app whose save the first sync copies; null until the user picks one of two. */
+    val source: String? = null,
+    /** The user confirmed copying a save that [looksSmaller]. */
+    val shrinkConfirmed: Boolean = false,
 ) {
     val chosenCandidate: SyncCandidate? get() = candidates.firstOrNull { it.key == chosen }
 
-    val canLink: Boolean get() = step == SyncStep.REVIEW && chosenCandidate != null && !linking
+    /** The picked source looks smaller than the save it replaces, so Link waits for [shrinkConfirmed]. */
+    val looksSmaller: Boolean get() = source?.let { chosenCandidate?.looksSmaller(it) } == true
+
+    val canLink: Boolean
+        get() = step == SyncStep.REVIEW && chosenCandidate != null && source != null && (!looksSmaller || shrinkConfirmed) && !linking
 
     val stepNumber: Int get() = step.ordinal + 1
 
@@ -133,6 +166,8 @@ data class SyncUiState(
     val busy: Boolean = false,
     /** The app whose save the conflict pane is copying now. */
     val picking: String? = null,
+    /** The app picked in the conflict pane whose save looks smaller; the copy waits for [SyncIntent.ConfirmShrink]. */
+    val shrinkPick: String? = null,
     /** The group just linked, for the one-time "is linked" line. */
     val linked: String? = null,
     /** Where focus goes once a pane over the card closes or a row changes; cleared by [SyncIntent.FocusDone]. */
@@ -197,7 +232,22 @@ fun syncRows(
         knownReason = SyncReason.of(status?.reason),
         retrySource = status?.last?.source ?: newest ?: group.members.first().emulator,
         undone = status?.last?.preSnapshot?.let { it in undone } == true,
+        smallerApp = status?.takeIf { SyncReason.of(it.reason) == SyncReason.SHRINK }?.let { smallerApp(it.members) },
     )
+}
+
+/**
+ * The app a shrink hold was about: the only one with progress since the last sync (the save SaveScript was going to
+ * copy), else the one with the smallest save.
+ */
+private fun smallerApp(members: List<SyncMember>): String? =
+    members.singleOrNull { it.changedSinceSync }?.emulator
+        ?: members.filter { it.liveBytes != null }.minByOrNull { it.liveBytes ?: 0 }?.emulator
+
+/** [source]'s save looks smaller than another app's save in [SyncGroupRow.saves], which it would replace. */
+fun SyncGroupRow.pickLooksSmaller(source: String): Boolean {
+    val bytes = saves.firstOrNull { it.emulator == source }?.liveBytes
+    return saves.any { it.emulator != source && saveLooksSmaller(bytes, it.liveBytes) }
 }
 
 /** SaveScript's reason for a valid group that has never synced (A8). */

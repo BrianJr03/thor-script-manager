@@ -96,6 +96,7 @@ class SyncControllerTest {
         controller.onIntent(SyncIntent.Link)
         controller.onIntent(SyncIntent.OpenEditor)
         controller.onIntent(SyncIntent.PickGame(dk))
+        controller.onIntent(SyncIntent.PickSource("asterwake"))
         controller.onIntent(SyncIntent.Link)
         controller.onIntent(SyncIntent.OpenEditor)
         val editor = requireNotNull(controller.state.value.editor)
@@ -149,6 +150,7 @@ class SyncControllerTest {
 
         controller.onIntent(SyncIntent.OpenEditor)
         controller.onIntent(SyncIntent.PickGame(dk))
+        controller.onIntent(SyncIntent.PickSource("asterwake"))
         controller.onIntent(SyncIntent.Link)
         assertEquals(SyncFocus.Row("g1"), controller.state.value.focus)
         assertEquals("g1", controller.state.value.linked)
@@ -275,11 +277,137 @@ class SyncControllerTest {
         val mario = editor.candidates[1]
         assertEquals(listOf("bananative"), mario.sides.map { it.emulator.id })
         assertEquals(listOf("asterwake"), mario.withoutSave.map { it.id })
-        assertEquals("bananative", mario.source.emulator.id)
-        // Both sides: the newer save wins.
-        assertEquals("asterwake", editor.candidates[0].newest?.emulator?.id)
-        assertEquals(listOf("bananative"), editor.candidates[0].targets.map { it.id })
+        assertEquals("bananative", mario.onlySide?.emulator?.id)
+        assertFalse(mario.needsPick)
+        // Both sides: the newer one is known, but it's never picked for the user.
+        val bananza = editor.candidates[0]
+        assertEquals("asterwake", bananza.newest?.emulator?.id)
+        assertTrue(bananza.needsPick)
+        assertNull(bananza.onlySide)
+        assertEquals(listOf("bananative"), bananza.targets("asterwake").map { it.id })
         assertFalse(editor.canLink)
+    }
+
+    @Test
+    fun `with saves in both apps no source is preselected and Link waits for a pick (A18)`() = withController { controller, source ->
+        controller.onIntent(SyncIntent.OpenEditor)
+        controller.onIntent(SyncIntent.PickGame(dk))
+        val editor = requireNotNull(controller.state.value.editor)
+        assertEquals(SyncStep.REVIEW, editor.step)
+        assertNull(editor.source)
+        assertFalse(editor.canLink)
+        controller.onIntent(SyncIntent.Link)
+        assertTrue(source.requests.isEmpty())
+        assertTrue(SyncConf.read(source.conf, SaveScriptProfile.sync!!).groups.isEmpty())
+
+        // An app with no save of the game can't be the source.
+        controller.onIntent(SyncIntent.PickSource("retroarch"))
+        assertNull(controller.state.value.editor?.source)
+
+        // The older save is a fine pick: same size, so no warning and no FORCE.
+        controller.onIntent(SyncIntent.PickSource("bananative"))
+        assertEquals("bananative", controller.state.value.editor?.source)
+        assertFalse(controller.state.value.editor?.looksSmaller == true)
+        assertTrue(controller.state.value.editor?.canLink == true)
+        controller.onIntent(SyncIntent.Link)
+        assertEquals(listOf(Triple("g1", "bananative", "v0.1.11")), source.requests)
+        assertEquals(listOf(false), source.forces)
+    }
+
+    @Test
+    fun `a smaller-looking source warns, and FORCE goes only after Copy it anyway (A18)`() = withController(units = mkwIncident) { controller, source ->
+        controller.onIntent(SyncIntent.OpenEditor)
+        controller.onIntent(SyncIntent.PickGame(mkw))
+        assertNull(controller.state.value.editor?.source)
+
+        // Asterwake's fresh 1.4 MB save over Banana Native's 10 MB one.
+        controller.onIntent(SyncIntent.PickSource("asterwake"))
+        val warned = requireNotNull(controller.state.value.editor)
+        assertTrue(warned.looksSmaller)
+        assertFalse(warned.shrinkConfirmed)
+        assertFalse(warned.canLink)
+        controller.onIntent(SyncIntent.Link)
+        assertTrue(source.requests.isEmpty())
+
+        // Picking again drops an earlier confirm; the bigger save needs none.
+        controller.onIntent(SyncIntent.ConfirmShrink)
+        controller.onIntent(SyncIntent.PickSource("bananative"))
+        assertFalse(controller.state.value.editor?.looksSmaller == true)
+        assertFalse(controller.state.value.editor?.shrinkConfirmed == true)
+        controller.onIntent(SyncIntent.PickSource("asterwake"))
+        assertFalse(controller.state.value.editor?.canLink == true)
+
+        controller.onIntent(SyncIntent.ConfirmShrink)
+        assertTrue(controller.state.value.editor?.canLink == true)
+        controller.onIntent(SyncIntent.Link)
+        assertEquals(listOf(Triple("g1", "asterwake", "v0.1.11")), source.requests)
+        assertEquals(listOf(true), source.forces)
+    }
+
+    @Test
+    fun `a save under half the other's size looks smaller, unknown sizes never do`() {
+        assertTrue(saveLooksSmaller(1_468_006, 10_485_760))
+        assertFalse(saveLooksSmaller(5_242_880, 10_485_760))
+        assertFalse(saveLooksSmaller(10_485_760, 1_468_006))
+        assertFalse(saveLooksSmaller(null, 10_485_760))
+        assertFalse(saveLooksSmaller(1, null))
+        assertFalse(saveLooksSmaller(0, 0))
+    }
+
+    @Test
+    fun `a shrink hold shows Needs a look naming the smaller save (A17)`() = withController { controller, source ->
+        source.conf += "SYNC_g1=\"bananative=$mkw|asterwake=$mkw\"\n"
+        source.state = SyncState.CONFLICT
+        source.reason = "shrink"
+        source.members = incidentMembers
+        controller.onIntent(SyncIntent.Refresh)
+        val row = controller.state.value.groups.single()
+        assertEquals(SyncRowStatus.NEEDS_LOOK, row.status)
+        assertEquals(SyncReason.SHRINK, row.knownReason)
+        assertNull(row.reason)
+        assertEquals("asterwake", row.smallerApp)
+    }
+
+    @Test
+    fun `resolving a shrink with the smaller save warns first and sends FORCE only after the confirm`() = withController { controller, source ->
+        source.conf += "SYNC_g1=\"bananative=$mkw|asterwake=$mkw\"\n"
+        source.state = SyncState.CONFLICT
+        source.reason = "shrink"
+        source.members = incidentMembers
+        controller.onIntent(SyncIntent.Refresh)
+        controller.onIntent(SyncIntent.OpenConflict("g1"))
+
+        controller.onIntent(SyncIntent.PickWinner("g1", "asterwake"))
+        assertEquals("asterwake", controller.state.value.shrinkPick)
+        assertTrue(source.requests.isEmpty())
+
+        // B closes just the warning, the pane stays.
+        controller.onIntent(SyncIntent.Back)
+        assertNull(controller.state.value.shrinkPick)
+        assertEquals("g1", controller.state.value.conflict)
+
+        controller.onIntent(SyncIntent.PickWinner("g1", "asterwake"))
+        source.state = SyncState.OK
+        source.reason = null
+        controller.onIntent(SyncIntent.ConfirmShrink)
+        assertEquals(listOf(Triple("g1", "asterwake", "v0.1.11")), source.requests)
+        assertEquals(listOf(true), source.forces)
+        assertNull(controller.state.value.shrinkPick)
+        assertNull(controller.state.value.conflict)
+    }
+
+    @Test
+    fun `keeping the bigger save in a shrink hold needs no warning or FORCE`() = withController { controller, source ->
+        source.conf += "SYNC_g1=\"bananative=$mkw|asterwake=$mkw\"\n"
+        source.state = SyncState.CONFLICT
+        source.reason = "shrink"
+        source.members = incidentMembers
+        controller.onIntent(SyncIntent.Refresh)
+        controller.onIntent(SyncIntent.OpenConflict("g1"))
+        controller.onIntent(SyncIntent.PickWinner("g1", "bananative"))
+        assertNull(controller.state.value.shrinkPick)
+        assertEquals(listOf(Triple("g1", "bananative", "v0.1.11")), source.requests)
+        assertEquals(listOf(false), source.forces)
     }
 
     @Test
@@ -324,6 +452,7 @@ class SyncControllerTest {
     fun `pause, unlink and undo write what they say and never more`() = withController { controller, source ->
         controller.onIntent(SyncIntent.OpenEditor)
         controller.onIntent(SyncIntent.PickGame(dk))
+        controller.onIntent(SyncIntent.PickSource("asterwake"))
         controller.onIntent(SyncIntent.Link)
         assertEquals(listOf(Triple("g1", "asterwake", "v0.1.11")), source.requests)
 
@@ -360,8 +489,18 @@ class SyncControllerTest {
         assertEquals(SyncRowStatus.IN_SYNC, controller.state.value.groups.single().status)
     }
 
-    private fun unit(emu: String, key: String, mtime: Long, name: String?, kind: GameKind = GameKind.SAVE) =
-        GameUnit(emu, key, kind, bytes = 1_024, mtime = mtime, path = "/sdcard/$emu/$key", name = name)
+    private fun unit(emu: String, key: String, mtime: Long, name: String?, kind: GameKind = GameKind.SAVE, bytes: Long = 1_024) =
+        GameUnit(emu, key, kind, bytes = bytes, mtime = mtime, path = "/sdcard/$emu/$key", name = name)
+
+    /** The 2026-12-17 incident: Banana Native's full 10 MB save, and Asterwake's newer, fresh 1.4 MB one. */
+    private val mkwIncident = listOf(
+        unit("bananative", mkw, mtime = 100, name = "Mario Kart World", bytes = 10_485_760),
+        unit("asterwake", mkw, mtime = 300, name = "Mario Kart World", bytes = 1_468_006),
+    )
+    private val incidentMembers = listOf(
+        SyncMember("bananative", mkw, installed = true, liveMtime = 100, liveBytes = 10_485_760, changedSinceSync = false),
+        SyncMember("asterwake", mkw, installed = true, liveMtime = 300, liveBytes = 1_468_006, changedSinceSync = true),
+    )
 
     private fun withController(
         supported: Boolean = true,
@@ -396,6 +535,12 @@ class SyncControllerTest {
         var requestError: UiText? = null
         val gameReads = mutableListOf<Boolean>()
         val requests = mutableListOf<Triple<String, String, String>>()
+
+        /** Each request's FORCE, in the order of [requests]. */
+        val forces = mutableListOf<Boolean>()
+
+        /** What `sync status` reports for each group's apps; null for two same-size saves. */
+        var members: List<SyncMember>? = null
         val undos = mutableListOf<String>()
         var undoError: UiText? = null
         var statusFails = false
@@ -418,7 +563,7 @@ class SyncControllerTest {
             statusRuns++
             if (statusFails) return null
             return SyncConf.read(conf, spec).groups.associate { g ->
-                val members = listOf(
+                val members = members ?: listOf(
                     SyncMember(g.members[0].emulator, g.key, installed = true, liveMtime = 500, liveBytes = 10, changedSinceSync = false),
                     SyncMember(g.members[1].emulator, g.key, installed = true, liveMtime = 400, liveBytes = 10, changedSinceSync = false),
                 )
@@ -427,8 +572,9 @@ class SyncControllerTest {
             }
         }
 
-        override suspend fun request(folder: String, id: String, source: String): UiText? {
+        override suspend fun request(folder: String, id: String, source: String, force: Boolean): UiText? {
             requests += Triple(id, source, folder)
+            forces += force
             return requestError
         }
 
