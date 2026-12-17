@@ -1,10 +1,6 @@
 package jr.brian.thorsm.ui.settings
 
 import android.Manifest
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -20,16 +16,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import jr.brian.thorsm.R
-import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.ui.components.ButtonKind
 import jr.brian.thorsm.ui.components.ChoiceChip
 import jr.brian.thorsm.ui.components.ControlsCard
 import jr.brian.thorsm.ui.components.ThorButton
+import jr.brian.thorsm.ui.components.notificationsAllowed
+import jr.brian.thorsm.ui.components.openNotificationSettings
+import jr.brian.thorsm.ui.components.rememberNotificationsAllowed
 import jr.brian.thorsm.ui.theme.PreviewSurface
 import jr.brian.thorsm.ui.theme.ThemePreviews
 import jr.brian.thorsm.ui.theme.ThorSmTheme
@@ -41,13 +36,9 @@ import jr.brian.thorsm.ui.theme.ThorSmTheme
 @Composable
 fun ReleaseAlertsSetting(scriptName: String, enabled: Boolean, onSet: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var allowed by remember { mutableStateOf(notificationsAllowed(context)) }
+    var allowed by rememberNotificationsAllowed()
     // Once denied, Android stops asking: the request returns at once and only its settings can allow it.
     var denied by remember { mutableStateOf(false) }
-    LifecycleResumeEffect(Unit) {
-        allowed = notificationsAllowed(context)
-        onPauseOrDispose {}
-    }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         allowed = notificationsAllowed(context)
         denied = !granted
@@ -96,17 +87,6 @@ fun ReleaseAlertsCard(
         }
     }
 }
-
-private fun notificationsAllowed(context: Context): Boolean =
-    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED &&
-        NotificationManagerCompat.from(context).areNotificationsEnabled()
-
-private fun openNotificationSettings(context: Context) {
-    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-    runCatching { context.startActivity(intent) }.onFailure { AppLog.w(TAG, it) { "cannot open notification settings" } }
-}
-
-private const val TAG = "ReleaseAlerts"
 
 @ThemePreviews
 @Composable

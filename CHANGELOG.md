@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- SaveScript's save sync messages (syncing, ready, close the app to get your latest save, conflicts) now show as a toast (needs the SaveScript version that sends them).
+- Linked games: linking or resuming a game asks to allow ThorSM's notifications, since Android hides the sync messages while they're off. Linking works either way, and while they're off the card says so with a button to open ThorSM's notification settings.
+
 ### Changed
 - A new app icon: the Thor's two screens, a script prompt on top and a meter below. It also works as a themed icon on Android 13.
 

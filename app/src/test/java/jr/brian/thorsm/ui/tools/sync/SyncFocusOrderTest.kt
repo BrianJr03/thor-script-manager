@@ -1,11 +1,17 @@
 package jr.brian.thorsm.ui.tools.sync
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.ui.focus.FocusOrderTestKit
@@ -115,6 +121,27 @@ class SyncFocusOrderTest {
         kit.setContent { SyncGroupsCard(state, PreviewSync.SCRIPT, PreviewSync.CONF, enabled = true, onIntent = {}) }
         rule.waitForIdle()
         assertEquals(SyncTags.LINK_GAME, kit.focused())
+    }
+
+    @Test
+    fun notificationsOffNoteOpensSettingsAndTheDpadReachesIt() {
+        var opened = false
+        kit.setContent {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                SyncGroupsCard(
+                    PreviewSync.state, PreviewSync.SCRIPT, PreviewSync.CONF, enabled = true, onIntent = {},
+                    notificationsOff = true, onOpenNotificationSettings = { opened = true },
+                )
+            }
+        }
+        rule.onNodeWithText(
+            "Notifications are off for ThorSM, so ${PreviewSync.SCRIPT}'s sync messages won't pop up. " +
+                "Turn them on to see when a game syncs or needs a look.",
+        ).assertExists()
+        kit.focusTag(SyncTags.LINK_GAME)
+        kit.walk(Key.DirectionUp).let { assertTrue(it.toString(), SyncTags.OPEN_NOTIFICATION_SETTINGS in it) }
+        rule.onNodeWithTag(SyncTags.OPEN_NOTIFICATION_SETTINGS).performClick()
+        assertTrue(opened)
     }
 
     @Test
