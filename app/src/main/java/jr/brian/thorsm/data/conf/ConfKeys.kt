@@ -56,6 +56,7 @@ object ConfKeys {
         return ConfEditor.withValue(conf, key.key, value)
     }
 
-    private fun mentions(text: String, key: String): Boolean =
+    /** [text] has a `KEY=` line for [key], or a `#KEY=` one (the example's way of naming a setting it leaves off). */
+    fun mentions(text: String, key: String): Boolean =
         Regex("""^[ \t]*#?[ \t]*${Regex.escape(key)}[ \t]*=""", RegexOption.MULTILINE).containsMatchIn(text)
 }

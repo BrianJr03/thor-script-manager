@@ -1,0 +1,171 @@
+package jr.brian.thorsm.ui.tools.sync
+
+import jr.brian.thorsm.core.UiText
+import jr.brian.thorsm.data.conf.SyncGroupLine
+import jr.brian.thorsm.data.conf.SyncLines
+import jr.brian.thorsm.data.games.GameKind
+import jr.brian.thorsm.data.games.GameUnit
+import jr.brian.thorsm.data.sync.SyncGroupStatus
+import jr.brian.thorsm.data.sync.SyncMember
+import jr.brian.thorsm.data.sync.SyncState
+import jr.brian.thorsm.ui.tools.WatchedEmulator
+
+/** How a group's row reads. Only [NEEDS_LOOK] is gold; [FAILED] is the danger color. */
+enum class SyncRowStatus { IN_SYNC, SYNCING, WAITING, NEEDS_LOOK, FAILED, PAUSED, NOT_CHECKED }
+
+/** One linked game on the card. */
+data class SyncGroupRow(
+    val id: String,
+    val key: String,
+    /** The game's name from the games list, else its key. */
+    val name: String,
+    val members: List<WatchedEmulator>,
+    val status: SyncRowStatus,
+    val paused: Boolean,
+    val lastTime: Long? = null,
+    val lastSource: String? = null,
+    val lastTarget: String? = null,
+    /** The app and pre-sync snapshot Undo last sync puts back; null when there's nothing to undo. */
+    val undo: Pair<String, String>? = null,
+    /** Each app's save as `sync status` saw it, for the conflict pane. */
+    val saves: List<SyncMember> = emptyList(),
+)
+
+/** One app's save of a game that both apps have, from the games list. */
+data class SyncSide(val emulator: WatchedEmulator, val mtime: Long, val bytes: Long)
+
+/**
+ * A game with a save in at least one app of the family, not linked yet. [apps] is the whole family (the link's
+ * members), [sides] the apps that have a save of it; an app without one gets the first copy.
+ */
+data class SyncCandidate(val key: String, val name: String, val apps: List<WatchedEmulator>, val sides: List<SyncSide>) {
+    /** The side whose save changed last; null when they changed at the same second. */
+    val newest: SyncSide? get() {
+        val top = sides.maxByOrNull { it.mtime } ?: return null
+        return top.takeIf { sides.count { it.mtime == top.mtime } == 1 }
+    }
+
+    /** The app the first sync copies from: the newest save, or the first app when they're the same age. */
+    val source: SyncSide get() = newest ?: sides.first()
+
+    /** The apps the first sync copies into. */
+    val targets: List<WatchedEmulator> get() = apps.filter { it.id != source.emulator.id }
+
+    /** The apps with no save of this game yet. */
+    val withoutSave: List<WatchedEmulator> get() = apps.filter { app -> sides.none { it.emulator.id == app.id } }
+
+    fun side(appId: String): SyncSide? = sides.firstOrNull { it.emulator.id == appId }
+}
+
+enum class SyncStep { GAME, REVIEW }
+
+/** Linking a game: pick it, then review which save wins, then Link. */
+data class SyncEditor(
+    val step: SyncStep = SyncStep.GAME,
+    val loading: Boolean = true,
+    val candidates: List<SyncCandidate> = emptyList(),
+    val chosen: String? = null,
+    val error: UiText? = null,
+    val linking: Boolean = false,
+) {
+    val chosenCandidate: SyncCandidate? get() = candidates.firstOrNull { it.key == chosen }
+
+    val canLink: Boolean get() = step == SyncStep.REVIEW && chosenCandidate != null && !linking
+
+    val stepNumber: Int get() = step.ordinal + 1
+
+    companion object {
+        val STEPS = SyncStep.entries.size
+    }
+}
+
+/** The Sync groups card and its editor for the version Tools acts on. */
+data class SyncUiState(
+    /** The profile can sync; without it the card isn't shown. */
+    val available: Boolean = false,
+    val folder: String? = null,
+    /** The version knows save sync; null until read. */
+    val supported: Boolean? = null,
+    /** `SYNC=0` turns every link off. */
+    val masterOn: Boolean = true,
+    /** The watcher runs; null when it can't be told. Links only sync while it does. */
+    val watcherRunning: Boolean? = null,
+    /** The apps that can be linked, named after their installed apps. */
+    val apps: List<WatchedEmulator> = emptyList(),
+    val groups: List<SyncGroupRow> = emptyList(),
+    val editor: SyncEditor? = null,
+    /** The group whose Unlink waits for a yes. */
+    val confirmUnlink: String? = null,
+    /** The group whose Undo last sync waits for a yes. */
+    val confirmUndo: String? = null,
+    /** The group whose saves differ in both apps, open in the conflict pane. */
+    val conflict: String? = null,
+    val message: UiText? = null,
+    val busy: Boolean = false,
+) {
+    /** Every app of the family is installed, so a game can be linked. */
+    val appsInstalled: Boolean get() = apps.isNotEmpty() && apps.all { it.installed }
+
+    val missingApps: List<WatchedEmulator> get() = apps.filterNot { it.installed }
+
+    val canLink: Boolean get() = supported == true && appsInstalled && !busy
+
+    fun group(id: String?): SyncGroupRow? = groups.firstOrNull { it.id == id }
+}
+
+/**
+ * The games that can be linked: a save (a unit of kind save) in any app of [apps], while every app is installed (the
+ * first sync copies into the app without one). Games a group already links are left out. By name.
+ */
+fun syncCandidates(units: List<GameUnit>, apps: List<WatchedEmulator>, lines: SyncLines?): List<SyncCandidate> {
+    if (apps.size < 2 || apps.any { !it.installed }) return emptyList()
+    val byApp = apps.associate { app -> app.id to units.filter { it.emulator == app.id && it.kind == GameKind.SAVE }.associateBy { it.key } }
+    val keys = apps.flatMap { byApp.getValue(it.id).keys }.distinct()
+    return keys
+        .filter { key -> lines?.let { l -> apps.any { l.groupOf(it.id, key) != null } } != true }
+        .map { key ->
+            val sides = apps.mapNotNull { app -> byApp.getValue(app.id)[key]?.let { SyncSide(app, it.mtime, it.bytes) } }
+            val name = apps.firstNotNullOfOrNull { byApp.getValue(it.id)[key]?.name } ?: key
+            SyncCandidate(key, name, apps, sides)
+        }
+        .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+}
+
+/**
+ * The card's rows for [lines]: each group with its apps, its game's name ([names] by key) and how it reads from
+ * [report] ([syncing] is the group ThorSM copies now).
+ */
+fun syncRows(
+    lines: SyncLines,
+    apps: List<WatchedEmulator>,
+    names: Map<String, String>,
+    report: Map<String, SyncGroupStatus>?,
+    syncing: String?,
+): List<SyncGroupRow> = lines.groups.map { group ->
+    val status = report?.get(group.id)
+    SyncGroupRow(
+        id = group.id,
+        key = group.key,
+        name = names[group.key] ?: group.key,
+        members = group.members.map { m -> apps.firstOrNull { it.id == m.emulator } ?: WatchedEmulator(m.emulator, "", null) },
+        status = rowStatus(group, status, syncing),
+        paused = group.paused,
+        lastTime = status?.last?.time,
+        lastSource = status?.last?.source,
+        lastTarget = status?.last?.target,
+        undo = status?.last?.undo,
+        saves = status?.members.orEmpty(),
+    )
+}
+
+private fun rowStatus(group: SyncGroupLine, status: SyncGroupStatus?, syncing: String?): SyncRowStatus = when {
+    group.paused -> SyncRowStatus.PAUSED
+    group.id == syncing -> SyncRowStatus.SYNCING
+    status == null -> SyncRowStatus.NOT_CHECKED
+    else -> when (status.state) {
+        SyncState.OK -> SyncRowStatus.IN_SYNC
+        SyncState.PENDING -> SyncRowStatus.WAITING
+        SyncState.CONFLICT -> SyncRowStatus.NEEDS_LOOK
+        SyncState.ERROR, SyncState.INVALID -> SyncRowStatus.FAILED
+    }
+}

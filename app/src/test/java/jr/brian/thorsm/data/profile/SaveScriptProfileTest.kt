@@ -34,6 +34,7 @@ class SaveScriptProfileTest {
             ProfileCapabilities(
                 watchedApps = false, watchedEmulators = true, games = true, liveMemory = false, modes = false,
                 performanceLog = true, processStats = true, report = true, snapshots = true, uninstall = true, appBackups = true,
+                syncGroups = true,
             ),
             profile.capabilities,
         )
@@ -52,7 +53,7 @@ class SaveScriptProfileTest {
         assertEquals(
             listOf(
                 "START", "STOP", "BACKUP_NOW", "REPORT", "LIST", "GAMES", "RESTORE", "MOVE_PLAN", "MOVE", "EXPORT", "IMPORT_PLAN", "IMPORT",
-                "APP_LIST", "APP_BACKUP", "APP_RESTORE", "AUTOSTART_ON", "AUTOSTART_OFF", "UNINSTALL",
+                "APP_LIST", "APP_BACKUP", "APP_RESTORE", "SYNC_STATUS", "SYNC", "AUTOSTART_ON", "AUTOSTART_OFF", "UNINSTALL",
             ),
             profile.commands.map { it.id },
         )

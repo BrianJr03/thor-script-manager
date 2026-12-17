@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Tools: a new Sync groups card links a Switch 2 game across Banana Native and Asterwake, so its save follows you whichever app you play in. Pick the game (it can have a save in just one app), check which save is copied, and Link. Each linked game shows whether it's in sync, waiting for an app to close, or needs a look. When both apps have new progress, choose which save to keep; Undo last sync puts back the save the other app had before. Pause or Unlink a game any time; unlinking never deletes a save (needs SaveScript 0.1.11 or newer).
 - Performance: the SaveScript timeline shows save syncs between Bananative and Asterwake, a sync waiting for an app to close, and a sync held because both apps have new progress (needs SaveScript 0.1.11 or newer).
 - Snapshots: the safety snapshot a sync takes before copying a save in is labeled Pre-sync, so you can restore it to undo the sync.
 

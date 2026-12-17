@@ -129,6 +129,16 @@ object ProfileValidator {
             }
             if (profile.appRestoreCommand(it) == null) add("${profile.id}: app restore command '${it.restoreCommandId}' is not a restore command")
         }
+        profile.sync?.let {
+            word("sync key", it.masterKey, CONFIG_KEY)
+            word("sync prefix", it.groupPrefix, CONFIG_KEY)
+            name("sync request file", it.requestFile)
+            if (it.requestFile !in profile.userFiles) add("${profile.id}: sync request file is not a user file")
+            if (it.family.size < 2 || it.family.any { id -> !WatchListParser.isValidId(id) }) add("${profile.id}: sync family must be two or more ids")
+            if (profile.games == null) add("${profile.id}: sync without a games choice")
+            if (profile.syncStatusCommand(it) == null) add("${profile.id}: sync status command '${it.statusCommandId}' is not a list command with an output file")
+            if (profile.syncRequestCommand(it) == null) add("${profile.id}: sync request command '${it.requestCommandId}' is not a restore command")
+        }
         profile.progress?.let {
             name("progress file", it.file)
             name("progress writer", it.writer)

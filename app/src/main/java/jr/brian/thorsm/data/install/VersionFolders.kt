@@ -298,6 +298,11 @@ class VersionFolders(
         runCatching { editSettings(folder) { ConfKeys.withValue(it, key, value) } }
     }
 
+    /** Rewrites [folder]'s settings file as [edit] makes it (save sync's lines, which change several at once); see [editSettings]. */
+    suspend fun writeSettings(folder: String, edit: (String) -> String): Result<Unit> = withContext(io) {
+        runCatching { editSettings(folder, edit) }
+    }
+
     /** Sets whether games with Steam Cloud are backed up in [folder]'s settings file; see [editSettings]. */
     suspend fun writePcSteamCloud(folder: String, backup: Boolean): Result<Unit> = withContext(io) {
         runCatching {

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sync groups card (Tools) -->
+    <string name="sync_title">Sync groups</string>
+    <string name="sync_body">Keep one game\'s save the same in %1$s and %2$s. After you close one, %3$s copies the save into the other.</string>
+    <string name="sync_empty">No games linked yet. Link Mario Kart World, for example, and your progress follows you whichever app you play it in.</string>
+    <string name="sync_link_game">Link a game</string>
+    <string name="sync_needs_update">Update %1$s to link games across apps.</string>
+    <string name="sync_apps_missing">Install %1$s to link a game.</string>
+    <string name="sync_master_off">Sync is off in %1$s (SYNC=0). Linked games wait until it\'s on.</string>
+    <string name="sync_watcher_off">%1$s isn\'t running. Linked games sync once it starts.</string>
+    <string name="sync_status_in_sync">In sync</string>
+    <string name="sync_status_syncing">Syncing</string>
+    <string name="sync_status_waiting">Waiting for app to close</string>
+    <string name="sync_status_needs_look">Needs a look</string>
+    <string name="sync_status_failed">Failed</string>
+    <string name="sync_status_paused">Paused</string>
+    <string name="sync_status_not_checked">Not checked yet</string>
+    <string name="sync_last">Last synced %1$s, %2$s to %3$s</string>
+    <string name="sync_never">Not synced yet</string>
+    <string name="sync_needs_look_note">Both apps have new progress. Choose which save to keep.</string>
+    <string name="sync_pause">Pause</string>
+    <string name="sync_resume">Resume</string>
+    <string name="sync_unlink">Unlink</string>
+    <string name="sync_choose">Choose save</string>
+    <string name="sync_undo">Undo last sync</string>
+    <string name="sync_undo_missing">The pre-sync snapshot %1$s isn\'t in the snapshots list anymore.</string>
+    <string name="sync_linked_apps">Linked in %1$s</string>
+    <string name="sync_app_not_installed">%1$s, not installed</string>
+    <string name="sync_unlink_title">Unlink %1$s?</string>
+    <string name="sync_unlink_body">Both saves stay as they are, and so do their backups. %1$s just stops copying the save between the apps.</string>
+    <string name="sync_write_failed">Couldn\'t save %1$s: %2$s</string>
+    <string name="sync_needs_root">Syncing needs root access.</string>
+    <string name="sync_request_failed">The sync didn\'t run: %1$s</string>
+    <string name="sync_link_unavailable">This script can\'t link games.</string>
+    <string name="command_sync">Sync save</string>
+
+    <!-- Link a game (editor) -->
+    <string name="sync_editor_title">Link a game</string>
+    <string name="sync_editor_step">Step %1$d of %2$d</string>
+    <string name="sync_editor_pick">Pick a game. It can have a save in one app or both.</string>
+    <string name="sync_editor_loading">Looking for games in both apps…</string>
+    <string name="sync_editor_one_side">%1$s has no save yet. %2$s\'s save will be copied into it.</string>
+    <string name="sync_side_none">No save yet</string>
+    <string name="sync_editor_empty">Neither %1$s nor %2$s has a game save yet. Play the game once, then come back.</string>
+    <string name="sync_editor_review">%1$s\'s save is the newest, so it goes into %2$s. The save it replaces is kept in a snapshot first.</string>
+    <string name="sync_editor_same_age">Both saves changed at the same time. %1$s\'s save goes into %2$s, and the one it replaces is kept in a snapshot first.</string>
+    <string name="sync_editor_link">Link</string>
+    <string name="sync_editor_linking">Linking…</string>
+    <string name="sync_newest">Newest</string>
+    <string name="sync_side_changed">Changed %1$s · %2$s</string></resources>
