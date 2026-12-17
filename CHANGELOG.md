@@ -2,8 +2,10 @@
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-17
+
 ### Added
-- SaveScript's save sync messages (syncing, ready, close the app to get your latest save, conflicts) now show as a toast (needs the SaveScript version that sends them).
+- SaveScript's save sync messages (syncing, ready, close the app to get your latest save, conflicts) now show as a toast (needs SaveScript 0.1.13 or newer).
 - Linked games: linking or resuming a game asks to allow ThorSM's notifications, since Android hides the sync messages while they're off. Linking works either way, and while they're off the card says so with a button to open ThorSM's notification settings.
 
 ### Changed
