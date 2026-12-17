@@ -73,6 +73,8 @@ import jr.brian.thorsm.ui.tools.sync.SyncGroupEditorPane
 import jr.brian.thorsm.ui.tools.sync.SyncGroupsCard
 import jr.brian.thorsm.ui.tools.sync.SyncIntent
 import jr.brian.thorsm.ui.tools.sync.SyncUiState
+import jr.brian.thorsm.ui.tools.sync.rememberSyncNotifications
+import jr.brian.thorsm.ui.tools.sync.showNotificationsOff
 import jr.brian.thorsm.ui.top.SectionPane
 import java.io.File
 import kotlinx.coroutines.launch
@@ -95,6 +97,7 @@ fun ToolsScreen(
     onSyncIntent: (SyncIntent) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val syncNotifications = rememberSyncNotifications(onSyncIntent)
     val report = state.report
     val apps = state.local.apps
     val emulators = state.local.emulators
@@ -136,12 +139,12 @@ fun ToolsScreen(
         sync.group(sync.conflict) != null -> {
             // The Linked games card puts focus back itself (SyncUiState.focus): on the row, not always Link a game.
             SyncConflictHost(
-                requireNotNull(sync.group(sync.conflict)), sync.busy, sync.picking, onSyncIntent, onLeaveLeft, modifier,
+                requireNotNull(sync.group(sync.conflict)), sync.busy, sync.picking, syncNotifications.onIntent, onLeaveLeft, modifier,
                 shrinkPick = sync.shrinkPick,
             )
         }
         sync.editor != null -> {
-            SyncGroupEditorPane(sync.editor, sync.apps, onSyncIntent, onLeaveLeft, modifier)
+            SyncGroupEditorPane(sync.editor, sync.apps, syncNotifications.onIntent, onLeaveLeft, modifier)
         }
         apps != null -> {
             returnFocus = appsButton
@@ -155,7 +158,9 @@ fun ToolsScreen(
             ToolsHome(
                 state, control, onIntent, onControl, onLeaveLeft,
                 ToolsButtons(reportButton, appsButton, emulatorsButton, snapshotsButton, appBackupsButton, syncButton), modifier, snapshots,
-                onSnapshotsIntent, appBackups, onAppBackupsIntent, sync, onSyncIntent,
+                onSnapshotsIntent, appBackups, onAppBackupsIntent, sync, syncNotifications.onIntent,
+                notificationsOff = showNotificationsOff(sync, syncNotifications.allowed),
+                onOpenNotificationSettings = syncNotifications.onOpenSettings,
             )
             returnFocus?.let { target ->
                 LaunchedEffect(target) {
@@ -183,6 +188,8 @@ private fun ToolsHome(
     onAppBackupsIntent: (AppBackupsIntent) -> Unit = {},
     sync: SyncUiState = SyncUiState(),
     onSyncIntent: (SyncIntent) -> Unit = {},
+    notificationsOff: Boolean = false,
+    onOpenNotificationSettings: () -> Unit = {},
 ) {
     val colors = ThorSmTheme.colors
     val folder = state.folder
@@ -224,6 +231,7 @@ private fun ToolsHome(
             SyncGroupsCard(
                 sync, state.snapshot.profile.name, state.snapshot.profile.config?.file.orEmpty(), enabled = folder != null && !busy,
                 onIntent = onSyncIntent, linkButton = buttons.sync, modifier = Modifier.tourTarget(TourSpot.TOOLS),
+                notificationsOff = notificationsOff, onOpenNotificationSettings = onOpenNotificationSettings,
             )
             LaunchedEffect(folder) { onSyncIntent(SyncIntent.Refresh) }
         }

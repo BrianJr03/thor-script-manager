@@ -37,7 +37,7 @@ import jr.brian.thorsm.ui.theme.ThorSmTheme
 /**
  * Tools' Linked games card, under Watched emulators: what linking does, why it can't yet (checking, an old SaveScript,
  * an app not installed), notes when nothing syncs right now (sync off, the watcher stopped), then one row per linked
- * game and Link a game. With no links it explains with an example. Unlink and Undo ask first. Focus goes where
+ * game and Link a game. With no links it explains with an example. [notificationsOff]: Android hides the sync toasts. Unlink and Undo ask first. Focus goes where
  * [SyncUiState.focus] says once the buttons can take it: the row's first button, else Link a game, else any row's.
  */
 @Composable
@@ -49,6 +49,8 @@ fun SyncGroupsCard(
     onIntent: (SyncIntent) -> Unit,
     modifier: Modifier = Modifier,
     linkButton: FocusRequester? = null,
+    notificationsOff: Boolean = false,
+    onOpenNotificationSettings: () -> Unit = {},
 ) {
     val colors = ThorSmTheme.colors
     val spacing = ThorSmTheme.spacing
@@ -60,6 +62,7 @@ fun SyncGroupsCard(
         Text(stringResource(R.string.sync_title), style = ThorSmTheme.type.subtitle, color = colors.textPrimary)
         Text(syncBody(state, scriptName), style = ThorSmTheme.type.body, color = colors.textSecondary)
         SyncNotes(state, scriptName, confFile)
+        if (notificationsOff) SyncNotificationsOffNote(scriptName, onOpenNotificationSettings)
         if (state.supported == true && state.groups.isEmpty() && state.canLink) {
             Text(stringResource(R.string.sync_empty), style = ThorSmTheme.type.body, color = colors.textSecondary)
         }
@@ -195,6 +198,19 @@ private fun SyncNotes(state: SyncUiState, scriptName: String, confFile: String) 
     }
 }
 
+/** Android hides ThorSM's toasts while its notifications are off, so [scriptName]'s sync messages can't show. */
+@Composable
+private fun SyncNotificationsOffNote(scriptName: String, onOpenSettings: () -> Unit) {
+    Text(
+        stringResource(R.string.sync_notifications_off, scriptName),
+        style = ThorSmTheme.type.body,
+        color = ThorSmTheme.colors.warning,
+    )
+    ThorButton(
+        stringResource(R.string.action_open_notification_settings), onOpenSettings, Modifier.testTag(SyncTags.OPEN_NOTIFICATION_SETTINGS),
+    )
+}
+
 /** Unlink [row]? Says no save is touched. Cancel has the first focus, since Unlink stops the sync. */
 @Composable
 fun SyncUnlinkDialog(row: SyncGroupRow, scriptName: String, onConfirm: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
@@ -240,6 +256,14 @@ private fun SyncGroupsCardAppMissingPreview() {
 @Composable
 private fun SyncGroupsCardStoppedPreview() {
     PreviewSurface { SyncGroupsCard(PreviewSync.stopped, PreviewSync.SCRIPT, PreviewSync.CONF, enabled = true, onIntent = {}) }
+}
+
+@ThemePreviews
+@Composable
+private fun SyncGroupsCardNotificationsOffPreview() {
+    PreviewSurface {
+        SyncGroupsCard(PreviewSync.state, PreviewSync.SCRIPT, PreviewSync.CONF, enabled = true, onIntent = {}, notificationsOff = true)
+    }
 }
 
 @ThemePreviews

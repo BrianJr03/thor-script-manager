@@ -13,6 +13,7 @@ object SyncTags {
     const val EDITOR_REFRESH = "$BUTTON.editor_refresh"
     const val DISMISS = "$BUTTON.dismiss"
     const val SHRINK_CONFIRM = "$BUTTON.shrink_confirm"
+    const val OPEN_NOTIFICATION_SETTINGS = "$BUTTON.open_notification_settings"
 
     fun game(key: String): String = "$ROW.game.$key"
     fun useSave(emulator: String): String = "$BUTTON.use_save.$emulator"

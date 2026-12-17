@@ -66,6 +66,17 @@
             android:resizeableActivity="true"
             android:taskAffinity="${applicationId}.panel" />
 
+        <!-- Toasts from root scripts (SaveScript's sync messages). DUMP means only root and shell can send it. The action
+             stays the same in the debug build; senders pick the build by package. -->
+        <receiver
+            android:name=".system.ScriptToastReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="jr.brian.thorsm.action.SCRIPT_TOAST" />
+            </intent-filter>
+        </receiver>
+
         <!-- Shares a script's report from its version folder and hands ThorSM updates to the package installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"
