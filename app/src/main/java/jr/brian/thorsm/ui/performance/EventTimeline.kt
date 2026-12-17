@@ -138,10 +138,10 @@ fun timelineColor(kind: TimelineKind): Color {
     val colors = ThorSmTheme.colors
     return when (kind) {
         TimelineKind.BACKUP, TimelineKind.APP_BACKUP -> colors.success
-        TimelineKind.RESTORE, TimelineKind.APP_RESTORE, TimelineKind.MOVE, TimelineKind.EXPORT, TimelineKind.IMPORT -> colors.accent
-        TimelineKind.MISSING, TimelineKind.UNSTABLE, TimelineKind.WARNING, TimelineKind.ENDED_UNEXPECTEDLY -> colors.warning
+        TimelineKind.RESTORE, TimelineKind.APP_RESTORE, TimelineKind.MOVE, TimelineKind.SYNC, TimelineKind.EXPORT, TimelineKind.IMPORT -> colors.accent
+        TimelineKind.MISSING, TimelineKind.UNSTABLE, TimelineKind.WARNING, TimelineKind.SYNC_CONFLICT, TimelineKind.ENDED_UNEXPECTEDLY -> colors.warning
         TimelineKind.ERROR -> colors.danger
-        TimelineKind.SKIPPED -> colors.textTertiary
+        TimelineKind.SKIPPED, TimelineKind.SYNC_WAITING -> colors.textTertiary
         TimelineKind.STARTED, TimelineKind.STOPPED, TimelineKind.OPENED, TimelineKind.CLOSED -> colors.textSecondary
     }
 }
@@ -164,6 +164,9 @@ private fun timelineTitle(event: TimelineEvent, names: Map<String, UiText>): Str
         TimelineKind.RESTORE -> stringResource(R.string.timeline_restore, subject)
         TimelineKind.APP_RESTORE -> stringResource(R.string.timeline_app_restore, subject)
         TimelineKind.MOVE -> stringResource(R.string.timeline_move, subject, target)
+        TimelineKind.SYNC -> stringResource(R.string.timeline_sync, subject, target)
+        TimelineKind.SYNC_WAITING -> stringResource(R.string.timeline_sync_waiting, subject)
+        TimelineKind.SYNC_CONFLICT -> stringResource(R.string.timeline_sync_conflict)
         TimelineKind.EXPORT -> stringResource(R.string.timeline_export, subject)
         TimelineKind.IMPORT -> stringResource(R.string.timeline_import, subject, target)
         TimelineKind.WARNING -> stringResource(R.string.timeline_warning)
@@ -178,7 +181,7 @@ private fun timelineDetail(event: TimelineEvent): String? = when (event.kind) {
         val size = formatBytes(bytes)
         reasonLabel(event.reason)?.let { stringResource(R.string.timeline_backup_detail, size, it) } ?: size
     }
-    TimelineKind.MOVE, TimelineKind.IMPORT -> null
+    TimelineKind.MOVE, TimelineKind.SYNC, TimelineKind.IMPORT -> null
     else -> event.detail.ifBlank { null }
 }
 
@@ -189,6 +192,7 @@ private fun reasonLabel(reason: String?): String? = when (reason) {
     BackupReason.INTERVAL -> stringResource(R.string.timeline_reason_interval)
     BackupReason.PRE_RESTORE -> stringResource(R.string.timeline_reason_prerestore)
     BackupReason.PRE_MOVE -> stringResource(R.string.timeline_reason_premove)
+    BackupReason.PRE_SYNC -> stringResource(R.string.timeline_reason_presync)
     else -> null
 }
 
@@ -201,6 +205,10 @@ private val PREVIEW_LOG = """
     12-13 11:02:30 missing gc no save folder found
     12-13 11:15:00 restore psp snap=20261213-103152 pre=20261213-111455 warn=0
     12-13 11:20:00 error psp cannot write /sdcard/SaveScript/psp
+    12-13 18:40:00 skip sync g1 asterwake open
+    12-13 18:52:10 backup asterwake snap=20261213-185210-presync files=3 changed=3 bytes=2097152 reason=presync
+    12-13 18:52:12 sync g1 0100ABCD12345000 bananative -> asterwake pre=20261213-185210-presync files=3
+    12-13 21:05:00 warn sync g1 0100ABCD12345000 conflict
     12-14 08:00:10 backup ps2 snap=20261214-080010 files=2 changed=1 bytes=16777216 reason=interval
 """.trimIndent()
 
@@ -212,7 +220,7 @@ private fun EventTimelinePreview() {
         EventTimeline(
             events,
             kept = events.mapNotNullTo(mutableSetOf()) { e -> e.id?.let { BackupKey(e.subject, it) } },
-            names = mapOf("psp" to UiText.Raw("PPSSPP")),
+            names = mapOf("psp" to UiText.Raw("PPSSPP"), "bananative" to UiText.Raw("Bananative"), "asterwake" to UiText.Raw("Asterwake")),
         )
     }
 }

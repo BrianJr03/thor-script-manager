@@ -1,6 +1,7 @@
 package jr.brian.thorsm.data.log
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
@@ -150,5 +151,45 @@ class SaveScriptLogParserTest {
 
     private companion object {
         val T: LocalDateTime = LocalDateTime.of(2026, 12, 13, 10, 0)
+    }
+
+    @Test
+    fun `a sync line keeps the source, target, file count and the target's pre-sync snapshot`() {
+        val event = one("sync g1 0100ABCD12345000 bananative -> asterwake pre=2026-12-13_100000-presync files=3")
+        assertEquals(
+            TimelineEvent(LocalDateTime.of(2026, 12, 13, 10, 0), TimelineKind.SYNC, "bananative", "asterwake", files = 3, id = "2026-12-13_100000-presync"),
+            event,
+        )
+    }
+
+    @Test
+    fun `a first link's sync with an empty pre-sync snapshot still reads as a sync`() {
+        val event = one("sync g1 0100ABCD12345000 asterwake -> bananative pre=2026-12-13_100000-presync files=0")
+        assertEquals(TimelineKind.SYNC, event?.kind)
+        assertEquals(0, event?.files)
+        assertEquals("bananative", event?.detail)
+    }
+
+    @Test
+    fun `a sync waiting for its target to close names the target`() {
+        assertEquals(TimelineEvent(LocalDateTime.of(2026, 12, 13, 10, 0), TimelineKind.SYNC_WAITING, "asterwake"), one("skip sync g1 asterwake open"))
+        // Any other skip stays a skip.
+        assertEquals(TimelineKind.SKIPPED, one("skip psp unchanged")?.kind)
+    }
+
+    @Test
+    fun `a sync conflict keeps the game key and group, other sync lines stay warnings and errors`() {
+        assertEquals(
+            TimelineEvent(LocalDateTime.of(2026, 12, 13, 10, 0), TimelineKind.SYNC_CONFLICT, detail = "0100ABCD12345000", id = "g1"),
+            one("warn sync g1 0100ABCD12345000 conflict"),
+        )
+        assertEquals(TimelineKind.WARNING, one("warn sync g1 something else")?.kind)
+        assertEquals(TimelineEvent(LocalDateTime.of(2026, 12, 13, 10, 0), TimelineKind.ERROR, detail = "sync g2 not in ENABLED"), one("error sync g2 not in ENABLED"))
+    }
+
+    @Test
+    fun `a pre-sync backup has the presync reason, a sync line without an arrow is left out`() {
+        assertEquals(BackupReason.PRE_SYNC, one("backup asterwake snap=2026-12-13_100000-presync files=3 changed=3 bytes=2048 reason=presync")?.reason)
+        assertNull(one("sync g1 close"))
     }
 }

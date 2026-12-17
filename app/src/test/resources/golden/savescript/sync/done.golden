@@ -1,0 +1,5 @@
+time=1797442400 version=0.1.11 run=done
+group g1 state=ok reason=null
+  member bananative 0100ABCD12345000 installed=true mtime=1797442000 bytes=2359296 changed=false
+  member asterwake 0100ABCD12345000 installed=true mtime=1797442000 bytes=2359296 changed=false
+  last time=1797442400 asterwake -> bananative pre=2026-12-16_191320-presync undo=(bananative, 2026-12-16_191320-presync)

@@ -174,6 +174,7 @@ private fun reasonText(emulator: SnapshotEmulator, snapshot: Snapshot): String {
         snapshot.imported -> stringResource(R.string.snapshots_reason_imported)
         snapshot.preRestore -> stringResource(R.string.snapshots_reason_prerestore)
         snapshot.preMove -> stringResource(R.string.snapshots_reason_premove)
+        snapshot.preSync -> stringResource(R.string.snapshots_reason_presync)
         snapshot.reason == SnapshotReason.MANUAL -> stringResource(R.string.snapshots_reason_manual)
         snapshot.reason == SnapshotReason.CLOSE -> stringResource(R.string.snapshots_reason_close, name)
         snapshot.reason == SnapshotReason.INTERVAL -> stringResource(R.string.snapshots_reason_interval, name)

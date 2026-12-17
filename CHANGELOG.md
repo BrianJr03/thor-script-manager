@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- Performance: the SaveScript timeline shows save syncs between Bananative and Asterwake, a sync waiting for an app to close, and a sync held because both apps have new progress (needs SaveScript 0.1.11 or newer).
+- Snapshots: the safety snapshot a sync takes before copying a save in is labeled Pre-sync, so you can restore it to undo the sync.
+
 ## [1.12.0] - 2026-12-15
 
 ### Added

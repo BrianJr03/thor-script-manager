@@ -1,0 +1,7 @@
+time=1797442330 version=0.1.11 run=status
+group g3 state=invalid reason=asterwake not in ENABLED
+  member bananative 0100ABCD12345000 installed=true mtime=null bytes=null changed=false
+  member asterwake 0100ABCD12345000 installed=false mtime=null bytes=null changed=false
+group g4 state=error reason=restore failed
+  member bananative 01006F8002326000 installed=true mtime=1797441000 bytes=524288 changed=true
+  member asterwake 01006F8002326000 installed=true mtime=1797300000 bytes=524288 changed=false

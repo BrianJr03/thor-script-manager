@@ -41,13 +41,13 @@ fun snapshotSizeSeries(events: List<TimelineEvent>, kept: Set<BackupKey>?): List
         .mapNotNull { event -> event.bytes?.let { ChartPoint(event.time.chartX(), it.toFloat()) } }
 }
 
-/** A restore, copy or import: marked on the snapshot size chart. */
+/** A restore, copy, sync or import: marked on the snapshot size chart. */
 fun isRestore(kind: TimelineKind): Boolean = kind in RESTORE_KINDS
 
 private val BACKUP_KINDS = setOf(TimelineKind.BACKUP, TimelineKind.APP_BACKUP)
-private val RESTORE_KINDS = setOf(TimelineKind.RESTORE, TimelineKind.APP_RESTORE, TimelineKind.MOVE, TimelineKind.IMPORT)
+private val RESTORE_KINDS = setOf(TimelineKind.RESTORE, TimelineKind.APP_RESTORE, TimelineKind.MOVE, TimelineKind.SYNC, TimelineKind.IMPORT)
 
-/** The emulator ids and app packages [events] name: each subject, and the target of a copy or import. */
+/** The emulator ids and app packages [events] name: each subject, and the target of a copy, sync or import. */
 fun timelineIds(events: List<TimelineEvent>): Set<String> = buildSet {
     events.forEach { event ->
         add(event.subject)
@@ -71,4 +71,4 @@ fun timelineNames(ids: Set<String>, emulators: Map<String, WatchedEmulator>, app
         name?.let { id to it }
     }.toMap()
 
-private val TARGET_KINDS = setOf(TimelineKind.MOVE, TimelineKind.IMPORT)
+private val TARGET_KINDS = setOf(TimelineKind.MOVE, TimelineKind.SYNC, TimelineKind.IMPORT)

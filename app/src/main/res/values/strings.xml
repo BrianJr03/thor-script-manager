@@ -310,7 +310,7 @@
     <string name="timeline_no_snapshots">None of the snapshots in the log are still kept, so nothing to chart.</string>
     <string name="timeline_no_list">The chart shows once the snapshot list has been read.</string>
     <string name="timeline_legend_backup">Backup</string>
-    <string name="timeline_legend_restore">Restore</string>
+    <string name="timeline_legend_restore">Restore or sync</string>
     <string name="timeline_legend_warning">Warning</string>
     <string name="timeline_legend_error">Error</string>
     <string name="timeline_started">Watcher started</string>
@@ -326,6 +326,9 @@
     <string name="timeline_restore">%1$s restored</string>
     <string name="timeline_app_restore">%1$s app restored</string>
     <string name="timeline_move">%1$s save copied to %2$s</string>
+    <string name="timeline_sync">%1$s save synced to %2$s</string>
+    <string name="timeline_sync_waiting">Sync to %1$s waits until it closes</string>
+    <string name="timeline_sync_conflict">Sync held: both apps have new progress</string>
     <string name="timeline_export">%1$s snapshot exported</string>
     <string name="timeline_import">%1$s snapshot imported into %2$s</string>
     <string name="timeline_warning">Warning</string>
@@ -336,6 +339,7 @@
     <string name="timeline_reason_interval">while open</string>
     <string name="timeline_reason_prerestore">before a restore</string>
     <string name="timeline_reason_premove">before a copy</string>
+    <string name="timeline_reason_presync">before a sync</string>
     <string name="usage_title">%1$s\'s use</string>
     <string name="usage_reading">Reading %1$s\'s use…</string>
     <string name="usage_not_running">%1$s isn\'t running. Start it to see its CPU and memory.</string>

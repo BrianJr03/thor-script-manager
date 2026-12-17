@@ -174,6 +174,14 @@ class CopySaveTest {
     }
 
     @Test
+    fun `a pre-sync snapshot is a safety copy, by its header or its id`() {
+        assertEquals(SnapshotReason.PRESYNC, SnapshotReason.of("presync"))
+        assertTrue(Snapshot("asterwake", "x", 1, 1, 1, null, false, SnapshotReason.PRESYNC).preSync)
+        assertTrue(Snapshot("asterwake", "2026-12-16_185210-presync", 1, 1, 1, null, false).preSync)
+        assertFalse(Snapshot("asterwake", "2026-12-16_185210-presync", 1, 1, 1, null, false, SnapshotReason.CLOSE).preSync)
+    }
+
+    @Test
     fun `the running note names the app and the game, never the other processes`() {
         // As SaveScript lists them on the Thor with Balatro open in GameNative.
         val thor = "app.gamenative, logcat, libpulseaudio.so, start.exe, wineserver, C:/windows/system32/services.exe, " +

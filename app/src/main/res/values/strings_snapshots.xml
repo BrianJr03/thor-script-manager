@@ -51,6 +51,7 @@
     <string name="snapshots_unknown_time">Unknown time</string>
     <string name="snapshots_badge_prerestore">Pre-restore</string>
     <string name="snapshots_badge_premove">Pre-move</string>
+    <string name="snapshots_badge_presync">Pre-sync</string>
     <string name="snapshots_badge_close">Close</string>
     <string name="snapshots_badge_interval">Interval</string>
     <string name="snapshots_badge_states">States</string>
@@ -78,6 +79,7 @@
     <string name="snapshots_reason_interval">%1$s was open</string>
     <string name="snapshots_reason_prerestore">Safety copy before a restore</string>
     <string name="snapshots_reason_premove">Safety copy before a save was copied in</string>
+    <string name="snapshots_reason_presync">Safety copy before a sync copied the other app\'s save in</string>
 
     <!-- The confirmation -->
     <string name="snapshots_confirm_title">Restore this snapshot of %1$s?</string>
