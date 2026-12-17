@@ -17,8 +17,8 @@ https://github.com/user-attachments/assets/b610e704-6fc5-4ac1-bbfd-d5a315aa5b06
 
 | Script | What it does |
 |---|---|
-| [AynRamScript](https://github.com/asa07-salihg/AynRamScript) by asa07-salihg | Manages memory while a watched app or game is open: drops the file cache when free memory runs low and, in plus mode, turns on the RAM the Thor's power saving parks. [More](#aynramscript) |
 | [SaveScript](https://github.com/BrianJr03/save-script) by BrianJr03 | Keeps dated backups (snapshots) of your emulator saves, so a corrupted or overwritten save can be brought back. [More](#savescript) |
+| [AynRamScript](https://github.com/asa07-salihg/AynRamScript) by asa07-salihg | Manages memory while a watched app or game is open: drops the file cache when free memory runs low and, in plus mode, turns on the RAM the Thor's power saving parks. [More](#aynramscript) |
 
 ## Install
 
