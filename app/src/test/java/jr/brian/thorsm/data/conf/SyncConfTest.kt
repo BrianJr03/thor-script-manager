@@ -1,21 +1,31 @@
 package jr.brian.thorsm.data.conf
 
 import jr.brian.thorsm.data.games.GamesConf
+import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.profile.SaveScriptProfile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 
 /** Save sync lines in savescript.conf: `SYNC_<id>="bananative=<key>|asterwake=<key>"` and `SYNC=0`. */
 class SyncConfTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
     private val spec = requireNotNull(SaveScriptProfile.sync)
     private val games = requireNotNull(SaveScriptProfile.games)
     private val watch = requireNotNull(SaveScriptProfile.watchList)
     private val mkw = "0400C3F00006E000"
     private val members = listOf(SyncLink("bananative", mkw), SyncLink("asterwake", mkw))
+    private val version = "v0.1.11"
 
     private val conf = """
         # SaveScript settings
@@ -133,6 +143,61 @@ class SyncConfTest {
         assertEquals(listOf(mkw), GamesConf.chosen(unlinked, games, "asterwake"))
         assertEquals(ConfEditor.value(linked, "ENABLED"), ConfEditor.value(unlinked, "ENABLED"))
         assertTrue(SyncConf.read(SyncConf.withoutGroup(SyncConf.withPaused(linked, spec, "g1", true), spec, "g1"), spec).groups.isEmpty())
+    }
+
+    @Test
+    fun `CRLF settings keep their line endings and every other line through link, pause, resume and unlink`() {
+        val crlf = conf.replace("\n", "\r\n")
+        val linked = SyncConf.withGroup(crlf, spec, games, watch, "g1", members)
+        val paused = SyncConf.withPaused(linked, spec, "g1", paused = true)
+        val resumed = SyncConf.withPaused(paused, spec, "g1", paused = false)
+        val unlinked = SyncConf.withoutGroup(resumed, spec, "g1")
+
+        listOf(linked, paused, resumed, unlinked).forEach { text ->
+            // Every line break is still CRLF, and the lines the user had are all there.
+            assertFalse(Regex("[^\r]\n").containsMatchIn(text))
+            assertTrue(text.contains("CUSTOM_THING=hello # kept\r\n"))
+            assertTrue(text.contains("KEEP=10\r\n"))
+        }
+        assertEquals(members, SyncConf.read(resumed, spec).group("g1")?.members)
+        assertEquals(linked, resumed)
+        assertTrue(SyncConf.read(unlinked, spec).groups.isEmpty())
+    }
+
+    @Test
+    fun `a trailing comment on a group line survives pause and resume`() {
+        val text = "KEEP=10\nSYNC_g1=\"bananative=$mkw|asterwake=$mkw\" # Mario Kart\n"
+        val paused = SyncConf.withPaused(text, spec, "g1", paused = true)
+        assertEquals("KEEP=10\n#paused SYNC_g1=\"bananative=$mkw|asterwake=$mkw\" # Mario Kart\n", paused)
+        assertEquals(listOf(SyncGroupLine("g1", members, paused = true)), SyncConf.read(paused, spec).groups)
+        assertEquals(text, SyncConf.withPaused(paused, spec, "g1", paused = false))
+    }
+
+    @Test
+    fun `with two paused lines for an id the last one is read and resumed`() {
+        val other = "0100A3D008C5C000"
+        val text = "#paused SYNC_g1=\"bananative=$mkw|asterwake=$mkw\"\nKEEP=10\n#paused SYNC_g1=\"bananative=$other|asterwake=$other\"\n"
+        assertEquals(other, SyncConf.read(text, spec).groups.single().key)
+        val resumed = SyncConf.withPaused(text, spec, "g1", paused = false)
+        assertEquals("KEEP=10\nSYNC_g1=\"bananative=$other|asterwake=$other\"\n", resumed)
+    }
+
+    @Test
+    fun `linking a version with only the example starts its settings file from it`() = runBlocking {
+        val download = tmp.newFolder("Download")
+        val folders = VersionFolders(Dispatchers.Unconfined, SaveScriptProfile) { download }
+        val dir = folders.folder(version).apply { mkdirs() }
+        val example = "# example\nSYNC=1\n$conf"
+        File(dir, "savescript.conf.example").writeText(example)
+
+        assertTrue(folders.writeSettings(version) { SyncConf.withGroup(it, spec, games, watch, "g1", members) }.isSuccess)
+
+        val written = File(dir, "savescript.conf").readText()
+        assertTrue(written.startsWith("# example\nSYNC=1\n"))
+        assertEquals(members, SyncConf.read(written, spec).group("g1")?.members)
+        assertEquals(listOf(mkw), GamesConf.chosen(written, games, "asterwake"))
+        // The example itself is left as it shipped.
+        assertEquals(example, File(dir, "savescript.conf.example").readText())
     }
 
     @Test

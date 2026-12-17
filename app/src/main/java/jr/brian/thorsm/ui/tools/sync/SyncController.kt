@@ -85,8 +85,14 @@ interface SyncSource {
     /** Copies group [id]'s save from [source] into the other app (`sync request`); null when it ran, else why not. */
     suspend fun request(folder: String, id: String, source: String): UiText?
 
-    /** Puts [emulator]'s pre-sync [snapshot] back (Undo last sync); null when it ran, else why not. */
-    suspend fun undo(folder: String, emulator: String, snapshot: String): UiText?
+    /**
+     * Undo last sync for group [id] (`sync request` with `UNDO 1`): SaveScript puts back only that game in the last
+     * sync's target. Null when it ran, else why not.
+     */
+    suspend fun undo(folder: String, id: String): UiText?
+
+    /** The -presync snapshots whose sync was undone ([undoneSnapshots] of SaveScript's log); empty when unreadable. */
+    suspend fun undone(folder: String): Set<String>
 }
 
 /**
@@ -104,8 +110,11 @@ class SyncController(
     private var report: Map<String, SyncGroupStatus>? = null
     private var syncing: String? = null
 
-    /** Groups whose last sync was undone, with that sync's time, until a newer one shows. */
-    private var undone: Map<String, Long?> = emptyMap()
+    /** The -presync snapshots whose sync was undone: a row whose LAST names one has nothing left to undo. */
+    private var undone: Set<String> = emptySet()
+
+    /** Groups whose last `sync request` failed, so a row with no sync yet offers Sync now. */
+    private var failedRequests: Set<String> = emptySet()
 
     val state: StateFlow<SyncUiState> = combine(source.scripts, local) { scripts, s ->
         s.copy(busy = s.busy || scripts.busy != null, watcherRunning = scripts.active.running)
@@ -180,6 +189,7 @@ class SyncController(
         publish(folder) { it.copy(supported = supported, apps = apps, masterOn = read?.enabled ?: true) }
         if (withStatus && supported && read?.groups?.any { !it.paused } == true) {
             report = source.status(folder)
+            undone = undone + source.undone(folder)
             publish(folder) { it }
         }
     }
@@ -189,7 +199,7 @@ class SyncController(
         local.update { s ->
             if (s.folder != folder) return@update s
             val next = change(s)
-            next.copy(groups = lines?.let { syncRows(it, next.apps, names, report, syncing, undone) }.orEmpty())
+            next.copy(groups = lines?.let { syncRows(it, next.apps, names, report, syncing, undone, failedRequests) }.orEmpty())
         }
     }
 
@@ -242,15 +252,15 @@ class SyncController(
         val now = local.value
         val folder = now.folder ?: return
         val row = now.group(now.confirmUndo) ?: return
-        val (emulator, snapshot) = row.undo ?: return
+        if (row.undo == null) return
         local.update { it.copy(confirmUndo = null, busy = true, linked = null) }
         scope.launch {
             val error = try {
-                source.undo(folder, emulator, snapshot)
+                source.undo(folder, row.id)
             } finally {
                 publish(folder) { it.copy(busy = false) }
             }
-            if (error == null) undone = undone + (row.id to row.lastTime)
+            if (error == null) undone = undone + source.undone(folder) + listOfNotNull(row.undo.second)
             publish(folder) { it.copy(message = error, focus = SyncFocus.Row(row.id)) }
             load(folder, withStatus = true)
         }
@@ -278,6 +288,7 @@ class SyncController(
         } finally {
             syncing = null
         }
+        failedRequests = if (error == null) failedRequests - id else failedRequests + id
         publish(folder) { it.copy(busy = false, message = error?.let { e -> UiText.Res(R.string.sync_request_failed, listOf(e)) }) }
         load(folder, withStatus = true)
         return error == null

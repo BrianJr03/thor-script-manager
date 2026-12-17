@@ -23,6 +23,7 @@ import jr.brian.thorsm.data.root.RootShell
 import jr.brian.thorsm.data.sync.SyncGroupStatus
 import jr.brian.thorsm.data.sync.SyncRequest
 import jr.brian.thorsm.data.sync.SyncResultParser
+import jr.brian.thorsm.data.sync.SyncRun
 import jr.brian.thorsm.ui.tools.WatchedEmulator
 import jr.brian.thorsm.ui.tools.named
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -111,31 +112,41 @@ class ServicesSyncSource(
     }
 
     override suspend fun request(folder: String, id: String, source: String): UiText? {
+        AppLog.i(TAG) { "syncing group $id from $source with $folder" }
+        return run(folder, SyncRequest(id, source))
+    }
+
+    override suspend fun undo(folder: String, id: String): UiText? {
+        AppLog.i(TAG) { "undoing the last sync of group $id with $folder" }
+        return run(folder, SyncRequest.undo(id))
+    }
+
+    override suspend fun undone(folder: String): Set<String> {
+        val log = services.scripts.readLog().getOrNull()?.text ?: return emptySet()
+        return undoneSnapshots(log)
+    }
+
+    /**
+     * Writes [request] and runs `sync request`; null when SaveScript did it, else why not: no root, the file, the command
+     * failing, or savescript_sync.txt saying `failed` (its group's reason).
+     */
+    private suspend fun run(folder: String, request: SyncRequest): UiText? {
         if (!root.isAvailable()) return UiText.Res(R.string.sync_needs_root)
-        val text = SyncRequest(id, source).requestText() ?: return UiText.Res(R.string.sync_link_unavailable)
+        val text = request.requestText() ?: return UiText.Res(R.string.sync_link_unavailable)
         folders.writeUserFile(folder, spec.requestFile, text).onFailure { e ->
             AppLog.w(TAG, e) { "cannot write ${spec.requestFile} in $folder" }
             return UiText.Res(R.string.sync_write_failed, listOf(spec.requestFile, e.message.orEmpty()))
         }
-        AppLog.i(TAG) { "syncing group $id from $source with $folder" }
-        return when (val outcome = services.scripts.run(folder, requestCommand, interactive = true)) {
-            null -> UiText.Res(R.string.sync_needs_root)
-            is CommandOutcome.Failed -> outcome.message
-            else -> null
+        when (val outcome = services.scripts.run(folder, requestCommand, interactive = true)) {
+            null -> return UiText.Res(R.string.sync_needs_root)
+            is CommandOutcome.Failed -> return outcome.message
+            else -> Unit
         }
-    }
-
-    override suspend fun undo(folder: String, emulator: String, snapshot: String): UiText? {
-        val snapshots = services.snapshots ?: return UiText.Res(R.string.sync_link_unavailable)
-        val listed = snapshots.read(folder).snapshots.firstOrNull { it.emulator == emulator && it.id == snapshot }
-            ?: snapshots.refresh(folder, quiet = true).data.snapshots.firstOrNull { it.emulator == emulator && it.id == snapshot }
-            ?: return UiText.Res(R.string.sync_undo_missing, listOf(snapshot))
-        AppLog.i(TAG) { "undoing the last sync of $emulator with $snapshot in $folder" }
-        return when (val outcome = snapshots.restore(folder, listed)) {
-            null -> UiText.Res(R.string.sync_needs_root)
-            is CommandOutcome.Failed -> outcome.message
-            else -> null
-        }
+        // `sync request` answers in the same file as `sync status`.
+        val answer = statusCommand.outputFile?.let { folders.readFile(folder, it) }?.let(SyncResultParser::parse) ?: return null
+        if (answer.run != SyncRun.FAILED) return null
+        val reason = answer.groups.firstOrNull { it.id == request.group }?.reason
+        return reason?.let { UiText.Raw(it) } ?: UiText.Res(R.string.sync_failed_no_reason)
     }
 
     private companion object {

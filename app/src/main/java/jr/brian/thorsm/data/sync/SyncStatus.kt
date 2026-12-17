@@ -106,12 +106,26 @@ object SyncResultParser {
     private fun String.orNull(): String? = takeUnless { it == NONE || it.isEmpty() }
 }
 
-/** A `sync request`: copy [source]'s latest snapshot into the other app of group [group] (the conflict's winner). */
-data class SyncRequest(val group: String, val source: String) {
-    /** savescript_sync_request.txt (`GROUP`, then `SRC`). Null when the group or app id isn't one SaveScript takes. */
+/**
+ * A `sync request`: copy [source]'s latest snapshot into the other app of group [group] (the conflict's winner), or,
+ * with [undo] ([SyncRequest.undo]), put back the save the last sync's target had before it (A7: SaveScript restores
+ * only that game, from LAST's -presync snapshot).
+ */
+data class SyncRequest(val group: String, val source: String?, val undo: Boolean = false) {
+    /**
+     * savescript_sync_request.txt: `GROUP`, then `SRC` or `UNDO 1`. Null when the group or app id isn't one SaveScript
+     * takes.
+     */
     fun requestText(): String? {
-        if (!SyncGroupIds.isValid(group) || !SnapshotIds.isValid(source)) return null
+        if (!SyncGroupIds.isValid(group)) return null
+        if (undo) return "GROUP\t$group\nUNDO\t1\n"
+        if (source == null || !SnapshotIds.isValid(source)) return null
         return "GROUP\t$group\nSRC\t$source\n"
+    }
+
+    companion object {
+        /** Undo group [group]'s last sync. */
+        fun undo(group: String): SyncRequest = SyncRequest(group, source = null, undo = true)
     }
 }
 

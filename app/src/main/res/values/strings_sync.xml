@@ -28,7 +28,6 @@
     <string name="sync_unlink">Unlink</string>
     <string name="sync_choose">Choose save</string>
     <string name="sync_undo">Undo last sync</string>
-    <string name="sync_undo_missing">The backup from before this sync is gone, so it can\'t be undone.</string>
     <string name="sync_undone">%1$s has its old save back.</string>
     <string name="sync_linked_done">%1$s is linked. Its save is now the same in both apps.</string>
     <string name="sync_linked_apps">Linked in %1$s</string>
@@ -36,7 +35,7 @@
     <string name="sync_app_bananative">Banana Native</string>
     <string name="sync_app_asterwake">Asterwake</string>
     <string name="sync_unlink_title">Unlink %1$s?</string>
-    <string name="sync_unlink_body">Both saves stay as they are, and so do their backups. %1$s just stops copying the save between the apps.</string>
+    <string name="sync_unlink_body">Both saves stay as they are, and %1$s keeps backing up the game in both apps. It just stops copying the save between them.</string>
     <string name="sync_write_failed">Couldn\'t save %1$s: %2$s</string>
     <string name="sync_needs_root">Syncing needs root access.</string>
     <string name="sync_request_failed">The sync didn\'t run: %1$s</string>

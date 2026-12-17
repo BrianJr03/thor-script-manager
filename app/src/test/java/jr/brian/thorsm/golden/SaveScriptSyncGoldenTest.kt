@@ -74,6 +74,10 @@ class SaveScriptSyncGoldenTest {
         assertNull(SyncRequest("g1\tx", "asterwake").requestText())
         assertNull(SyncRequest("a2345678901234567", "asterwake").requestText())
         assertNull(SyncRequest("g1", "-x").requestText())
+        assertNull(SyncRequest("g1", null).requestText())
+        // Undo (A7): no SRC; SaveScript puts back only this game from LAST's -presync snapshot.
+        assertEquals("GROUP\tg1\nUNDO\t1\n", SyncRequest.undo("g1").requestText())
+        assertNull(SyncRequest.undo("G1").requestText())
     }
 
     private fun parse(name: String): SyncResult = requireNotNull(SyncResultParser.parse(File("$INPUT/$name.txt").readText())) { name }

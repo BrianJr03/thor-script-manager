@@ -169,6 +169,66 @@ class SyncControllerTest {
     }
 
     @Test
+    fun `undo runs SaveScript's per-game undo and stays hidden after a restart`() = withController { controller, source ->
+        source.conf += "SYNC_g1=\"bananative=$dk|asterwake=$dk\"\n"
+        controller.onIntent(SyncIntent.Refresh)
+        controller.onIntent(SyncIntent.AskUndo("g1"))
+        controller.onIntent(SyncIntent.ConfirmUndo)
+        assertEquals(listOf("g1"), source.undos)
+        assertTrue(controller.state.value.groups.single().undone)
+        assertNull(controller.state.value.message)
+
+        // A new controller (ThorSM opened again) reads the undo from SaveScript's log against the same LAST.
+        val again = SyncController(source, backgroundScope, SharingStarted.Eagerly)
+        assertTrue(again.state.value.groups.single().undone)
+    }
+
+    @Test
+    fun `a failed undo says why and keeps Undo`() = withController { controller, source ->
+        source.conf += "SYNC_g1=\"bananative=$dk|asterwake=$dk\"\n"
+        controller.onIntent(SyncIntent.Refresh)
+        source.undoError = UiText.Raw("open")
+        controller.onIntent(SyncIntent.AskUndo("g1"))
+        controller.onIntent(SyncIntent.ConfirmUndo)
+        assertEquals(UiText.Raw("open"), controller.state.value.message)
+        val row = controller.state.value.groups.single()
+        assertFalse(row.undone)
+        assertEquals("2026-12-16_201500-presync", row.undo?.second)
+        assertEquals(SyncFocus.Row("g1"), controller.state.value.focus)
+    }
+
+    @Test
+    fun `a first sync that fails during Link leaves the row on Sync now`() = withController { controller, source ->
+        source.requestError = UiText.Raw("busy")
+        source.statusFails = true
+        controller.onIntent(SyncIntent.OpenEditor)
+        controller.onIntent(SyncIntent.PickGame(mkw))
+        controller.onIntent(SyncIntent.Link)
+        val row = controller.state.value.groups.single()
+        assertEquals(SyncRowStatus.FAILED, row.status)
+        assertEquals("bananative", row.retrySource)
+        assertTrue(controller.state.value.message != null)
+    }
+
+    @Test
+    fun `a group SaveScript never synced shows Sync now`() = withController { controller, source ->
+        source.conf += "SYNC_g1=\"bananative=$dk|asterwake=$dk\"\n"
+        source.state = SyncState.ERROR
+        source.reason = "never_synced"
+        source.withLast = false
+        controller.onIntent(SyncIntent.Refresh)
+        val row = controller.state.value.groups.single()
+        assertEquals(SyncRowStatus.FAILED, row.status)
+        // Its own wording, not SaveScript's word.
+        assertNull(row.reason)
+        // OK with no LAST time is the same: nothing was copied yet.
+        source.state = SyncState.OK
+        source.reason = null
+        controller.onIntent(SyncIntent.Refresh)
+        assertEquals(SyncRowStatus.FAILED, controller.state.value.groups.single().status)
+    }
+
+    @Test
     fun `an error stays until dismissed or the next action works`() = withController { controller, source ->
         source.conf += "SYNC_g1=\"bananative=$dk|asterwake=$dk\"\n"
         controller.onIntent(SyncIntent.Refresh)
@@ -246,7 +306,7 @@ class SyncControllerTest {
 
         controller.onIntent(SyncIntent.AskUndo("g1"))
         controller.onIntent(SyncIntent.ConfirmUndo)
-        assertEquals(listOf("bananative" to "2026-12-16_201500-presync"), source.undos)
+        assertEquals(listOf("g1"), source.undos)
 
         controller.onIntent(SyncIntent.AskUnlink("g1"))
         assertEquals("g1", controller.state.value.confirmUnlink)
@@ -310,7 +370,10 @@ class SyncControllerTest {
         var requestError: UiText? = null
         val gameReads = mutableListOf<Boolean>()
         val requests = mutableListOf<Triple<String, String, String>>()
-        val undos = mutableListOf<Pair<String, String>>()
+        val undos = mutableListOf<String>()
+        var undoError: UiText? = null
+        var statusFails = false
+        var log = ""
 
         override suspend fun supported(folder: String) = isSupported
         override suspend fun settings(folder: String) = conf
@@ -325,8 +388,9 @@ class SyncControllerTest {
             return null
         }
 
-        override suspend fun status(folder: String): Map<String, SyncGroupStatus> {
+        override suspend fun status(folder: String): Map<String, SyncGroupStatus>? {
             statusRuns++
+            if (statusFails) return null
             return SyncConf.read(conf, spec).groups.associate { g ->
                 val members = listOf(
                     SyncMember(g.members[0].emulator, g.key, installed = true, liveMtime = 500, liveBytes = 10, changedSinceSync = false),
@@ -342,10 +406,13 @@ class SyncControllerTest {
             return requestError
         }
 
-        override suspend fun undo(folder: String, emulator: String, snapshot: String): UiText? {
-            undos += emulator to snapshot
-            return null
+        override suspend fun undo(folder: String, id: String): UiText? {
+            undos += id
+            if (undoError == null) log += "2026-12-16 21:00:00 sync $id key undo bananative pre=$PRESYNC files=3\n"
+            return undoError
         }
+
+        override suspend fun undone(folder: String): Set<String> = undoneSnapshots(log)
 
         companion object {
             const val PRESYNC = "2026-12-16_201500-presync"

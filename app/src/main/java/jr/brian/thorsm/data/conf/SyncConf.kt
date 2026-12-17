@@ -65,7 +65,7 @@ object SyncConf {
         val pausedLine = pausedLine(spec)
         lines(conf).forEach { line ->
             activeLine.matchEntire(line)?.let { active[it.groupValues[2]] = it.groupValues[3] }
-            pausedLine.matchEntire(line)?.let { paused.putIfAbsent(it.groupValues[1], it.groupValues[2]) }
+            pausedLine.matchEntire(line)?.let { paused[it.groupValues[1]] = it.groupValues[2] }
         }
         val skipped = mutableListOf<SkippedSyncLine>()
         fun parsed(id: String, raw: String, isPaused: Boolean): SyncGroupLine? =
@@ -137,11 +137,14 @@ object SyncConf {
             lines[last] = "${match.groupValues[1]}$PAUSED_PREFIX${spec.groupPrefix}$id=${match.groupValues[3]}$ending"
             targets.dropLast(1).reversed().forEach { lines.removeAt(it) }
         } else {
-            val target = lines.indexOfFirst { pausedLine.matchEntire(it.removeSuffix(CR))?.groupValues?.get(1) == id }
-            if (target < 0) return conf
+            val targets = lines.indices.filter { i -> pausedLine.matchEntire(lines[i].removeSuffix(CR))?.groupValues?.get(1) == id }
+            if (targets.isEmpty()) return conf
+            // The last paused line is the one [read] shows; older ones for the id go, so they can't come back later.
+            val target = targets.last()
             val line = lines[target]
             val ending = if (line.endsWith(CR)) CR else ""
             lines[target] = line.removeSuffix(CR).replaceFirst(PAUSED_PREFIX, "") + ending
+            targets.dropLast(1).reversed().forEach { lines.removeAt(it) }
         }
         return lines.joinToString("\n")
     }

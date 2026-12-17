@@ -161,7 +161,8 @@ fun syncRows(
     names: Map<String, String>,
     report: Map<String, SyncGroupStatus>?,
     syncing: String?,
-    undone: Map<String, Long?> = emptyMap(),
+    undone: Set<String> = emptySet(),
+    failedRequests: Set<String> = emptySet(),
 ): List<SyncGroupRow> = lines.groups.map { group ->
     val status = report?.get(group.id)
     val newest = status?.members?.filter { it.liveMtime != null }?.maxByOrNull { it.liveMtime ?: 0 }?.emulator
@@ -170,25 +171,40 @@ fun syncRows(
         key = group.key,
         name = names[group.key] ?: group.key,
         members = group.members.map { m -> apps.firstOrNull { it.id == m.emulator } ?: WatchedEmulator(m.emulator, "", null) },
-        status = rowStatus(group, status, syncing),
+        status = rowStatus(group, status, syncing, group.id in failedRequests),
         paused = group.paused,
         lastTime = status?.last?.time,
         lastSource = status?.last?.source,
         lastTarget = status?.last?.target,
         undo = status?.last?.undo,
         saves = status?.members.orEmpty(),
-        reason = status?.reason?.takeIf { it.isNotBlank() },
+        reason = status?.reason?.takeIf { it.isNotBlank() && it != NEVER_SYNCED },
         retrySource = status?.last?.source ?: newest ?: group.members.first().emulator,
-        undone = group.id in undone && undone[group.id] == status?.last?.time,
+        undone = status?.last?.preSnapshot?.let { it in undone } == true,
     )
 }
 
-private fun rowStatus(group: SyncGroupLine, status: SyncGroupStatus?, syncing: String?): SyncRowStatus = when {
+/** SaveScript's reason for a valid group that has never synced (A8). */
+private const val NEVER_SYNCED = "never_synced"
+
+/** `sync <id> <key> undo <dst> pre=<presync id> files=<n>` in SaveScript's log (A7). Group 1 is the presync id. */
+private val UNDO_LINE = Regex("""\bsync \S+ \S+ undo \S+ pre=(\S+)""")
+
+/**
+ * The -presync snapshots whose sync was undone, from SaveScript's [log]. The ledger keeps LAST after an undo (A4), so a
+ * row whose LAST still names one of these has nothing left to undo, even after ThorSM restarts.
+ */
+fun undoneSnapshots(log: String): Set<String> = UNDO_LINE.findAll(log).map { it.groupValues[1] }.toSet()
+
+private fun rowStatus(group: SyncGroupLine, status: SyncGroupStatus?, syncing: String?, requestFailed: Boolean): SyncRowStatus = when {
     group.paused -> SyncRowStatus.PAUSED
     group.id == syncing -> SyncRowStatus.SYNCING
+    // The first sync didn't run (Link's request failed) and nothing newer says otherwise: offer Sync now.
+    requestFailed && status?.last?.time == null -> SyncRowStatus.FAILED
     status == null -> SyncRowStatus.NOT_CHECKED
     else -> when (status.state) {
-        SyncState.OK -> SyncRowStatus.IN_SYNC
+        // A valid group with no sync yet (no LAST time) never got its first copy.
+        SyncState.OK -> if (status.last?.time == null) SyncRowStatus.FAILED else SyncRowStatus.IN_SYNC
         SyncState.PENDING -> SyncRowStatus.WAITING
         SyncState.CONFLICT -> SyncRowStatus.NEEDS_LOOK
         SyncState.ERROR, SyncState.INVALID -> SyncRowStatus.FAILED
