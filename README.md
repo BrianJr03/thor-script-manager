@@ -11,7 +11,7 @@ code does. Built for the gamepad first, on both screens; touch works too.
 Thor Script Manager (ThorSM for short) never changes a script itself. The only edit is the path inside the small
 launcher files, so each version folder runs its own copy.
 
-https://github.com/user-attachments/assets/b610e704-6fc5-4ac1-bbfd-d5a315aa5b06
+https://github.com/user-attachments/assets/ddb38093-e4e1-448f-8b0c-3c33004f6cff
 
 ## Built-in scripts
 
