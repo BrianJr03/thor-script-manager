@@ -2,6 +2,7 @@ package jr.brian.thorsm.data.install
 
 import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.ShellSafe
+import jr.brian.thorsm.core.StoragePaths
 import jr.brian.thorsm.data.profile.LockSpec
 import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.root.RootCommands
@@ -20,29 +21,15 @@ import java.io.IOException
 object LockState {
     private val FIELDS = Regex("""\s+""")
     private const val FIELD_COUNT = 3
-    private const val SDCARD = "/sdcard/"
     private const val SEPARATOR = '/'
 
-    /** The same internal storage under the other names a shell may use for it. */
-    private val STORAGE_ALIASES = listOf("/storage/emulated/0/", "/data/media/0/")
-
-    /** The locked folder as `/sdcard/...`, or null when [text] names none (no file, or an empty one). */
+    /** The locked folder as `/sdcard/...` ([StoragePaths.normalize]), or null when [text] names none (no file, or an empty one). */
     fun lockedPath(text: String?): String? {
         val first = text?.lineSequence()?.firstOrNull()?.trim().orEmpty()
         val fields = first.split(FIELDS, limit = FIELD_COUNT)
         if (fields.size < FIELD_COUNT) return null
-        return normalize(fields[2]).takeIf { it.startsWith(SEPARATOR) }
+        return StoragePaths.normalize(fields[2]).takeIf { it.startsWith(SEPARATOR) }
     }
-
-    /** [path] under `/sdcard/` when it is on the internal storage, without a trailing `/`. */
-    fun normalize(path: String): String {
-        val trimmed = path.trim().trimEnd(SEPARATOR)
-        val alias = STORAGE_ALIASES.firstOrNull { trimmed.startsWith(it) } ?: return trimmed
-        return SDCARD + trimmed.removePrefix(alias)
-    }
-
-    /** Shared storage ignores case, so Download/AYNRAMSCRIPT and Download/AynRamScript are one folder. */
-    fun sameFolder(a: String, b: String): Boolean = normalize(a).equals(normalize(b), ignoreCase = true)
 }
 
 /** A folder ThorSM has to change is locked by the script ([LockSpec]), and unlocking it didn't work. */
@@ -121,14 +108,14 @@ class FolderLock(
 
     /** [path] is [folder] or the install root that holds it. */
     private suspend fun covers(path: String, folder: String): Boolean = withContext(io) {
-        LockState.sameFolder(path, folders.shellRoot) || LockState.sameFolder(path, folders.shellPath(folder))
+        StoragePaths.sameFolder(path, folders.shellRoot) || StoragePaths.sameFolder(path, folders.shellPath(folder))
     }
 
     /** The version folder [path] is, by its name on disk; null when it isn't one of this profile's. */
     private suspend fun folderOf(path: String): String? = withContext(io) {
         val shellRoot = folders.shellRoot
-        if (LockState.sameFolder(path, shellRoot)) return@withContext folders.profile.legacyFolder
-        val rest = LockState.normalize(path).takeIf { it.startsWith("$shellRoot/", ignoreCase = true) }
+        if (StoragePaths.sameFolder(path, shellRoot)) return@withContext folders.profile.legacyFolder
+        val rest = StoragePaths.normalize(path).takeIf { it.startsWith("$shellRoot/", ignoreCase = true) }
             ?.substring(shellRoot.length + 1) ?: return@withContext null
         folders.root.listFiles()?.firstOrNull { it.isDirectory && it.name.equals(rest, ignoreCase = true) }
             ?.name?.takeIf(ShellSafe::isSafeName)

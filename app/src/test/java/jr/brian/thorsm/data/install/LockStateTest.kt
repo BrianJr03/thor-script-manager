@@ -45,13 +45,6 @@ class LockStateTest {
     }
 
     @Test
-    fun `the same folder in any case or storage name`() {
-        assertTrue(LockState.sameFolder("/sdcard/Download/AYNRAMSCRIPT", "/sdcard/Download/AynRamScript"))
-        assertTrue(LockState.sameFolder("/storage/emulated/0/Download/AynRamScript/", "/sdcard/Download/aynramscript"))
-        assertFalse(LockState.sameFolder("/sdcard/Download/AynRamScript/9.4-16gb", "/sdcard/Download/AynRamScript"))
-    }
-
-    @Test
     fun `AynRamScript locks from 9_4, whose control script has the LOCKF line, and SaveScript doesn't lock`() = runBlocking<Unit> {
         val spec = requireNotNull(AynRamScriptProfile.lock)
         assertEquals("lock", spec.arg)
