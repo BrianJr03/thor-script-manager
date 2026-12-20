@@ -20,7 +20,7 @@ class SafeVersionPathsTest {
         val shell = VersionFolders.shellPath("AynRamScript", "8.4-16gb")
         assertEquals("/sdcard/Download/AynRamScript/8.4-16gb", shell)
         assertEquals(
-            "sh '/sdcard/Download/AynRamScript/8.4-16gb/dropcache_ctl.sh' start plus",
+            "AYNRAM_NEWEST=1 sh '/sdcard/Download/AynRamScript/8.4-16gb/dropcache_ctl.sh' start plus",
             CommandLines.shellLine(AynRamScriptProfile, AynRamScriptCommands.START_PLUS, shell),
         )
         assertEquals("/sdcard/Download/AYNRAMSCRIPT", VersionFolders.shellPath("AYNRAMSCRIPT", VersionFolders.LEGACY_FOLDER))

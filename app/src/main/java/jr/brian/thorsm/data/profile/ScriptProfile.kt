@@ -63,6 +63,8 @@ data class ScriptProfile(
     val commands: List<ScriptCommandSpec>,
     /** How a start can skip [windowFile]'s window; null when the script has no way to. */
     val windowSkip: WindowSkip? = null,
+    /** `NAME=value` words put in front of every start, by ThorSM and by the launchers it rewrites. */
+    val startEnv: List<String> = emptyList(),
     /** The script's own notification while it runs, turned off in [config]; null when it has no such setting. */
     val notification: ConfSwitch? = null,
     /** The size cap and Steam Cloud choice for PC emulator save backups in [config]; null when the script has neither. */

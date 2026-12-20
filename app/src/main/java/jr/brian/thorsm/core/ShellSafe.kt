@@ -6,6 +6,7 @@ package jr.brian.thorsm.core
  */
 object ShellSafe {
     private val SAFE_NAME = Regex("[A-Za-z0-9._-]+")
+    private val SAFE_ASSIGNMENT = Regex("[A-Z_][A-Z0-9_]*=[A-Za-z0-9._-]+")
     private const val CURRENT_DIR = "."
     private const val PARENT_DIR = ".."
     private const val QUOTE = "'"
@@ -17,6 +18,9 @@ object ShellSafe {
      */
     fun isSafeName(name: String): Boolean =
         SAFE_NAME.matches(name) && name != CURRENT_DIR && name != PARENT_DIR && !name.startsWith('-')
+
+    /** True when [assignment] is one `NAME=value` shell word: an upper-case name and a plain, unquoted value. */
+    fun isSafeAssignment(assignment: String): Boolean = SAFE_ASSIGNMENT.matches(assignment)
 
     /** [value] as one POSIX shell word: single-quoted, with each `'` written as `'\''`. */
     fun quote(value: String): String = QUOTE + value.replace(QUOTE, ESCAPED_QUOTE) + QUOTE

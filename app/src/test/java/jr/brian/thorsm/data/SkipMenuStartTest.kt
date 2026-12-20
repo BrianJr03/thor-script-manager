@@ -54,13 +54,15 @@ class SkipMenuStartTest {
 
     private fun shell(folder: String) = "sh '${folders.shellPath(folder)}/${profile.entry}'"
 
+    private fun startShell(folder: String) = "AYNRAM_NEWEST=1 ${shell(folder)}"
+
     @Test
     fun `turned on, a version that takes nowindow starts without the menu and waits for no window`() =
         withScripts(V88, CTL_88, skipOn = true) { scripts, root ->
             coroutineScope {
                 val run = async { scripts.run(V88, start) }
                 root.started.await()
-                assertEquals(listOf("${shell(V88)} start plus nowindow"), root.commands)
+                assertEquals(listOf("${startShell(V88)} start plus nowindow"), root.commands)
                 assertNull(scripts.state.value.windowRun)
                 // Stopped before it finishes (finishing refreshes the state, which needs Android's storage APIs).
                 run.cancel()
@@ -73,7 +75,7 @@ class SkipMenuStartTest {
         withScripts(V87, CTL_87, skipOn = true) { scripts, root ->
             root.finish.complete(Result.success(""))
             assertNull(scripts.run(V87, start))
-            assertEquals(listOf("${shell(V87)} start plus > /dev/null 2>&1 &"), root.commands)
+            assertEquals(listOf("${startShell(V87)} start plus > /dev/null 2>&1 &"), root.commands)
             // Up to 8.7 it is the window, not the menu.
             assertEquals(false, scripts.state.value.windowRun?.menu)
             scripts.stopWatching()
@@ -84,7 +86,7 @@ class SkipMenuStartTest {
         withScripts(V88, CTL_88, skipOn = false) { scripts, root ->
             root.finish.complete(Result.success(""))
             assertNull(scripts.run(V88, start))
-            assertEquals(listOf("${shell(V88)} start plus > /dev/null 2>&1 &"), root.commands)
+            assertEquals(listOf("${startShell(V88)} start plus > /dev/null 2>&1 &"), root.commands)
             // 8.8 calls it the menu, and so does the wait dialog.
             assertEquals(true, scripts.state.value.windowRun?.menu)
             scripts.stopWatching()
@@ -96,7 +98,7 @@ class SkipMenuStartTest {
             coroutineScope {
                 val run = async { scripts.run(V88, start) }
                 root.started.await()
-                assertEquals(listOf("${shell(V88)} start plus"), root.commands)
+                assertEquals(listOf("${startShell(V88)} start plus"), root.commands)
                 assertNull(scripts.state.value.windowRun)
                 run.cancel()
                 run.join()

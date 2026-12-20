@@ -8,10 +8,10 @@
 sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' report > /dev/null 2>&1 &
 == dropcache_run_basic.sh
 # AYNRAMSCRIPT: start basic (cache control only). Run it from Settings, Handheld Settings, Run script as Root.
-sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' start > /dev/null 2>&1 &
+AYNRAM_NEWEST=1 sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' start > /dev/null 2>&1 &
 == dropcache_run_plus.sh
 # AYNRAMSCRIPT: start plus (cache control and parked RAM switched on). Recommended.
-sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' start plus > /dev/null 2>&1 &
+AYNRAM_NEWEST=1 sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' start plus > /dev/null 2>&1 &
 == dropcache_stop.sh
 # AYNRAMSCRIPT: stop. The result is written to dropcache_status.txt in this folder.
 sh '/sdcard/Download/AynRamScript/8.6-auto/dropcache_ctl.sh' stop > /dev/null 2>&1 &

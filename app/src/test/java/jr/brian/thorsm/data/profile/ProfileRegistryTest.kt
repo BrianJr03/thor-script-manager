@@ -24,6 +24,12 @@ class ProfileRegistryTest {
     }
 
     @Test
+    fun `only AynRamScript starts with settings`() {
+        assertEquals(listOf("AYNRAM_NEWEST=1"), aynramscript.startEnv)
+        assertEquals(emptyList<String>(), SaveScriptProfile.startEnv)
+    }
+
+    @Test
     fun `without SaveScript the first profile is the default`() {
         assertSame(aynramscript, ProfileRegistry(listOf(aynramscript, TestProfiles.OTHER)).default)
     }
@@ -55,6 +61,10 @@ class ProfileRegistryTest {
             aynramscript.copy(windowSkip = WindowSkip(arg = "-x", confKey = "WINDOW", confOff = "off")),
             aynramscript.copy(windowSkip = WindowSkip(arg = "nowindow", confKey = "WIN DOW", confOff = "off")),
             aynramscript.copy(windowFile = null),
+            aynramscript.copy(startEnv = listOf("AYNRAM_NEWEST=1; reboot")),
+            aynramscript.copy(startEnv = listOf("AYNRAM_NEWEST")),
+            aynramscript.copy(startEnv = listOf("aynram_newest=1")),
+            aynramscript.copy(startEnv = listOf("A=\$(id)")),
             aynramscript.copy(notification = ConfSwitch("NOTIFY=x", "off", KeyedValue("dropcache_body.sh", "NOTIFY"))),
             aynramscript.copy(notification = ConfSwitch("NOTIFY", "off; reboot", KeyedValue("dropcache_body.sh", "NOTIFY"))),
             aynramscript.copy(notification = ConfSwitch("NOTIFY", "off", KeyedValue("../body.sh", "NOTIFY"))),

@@ -123,12 +123,17 @@ object ZipInstall {
         shipped.forEach { it.copyTo(File(target, it.name), overwrite = true) }
     }
 
-    /** Points each of the profile's launchers in [dir] at [ctlPath]. The script's own files are never touched. */
+    /**
+     * Points each of the profile's launchers in [dir] at [ctlPath], and gives the ones a start command runs the
+     * profile's `startEnv`. The script's own files are never touched.
+     */
     fun rewriteLaunchers(dir: File, ctlPath: String, profile: ScriptProfile = AynRamScriptProfile) {
+        val startLaunchers = profile.commands.filter { it.isStart }.flatMap { it.launchers }.toSet()
         profile.launchers.forEach { name ->
             val file = File(dir, name)
             if (!file.isFile) return@forEach
-            LauncherRewriter.rewrite(file.readText(), ctlPath, profile.entry)?.let(file::writeText)
+            val env = if (name in startLaunchers) profile.startEnv else emptyList()
+            LauncherRewriter.rewrite(file.readText(), ctlPath, profile.entry, env)?.let(file::writeText)
         }
     }
 }

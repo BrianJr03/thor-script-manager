@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- AynRamScript always runs from the folder ThorSM installed and checked, even if a newer copy is somewhere else on storage.
+
 ## [1.14.0] - 2026-12-17
 
 ### Added

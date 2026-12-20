@@ -81,7 +81,7 @@ class RuntimeProbeTest {
     @Test
     fun `command line quotes the folder`() {
         assertEquals(
-            "sh '/sdcard/Download/AynRamScript/8.3-16gb/dropcache_ctl.sh' start plus",
+            "AYNRAM_NEWEST=1 sh '/sdcard/Download/AynRamScript/8.3-16gb/dropcache_ctl.sh' start plus",
             CommandLines.shellLine(AynRamScriptProfile, AynRamScriptCommands.START_PLUS, "/sdcard/Download/AynRamScript/8.3-16gb"),
         )
     }
