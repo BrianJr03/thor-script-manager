@@ -61,7 +61,13 @@ data class VersionsUiState(
     val snapshot: ScriptSnapshot = ScriptSnapshot(),
     val releases: ReleasesState = ReleasesState(),
     val local: VersionsLocal = VersionsLocal(),
-)
+    /** The version folder the script has locked (the legacy folder for the install root), or null. */
+    val lockedFolder: String? = null,
+) {
+    /** [folder]'s files are locked by the script: it is the locked folder, or the locked install root holds it. */
+    fun isLocked(folder: String): Boolean =
+        lockedFolder != null && (folder == lockedFolder || lockedFolder == snapshot.profile.legacyFolder)
+}
 
 sealed interface VersionsIntent {
     data class LoadReleases(val force: Boolean) : VersionsIntent
@@ -99,11 +105,11 @@ class VersionsViewModel @AssistedInject constructor(
     private val local = MutableStateFlow(VersionsLocal())
     private val cleanup = VersionsCleanup(FolderCleanupSource(), local, viewModelScope)
 
-    val state: StateFlow<VersionsUiState> = combine(scripts.state, releases.state, local) { s, r, l ->
-        VersionsUiState(s, r, l)
+    val state: StateFlow<VersionsUiState> = combine(scripts.state, releases.state, local, scripts.lockedFolder) { s, r, l, locked ->
+        VersionsUiState(s, r, l, locked)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
         // Start from what is already known, so the first frame isn't an empty section.
-        VersionsUiState(scripts.state.value, releases.state.value, local.value),
+        VersionsUiState(scripts.state.value, releases.state.value, local.value, scripts.lockedFolder.value),
     )
 
     init {

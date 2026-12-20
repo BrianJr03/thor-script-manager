@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Versions: a Locked label shows when AynRamScript has locked a version's folder.
+
 ### Fixed
 - Settings save again when AynRamScript has locked its folder.
 - Deleting, reinstalling or updating a version works again when AynRamScript 9.4 has locked its folder. ThorSM unlocks the folder first, and says so if it can't.

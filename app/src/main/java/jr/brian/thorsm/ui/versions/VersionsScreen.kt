@@ -19,6 +19,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import jr.brian.thorsm.R
 import jr.brian.thorsm.data.InstallProgress
@@ -85,6 +87,7 @@ fun VersionsScreen(
         control.snapshot.lastOutcome?.let { OutcomeBanner(it, control.appNames, onDismiss = { onControl(ControlIntent.DismissOutcome) }) }
         InstalledList(
             snapshot = state.snapshot,
+            isLocked = state::isLocked,
             appNames = control.appNames,
             onActions = { actionsFor = it },
             onDelete = { onIntent(VersionsIntent.RequestDelete(it)) },
@@ -123,6 +126,7 @@ private fun MessageCard(text: String, onDismiss: () -> Unit) {
 @Composable
 private fun InstalledList(
     snapshot: ScriptSnapshot,
+    isLocked: (String) -> Boolean,
     appNames: Map<String, String>,
     onActions: (String) -> Unit,
     onDelete: (String) -> Unit,
@@ -145,6 +149,7 @@ private fun InstalledList(
                 .focusProperties { if (last) downTo?.let { down = it } }
                 .gamepadActions(onX = { onDelete(version.folderName) }),
             legacy = version.folderName == snapshot.profile.legacyFolder,
+            locked = isLocked(version.folderName),
             appNames = appNames,
         )
     }
@@ -161,6 +166,8 @@ fun InstalledVersionCard(
     modifier: Modifier = Modifier,
     /** A manual install whose files sit in the install root (the profile's legacy folder). */
     legacy: Boolean = false,
+    /** The script has locked this version's folder, so other apps can't change its files. */
+    locked: Boolean = false,
     /** App names to show in place of the packages its status line names. */
     appNames: Map<String, String> = emptyMap(),
 ) {
@@ -176,6 +183,7 @@ fun InstalledVersionCard(
             FlowRow(Modifier.pillInRow(), horizontalArrangement = Arrangement.spacedBy(ThorSmTheme.spacing.xs)) {
                 if (running) StatusPill(stringResource(R.string.state_running), colors.ram)
                 if (isActive) StatusPill(stringResource(R.string.pill_active), colors.accent)
+                if (locked) LockedPill()
                 if (isLastRan) StatusPill(stringResource(R.string.pill_last_ran), colors.textSecondary)
                 if (version.hasConf) StatusPill(stringResource(R.string.pill_conf), colors.cache)
             }
@@ -195,6 +203,17 @@ fun InstalledVersionCard(
         }
         Text(version.shellPath, style = ThorSmTheme.type.mono, color = colors.textTertiary)
     }
+}
+
+/** Read-only: no click or focus of its own, so the D-pad passes over it with the card. */
+@Composable
+private fun LockedPill() {
+    val description = stringResource(R.string.pill_locked_description)
+    StatusPill(
+        stringResource(R.string.pill_locked),
+        ThorSmTheme.colors.textSecondary,
+        Modifier.clearAndSetSemantics { contentDescription = description },
+    )
 }
 
 @Composable
@@ -367,6 +386,14 @@ private const val NOTES_PREVIEW_LINES = 4
 private fun InstalledVersionCardPreview() {
     PreviewSurface {
         InstalledVersionCard(PreviewData.versions[1], isActive = true, isLastRan = true, running = true, onActivate = {})
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun InstalledVersionCardLockedPreview() {
+    PreviewSurface {
+        InstalledVersionCard(PreviewData.versions[1], isActive = true, isLastRan = true, running = true, onActivate = {}, locked = true)
     }
 }
 
