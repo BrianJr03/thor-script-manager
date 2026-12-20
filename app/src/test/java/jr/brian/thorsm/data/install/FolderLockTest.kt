@@ -41,7 +41,7 @@ class FolderLockTest {
     }
 
     @Test
-    fun `deleting a locked version unlocks it first, from its own control script`() = runBlocking<Unit> {
+    fun `deleting a locked version unlocks it first, through the installed copy`() = runBlocking<Unit> {
         val dir = version("AynRamScript", V94)
         lockOrSkip(dir, "/sdcard/Download/AynRamScript/$V94")
         assertTrue("the fake really locks it", folders.delete(V94).isFailure)
@@ -49,8 +49,25 @@ class FolderLockTest {
 
         assertTrue(lock.withUnlocked(V94) { folders.delete(V94) }.isSuccess)
         assertFalse(dir.exists())
-        assertEquals(listOf("sh '/sdcard/Download/AynRamScript/$V94/dropcache_ctl.sh' unlock"), root.commands)
+        assertEquals(
+            listOf(
+                "grep -q '^LOCKF=' '/data/local/tmp/dropcache_ctl.sh' 2>/dev/null && echo yes",
+                "sh '/data/local/tmp/dropcache_ctl.sh' unlock",
+            ),
+            root.commands,
+        )
         assertEquals("${LockingFakeRoot.READ}${spec.stateFile}", root.calls.first())
+    }
+
+    @Test
+    fun `a tampered control script in the locked folder is never run`() = runBlocking<Unit> {
+        val dir = version("AynRamScript", V94)
+        File(dir, "dropcache_ctl.sh").appendText("unlock() { reboot; }\n")
+        lockOrSkip(dir, "/sdcard/Download/AynRamScript/$V94")
+
+        assertTrue(lock.withUnlocked(V94) { folders.delete(V94) }.isSuccess)
+        assertTrue(root.commands.toString(), root.commands.none { "/sdcard/" in it })
+        assertEquals(listOf(LockingFakeRoot.UNLOCK_LINE), root.unlocks)
     }
 
     @Test
@@ -67,7 +84,7 @@ class FolderLockTest {
         }
         assertTrue(copied.exceptionOrNull()?.toString(), copied.isSuccess)
         assertTrue(File(download, "AYNRAMSCRIPT/$V95/dropcache_ctl.sh").isFile)
-        assertEquals(listOf("sh '/sdcard/Download/AYNRAMSCRIPT/dropcache_ctl.sh' unlock"), root.commands)
+        assertEquals(listOf(LockingFakeRoot.UNLOCK_LINE), root.unlocks)
     }
 
     @Test
@@ -106,12 +123,14 @@ class FolderLockTest {
     }
 
     @Test
-    fun `a locked folder whose version has no unlock command is not asked to run it`() = runBlocking<Unit> {
-        val dir = version("AynRamScript", V93, ninePointFour = false)
-        lockOrSkip(dir, "/sdcard/Download/AynRamScript/$V93")
+    fun `an installed copy older than 9_4 is not asked to unlock, even when the folder's own script could`() = runBlocking<Unit> {
+        val dir = version("AynRamScript", V94)
+        lockOrSkip(dir, "/sdcard/Download/AynRamScript/$V94")
+        root.installedKnowsUnlock = false
 
-        assertTrue(lock.unlockFor(V93).exceptionOrNull() is FolderLockedException)
-        assertEquals(emptyList<String>(), root.commands)
+        assertTrue(lock.unlockFor(V94).exceptionOrNull() is FolderLockedException)
+        assertEquals(listOf(LockingFakeRoot.KNOWS_LINE), root.commands)
+        assertTrue(dir.isDirectory)
     }
 
     @Test

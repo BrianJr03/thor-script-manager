@@ -68,6 +68,7 @@ class LockStateTest {
             .writeText("STAGE=\$DIR/dropcache_stage\n# dropcache.lock is the running copy's pid\n")
         File(download, "AynRamScript/9.4-auto").apply { mkdirs() }.resolve("dropcache_ctl.sh")
             .writeText("STAGE=\$DIR/dropcache_stage\nLOCKF=\$DIR/dropcache.locked       # the locked folder\n")
+        // The line tells the versions apart; FolderLock looks for it in the installed copy only, never a folder's.
         assertFalse(folders.knows("9.3-auto", spec.since))
         assertTrue(folders.knows("9.4-auto", spec.since))
     }

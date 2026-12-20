@@ -1,6 +1,7 @@
 package jr.brian.thorsm.golden
 
 import jr.brian.thorsm.data.github.ReleaseJsonParser
+import jr.brian.thorsm.data.install.FolderLock
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.install.ZipInstall
 import jr.brian.thorsm.data.log.DropcacheLogParser
@@ -248,10 +249,11 @@ class AynRamScriptGoldenTest {
 
     @Test
     fun `the unlock line`() {
-        val unlock = requireNotNull(AynRamScriptProfile.lock).unlock
+        val spec = requireNotNull(AynRamScriptProfile.lock)
+        assertEquals("sh '/data/local/tmp/dropcache_ctl.sh' unlock", FolderLock.unlockLine(AynRamScriptProfile, spec))
         assertEquals(
-            "sh '/sdcard/Download/AYNRAMSCRIPT/dropcache_ctl.sh' unlock",
-            CommandLines.shellLine(AynRamScriptProfile, unlock, "/sdcard/Download/AYNRAMSCRIPT"),
+            "grep -q '^LOCKF=' '/data/local/tmp/dropcache_ctl.sh' 2>/dev/null && echo yes",
+            FolderLock.knowsUnlockLine(AynRamScriptProfile, spec),
         )
     }
 
