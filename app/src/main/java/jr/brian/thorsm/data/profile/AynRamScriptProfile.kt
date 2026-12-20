@@ -87,6 +87,8 @@ val AynRamScriptProfile = ScriptProfile(
         fingerprintFiles = listOf("dropcache_body.sh", "dropcache_tuning.sh"),
         version = KeyedValue("dropcache_body.sh", "VERSION"),
         variant = KeyedValue("dropcache_tuning.sh", "TUNING"),
+        // 8.8 and later. Older versions leave it as it was, so it only counts when its folder is the installed version.
+        folderFile = "dropcache.folder",
     ),
     commands = listOf(
         AynRamScriptCommands.START_PLUS, AynRamScriptCommands.START, AynRamScriptCommands.STOP, AynRamScriptCommands.REPORT,

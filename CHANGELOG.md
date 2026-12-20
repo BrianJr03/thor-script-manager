@@ -4,6 +4,7 @@
 
 ### Fixed
 - Settings save again when AynRamScript has locked its folder.
+- The active version is right again when two folders hold the same AynRamScript version: ThorSM asks the script which folder it was started from (AynRamScript 8.8 or newer).
 
 ## [1.14.1] - 2026-12-20
 

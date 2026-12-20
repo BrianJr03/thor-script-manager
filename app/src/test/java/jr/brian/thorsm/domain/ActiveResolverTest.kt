@@ -22,8 +22,48 @@ class ActiveResolverTest {
         )
     }
 
-    private fun probe(version: String?, tuning: String?, running: Boolean, body: String? = null, tuningMd5: String? = null) =
-        RuntimeProbe(version, tuning, if (running) 42 else null, running, "plus", false, listOf(body, tuningMd5))
+    private fun probe(version: String?, tuning: String?, running: Boolean, body: String? = null, tuningMd5: String? = null, folder: String? = null) =
+        RuntimeProbe(version, tuning, if (running) 42 else null, running, "plus", false, listOf(body, tuningMd5), folder)
+
+    @Test
+    fun `the folder file picks between two copies of one version`() {
+        val versions = listOf(
+            version("9.4-16gb", t2, body = "b94", tuning = "t16"),
+            version("9.4-16gb-copy", t1, body = "b94", tuning = "t16"),
+        )
+        listOf(
+            "/storage/emulated/0/Download/AYNRAMSCRIPT/9.4-16gb-copy/",
+            "/data/media/0/Download/aynramscript/9.4-16GB-COPY",
+            "/sdcard/Download/AynRamScript/9.4-16gb-copy",
+        ).forEach { folder ->
+            val state = resolver.resolve(versions, probe("9.4", "16gb", true, "b94", "t16", folder), emptyList())
+            assertEquals(folder, "9.4-16gb-copy", state.activeFolder)
+            assertEquals(ActiveSource.RUNNING_COPY, state.activeSource)
+        }
+    }
+
+    @Test
+    fun `the folder file counts when the folder's files changed but its version is installed`() {
+        val versions = listOf(version("9.4-16gb", t2, body = "b94", tuning = "t16"), version("9.4-auto", t1, body = "edited", tuning = "tauto"))
+        val folder = "/sdcard/Download/AynRamScript/9.4-auto"
+        assertEquals("9.4-auto", resolver.resolve(versions, probe("9.4", null, true, "b94", "t16", folder), emptyList()).activeFolder)
+    }
+
+    @Test
+    fun `a folder file for another version is ignored`() {
+        // 8.7 and older don't write the file, so it can still name the folder a newer version came from.
+        val versions = listOf(version("8.7-16gb", t1, body = "b87", tuning = "t16"), version("9.4-16gb", t2, body = "b94", tuning = "t16"))
+        val stale = "/sdcard/Download/AynRamScript/9.4-16gb"
+        assertEquals("8.7-16gb", resolver.resolve(versions, probe("8.7", "16gb", true, "b87", "t16", stale), emptyList()).activeFolder)
+    }
+
+    @Test
+    fun `a folder file outside the versions falls back to the files`() {
+        val versions = listOf(version("9.4-16gb", t1, body = "b94", tuning = "t16"), version("9.4-16gb-copy", t2, body = "b94", tuning = "t16"))
+        listOf(".", "/sdcard/Download/Other/9.4-16gb", "").forEach { folder ->
+            assertEquals(folder, "9.4-16gb-copy", resolver.resolve(versions, probe("9.4", "16gb", true, "b94", "t16", folder), emptyList()).activeFolder)
+        }
+    }
 
     private val t1 = LocalDateTime.of(2026, 12, 6, 10, 0)
     private val t2 = LocalDateTime.of(2026, 12, 7, 10, 0)

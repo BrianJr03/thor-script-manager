@@ -34,6 +34,13 @@ class RuntimeProbeTest {
     }
 
     @Test
+    fun `parses the folder the installed copy came from`() {
+        val probe = RuntimeProbe.parse("version=9.4|tuning=16gb|pid=|running=|body_md5=ab|tuning_md5=cd|folder=/sdcard/Download/AynRamScript/9.4-16gb")
+        assertEquals("/sdcard/Download/AynRamScript/9.4-16gb", probe.folder)
+        assertNull(RuntimeProbe.parse("version=8.7|tuning=16gb|body_md5=ab|tuning_md5=cd|folder=").folder)
+    }
+
+    @Test
     fun `stale pid is not running`() {
         assertFalse(RuntimeProbe.parse("version=8.4|pid=99|running=0|autostart=").running)
     }

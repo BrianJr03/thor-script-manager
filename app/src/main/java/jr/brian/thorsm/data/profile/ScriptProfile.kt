@@ -387,6 +387,8 @@ data class RuntimeSpec(
     val version: KeyedValue?,
     /** The installed variant, read the same way. */
     val variant: KeyedValue?,
+    /** A file in [dir] whose first line is the version folder the installed copy came from; null when none is written. */
+    val folderFile: String? = null,
 ) {
     /** [name] in [dir]. */
     fun path(name: String): String = "$dir/$name"
