@@ -124,6 +124,7 @@
     <string name="error_manual_timeout">No change in the status file after 10 minutes. Run the file again, or check %1$s.</string>
     <!-- A version's files are checked against what ThorSM installed (or the user trusted) before every command. -->
     <string name="error_files_changed">This version\'s files changed since it was installed. Reinstall it to use it.</string>
+    <string name="error_folder_locked">This version\'s folder is locked by %1$s and couldn\'t be unlocked.</string>
     <string name="error_files_not_trusted">Not run: ThorSM didn\'t install this version\'s files.</string>
     <string name="error_files_untrusted_auto">ThorSM didn\'t install this version\'s files, so it didn\'t run them. Run a command on this version yourself to choose whether to trust them.</string>
     <string name="error_files_trust_failed">ThorSM couldn\'t remember this version\'s files: %1$s</string>

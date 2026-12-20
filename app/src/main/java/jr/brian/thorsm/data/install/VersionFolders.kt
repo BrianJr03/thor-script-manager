@@ -71,6 +71,9 @@ class VersionFolders(
     /** The version folder [name]. Names come from [scan] or an install, so one that fails [ShellSafe.isSafeName] is a bug. */
     fun folder(name: String): File = if (name == legacyFolder) root else File(root, requireSafe(name))
 
+    /** The install root as the root shell sees it, e.g. `/sdcard/Download/AYNRAMSCRIPT`. Blocking. */
+    val shellRoot: String get() = "$SHELL_DOWNLOAD/${requireSafe(root.name)}"
+
     /** [name] as the root shell and Run script as Root see it, e.g. `/sdcard/Download/AYNRAMSCRIPT/8.4-16gb`. */
     fun shellPath(name: String): String = shellPath(root.name, name, legacyFolder)
 

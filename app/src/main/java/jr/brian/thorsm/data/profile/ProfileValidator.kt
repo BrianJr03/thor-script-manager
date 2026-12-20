@@ -68,6 +68,13 @@ object ProfileValidator {
         profile.startEnv.forEach {
             if (!ShellSafe.isSafeAssignment(it)) add("${profile.id}: start setting '$it' is not a NAME=value word")
         }
+        profile.lock?.let {
+            name("lock argument", it.arg)
+            word("unlock command args", it.unlock.args, ARGS)
+            path("lock state file", it.stateFile)
+            name("lock value file", it.since.file)
+            word("lock value key", it.since.key, CONFIG_KEY)
+        }
         profile.notification?.let {
             word("notification key", it.key, CONFIG_KEY)
             word("notification off value", it.off)

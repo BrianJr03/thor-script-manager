@@ -12,6 +12,7 @@ import jr.brian.thorsm.data.games.SeenGames
 import jr.brian.thorsm.data.github.GitHubReleasesClient
 import jr.brian.thorsm.data.history.CommandTimingStore
 import jr.brian.thorsm.data.history.RunHistoryStore
+import jr.brian.thorsm.data.install.FolderLock
 import jr.brian.thorsm.data.install.GitHubReleaseUnpacker
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.install.VersionInstaller
@@ -105,14 +106,15 @@ class ScriptRepositories @Inject constructor(
         val hashes = VersionHashes(folders, records, io) { file, e ->
             AppLog.w(TAG, e) { "cannot read the record $file; its version counts as not installed by ThorSM" }
         }
-        val installer = VersionInstaller(context, github, folders, hashes, io)
+        val folderLock = profile.lock?.let { FolderLock(it, root, folders, io) }
+        val installer = VersionInstaller(context, github, folders, hashes, io, folderLock)
         val releases = ReleasesRepository(profile, github, installer, SeenReleases(store, profile.id))
         val selfUpdate = profile.selfUpdate?.let {
             val unpacker = GitHubReleaseUnpacker(github, profile, context.cacheDir)
-            SelfUpdateCheck(folders, hashes, unpacker, File(context.cacheDir, "$SELF_UPDATE_DIR/${profile.id}"), io)
+            SelfUpdateCheck(folders, hashes, unpacker, File(context.cacheDir, "$SELF_UPDATE_DIR/${profile.id}"), io, folderLock)
         }
         val gate = ScriptFileGate(profile, hashes, trust, selfUpdate) { folder -> withContext(io) { folders.shellPath(folder) } }
-        val scripts = ScriptRepository(root, folders, history, gate, scope, CommandTimingStore(store, profile.id)) {
+        val scripts = ScriptRepository(root, folders, history, gate, scope, CommandTimingStore(store, profile.id), folderLock) {
             settings.startWithoutMenu(profile.id)
         }
         val games = if (profile.capabilities.games) GamesRepository(folders, scripts, SeenGames(store, profile.id), root, io) else null

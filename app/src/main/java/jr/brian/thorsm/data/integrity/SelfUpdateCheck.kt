@@ -1,6 +1,7 @@
 package jr.brian.thorsm.data.integrity
 
 import jr.brian.thorsm.data.github.AppVersion
+import jr.brian.thorsm.data.install.FolderLock
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.install.ZipInstall
 import jr.brian.thorsm.data.script.ReleasePackage
@@ -20,6 +21,9 @@ sealed interface SelfUpdateResult {
 
     /** It names a newer release, but GitHub couldn't be reached to check it; [why] is for the log. Still blocked. */
     data class Unreachable(val why: String) : SelfUpdateResult
+
+    /** The update matches, but the script's lock on the folder couldn't be lifted to point its launchers at it. Still blocked. */
+    data class Locked(val why: String) : SelfUpdateResult
 }
 
 /** How fetching a release's files went. */
@@ -54,6 +58,8 @@ class SelfUpdateCheck(
     /** Private storage to unpack the release in, where only ThorSM can write. */
     private val stagingDir: File,
     private val io: CoroutineDispatcher,
+    /** The script's lock, lifted before the launchers are written; null when the script has none. */
+    private val lock: FolderLock? = null,
 ) {
     private val profile = folders.profile
     private val excluded = FolderHashes.excludedNames(profile)
@@ -119,6 +125,7 @@ class SelfUpdateCheck(
             val now = hashes.hashesOf(dir)
             val problems = mismatches(now, recorded, expected)
             if (problems.isNotEmpty()) return SelfUpdateResult.Rejected("not the release's files: $problems")
+            lock?.unlockFor(folder)?.onFailure { return SelfUpdateResult.Locked(it.message.orEmpty()) }
             val trusted = now + pointLaunchers(folder, staging, expected)
             hashes.acceptUpdate(folder, trusted, list.version)
             return SelfUpdateResult.Accepted(current, list.version)

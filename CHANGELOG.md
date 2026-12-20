@@ -4,6 +4,7 @@
 
 ### Fixed
 - Settings save again when AynRamScript has locked its folder.
+- Deleting, reinstalling or updating a version works again when AynRamScript 9.4 has locked its folder. ThorSM unlocks the folder first, and says so if it can't.
 
 ## [1.14.1] - 2026-12-20
 

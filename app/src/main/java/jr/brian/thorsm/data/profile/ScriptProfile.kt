@@ -82,6 +82,8 @@ data class ScriptProfile(
     val selfUpdate: SelfUpdateSpec? = null,
     /** Linking a game across apps so its save stays the same (SaveScript's `SYNC_` lines); null when the script can't. */
     val sync: SyncSpec? = null,
+    /** How the script locks a version folder against other apps, and unlocks it; null when it can't. */
+    val lock: LockSpec? = null,
 ) {
     /**
      * The variant an asset name stands for, matched the way ThorSM always has: the name must end with the text after
@@ -341,6 +343,14 @@ data class SelfUpdateSpec(val fileList: String, val header: String) {
         const val VERSION_PLACEHOLDER = "{version}"
     }
 }
+
+/**
+ * A start with [arg] (AynRamScript 9.4's `start plus lock`, which its launchers pass) makes the folder it runs from
+ * root-owned and read-only, except the settings file, and names that folder in [stateFile] (absolute, read as root).
+ * ThorSM can't change such a folder until [unlock], a root command, puts its owners and modes back. Only versions whose
+ * [since] line exists know [unlock].
+ */
+data class LockSpec(val arg: String, val unlock: ScriptCommandSpec, val stateFile: String, val since: KeyedValue)
 
 /** A `KEY=value` line in one of the script's files, e.g. `VERSION=` in dropcache_body.sh. */
 data class KeyedValue(val file: String, val key: String)

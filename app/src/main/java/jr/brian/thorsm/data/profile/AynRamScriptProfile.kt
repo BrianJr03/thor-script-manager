@@ -32,6 +32,9 @@ object AynRamScriptCommands {
         "AUTOSTART_OFF", "autostart off", listOf("dropcache_autostart_off.sh"), CommandKind.TOGGLE, turnsOn = false,
     )
     val UNINSTALL = ScriptCommandSpec("UNINSTALL", "uninstall", listOf("dropcache_uninstall.sh"), CommandKind.ONESHOT)
+
+    /** 9.4 and later. Not one of the profile's commands: ThorSM runs it itself before it changes a locked folder. */
+    val UNLOCK = ScriptCommandSpec("UNLOCK", "unlock", emptyList(), CommandKind.ONESHOT)
 }
 
 /** asa07-salihg/AynRamScript (see its dropcache_ctl.sh), the script ThorSM was built for. */
@@ -106,5 +109,12 @@ val AynRamScriptProfile = ScriptProfile(
     selfUpdate = SelfUpdateSpec(
         fileList = "dropcache_files.txt",
         header = "# AynRamScript files, package {package}, version {version}",
+    ),
+    // 9.4 and later: the launchers start with `lock`. Its dropcache_ctl.sh names the state file on its LOCKF line.
+    lock = LockSpec(
+        arg = "lock",
+        unlock = AynRamScriptCommands.UNLOCK,
+        stateFile = "/data/local/tmp/dropcache.locked",
+        since = KeyedValue("dropcache_ctl.sh", "LOCKF"),
     ),
 )

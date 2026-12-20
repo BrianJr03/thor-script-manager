@@ -6,6 +6,7 @@ import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.UiText
 import jr.brian.thorsm.data.history.CommandTimingStore
 import jr.brian.thorsm.data.history.RunHistoryStore
+import jr.brian.thorsm.data.install.FolderLock
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.integrity.GateResult
 import jr.brian.thorsm.data.integrity.ScriptFileGate
@@ -249,6 +250,8 @@ class ScriptRepository(
     private val scope: CoroutineScope,
     /** How long commands took, for [Busy.estimate]; none kept when null. */
     private val timings: CommandTimingStore? = null,
+    /** The script's lock on a version folder; null when the script has none. */
+    private val folderLock: FolderLock? = null,
     /** "Start without the menu" from Settings, read at each start. */
     private val startWithoutMenu: suspend () -> Boolean = { false },
 ) {
@@ -270,6 +273,9 @@ class ScriptRepository(
 
     private val _report = MutableStateFlow<ReportText?>(null)
     val report: StateFlow<ReportText?> = _report.asStateFlow()
+
+    /** The version folder the script has locked, by name, as of the last [refresh]; see [FolderLock.lockedFolder]. */
+    val lockedFolder: StateFlow<String?> = folderLock?.lockedFolder ?: MutableStateFlow<String?>(null).asStateFlow()
 
     init {
         scope.launch {
@@ -293,6 +299,7 @@ class ScriptRepository(
         } else {
             null
         }
+        if (rootOk) folderLock?.refresh()
         val records = history.records.first()
         val active = resolver.resolve(versions, probe, records)
         _state.update {
@@ -644,6 +651,13 @@ class ScriptRepository(
         val text = profile.reportFile?.let { folders.readFile(folder, it) } ?: return null
         return ReportText(folder, text, System.currentTimeMillis()).also { _report.value = it }
     }
+
+    /**
+     * Runs [block], which changes version [folder] (a delete), once the script's lock on it or the install root is
+     * lifted ([FolderLock.withUnlocked]). Fails with `FolderLockedException`, not running [block], when it stays locked.
+     */
+    suspend fun <T> withUnlocked(folder: String, block: suspend () -> Result<T>): Result<T> =
+        folderLock?.withUnlocked(folder, block) ?: block()
 
     /** Grants all-files access through root (`appops`), so the user doesn't have to find the setting. */
     suspend fun grantStorageWithRoot(packageName: String): Boolean {

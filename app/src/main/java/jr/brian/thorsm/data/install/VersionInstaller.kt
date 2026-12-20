@@ -24,13 +24,16 @@ class VersionInstaller(
     private val folders: VersionFolders,
     private val hashes: VersionHashes,
     private val io: CoroutineDispatcher,
+    /** The script's lock, lifted before a version folder is written; null when the script has none. */
+    private val lock: FolderLock? = null,
 ) {
     /**
      * Downloads [release]'s [pkg] zip and checks it against the SHA-256 GitHub lists for it (refusing it on a mismatch),
      * unpacks its zip root (AYNRAMSCRIPT/) into a fresh folder, points the launchers at that folder's entry script
      * (dropcache_ctl.sh), and swaps it in. A reinstall keeps the profile's user files (dropcache.conf, status, report and
      * apps files). Then it records the SHA-256 of each file it copied, so they can be checked before they run. Returns
-     * the folder name.
+     * the folder name. A folder the script has locked is unlocked first; when that fails, so does the install, with
+     * [FolderLockedException].
      */
     suspend fun install(release: Release, pkg: ReleasePackage, onProgress: (Long, Long) -> Unit): Result<String> =
         withContext(io) {
@@ -58,6 +61,7 @@ class VersionInstaller(
                     ZipInstall.rewriteLaunchers(staging, "${folders.shellPath(name)}/${profile.entry}", profile)
                     // Hashed here, where only ThorSM can write: exactly the files it copies.
                     val installed = hashes.hashesOf(staging)
+                    lock?.unlockFor(name)?.getOrThrow()
                     ZipInstall.copyInto(staging, File(root, name), profile)
                     hashes.write(name, installed)
                     AppLog.i(TAG) { "installed $name, ${installed.size} files recorded" }
