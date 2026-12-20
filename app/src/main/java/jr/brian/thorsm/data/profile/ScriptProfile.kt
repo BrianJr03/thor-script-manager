@@ -347,8 +347,8 @@ data class SelfUpdateSpec(val fileList: String, val header: String) {
 /**
  * A start with [arg] (AynRamScript 9.4's `start plus lock`, which its launchers pass) makes the folder it runs from
  * root-owned and read-only, except the settings file, and names that folder in [stateFile] (absolute, read as root).
- * ThorSM can't change such a folder until [unlock], a root command, puts its owners and modes back. Only versions whose
- * [since] line exists know [unlock].
+ * ThorSM can't change such a folder until [unlock], a root command, puts its owners and modes back. ThorSM runs it only
+ * from the installed copy of the entry script in the runtime folder, and only when that copy has [since]'s line.
  */
 data class LockSpec(val arg: String, val unlock: ScriptCommandSpec, val stateFile: String, val since: KeyedValue)
 
@@ -397,6 +397,8 @@ data class RuntimeSpec(
     val version: KeyedValue?,
     /** The installed variant, read the same way. */
     val variant: KeyedValue?,
+    /** A file in [dir] whose first line is the version folder the installed copy came from; null when none is written. */
+    val folderFile: String? = null,
 ) {
     /** [name] in [dir]. */
     fun path(name: String): String = "$dir/$name"

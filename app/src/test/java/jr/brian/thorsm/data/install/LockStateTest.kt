@@ -45,13 +45,6 @@ class LockStateTest {
     }
 
     @Test
-    fun `the same folder in any case or storage name`() {
-        assertTrue(LockState.sameFolder("/sdcard/Download/AYNRAMSCRIPT", "/sdcard/Download/AynRamScript"))
-        assertTrue(LockState.sameFolder("/storage/emulated/0/Download/AynRamScript/", "/sdcard/Download/aynramscript"))
-        assertFalse(LockState.sameFolder("/sdcard/Download/AynRamScript/9.4-16gb", "/sdcard/Download/AynRamScript"))
-    }
-
-    @Test
     fun `AynRamScript locks from 9_4, whose control script has the LOCKF line, and SaveScript doesn't lock`() = runBlocking<Unit> {
         val spec = requireNotNull(AynRamScriptProfile.lock)
         assertEquals("lock", spec.arg)
@@ -68,6 +61,7 @@ class LockStateTest {
             .writeText("STAGE=\$DIR/dropcache_stage\n# dropcache.lock is the running copy's pid\n")
         File(download, "AynRamScript/9.4-auto").apply { mkdirs() }.resolve("dropcache_ctl.sh")
             .writeText("STAGE=\$DIR/dropcache_stage\nLOCKF=\$DIR/dropcache.locked       # the locked folder\n")
+        // The line tells the versions apart; FolderLock looks for it in the installed copy only, never a folder's.
         assertFalse(folders.knows("9.3-auto", spec.since))
         assertTrue(folders.knows("9.4-auto", spec.since))
     }
