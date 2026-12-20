@@ -348,16 +348,18 @@ class VersionFolders(
 
     /**
      * Writes [file] through a temporary file next to it and a rename, so a script reading it while it is written sees
-     * the old or the new text, never half of it. Falls back to a plain write where the rename is refused.
+     * the old or the new text, never half of it. Falls back to a plain write where the temporary file can't be
+     * created or the rename is refused: a folder AynRamScript 9.4 has locked is read-only, but its settings file isn't.
      */
     private fun writeAtomically(file: File, text: String) {
         val temp = File(file.parentFile, tempName(file.name))
-        temp.writeText(text)
-        if (!temp.renameTo(file)) {
-            AppLog.w(TAG) { "rename to $file refused; writing it in place" }
-            temp.delete()
-            file.writeText(text)
-        }
+        val written = runCatching { temp.writeText(text) }
+            .onFailure { e -> AppLog.w(TAG, e) { "could not write $temp; writing $file in place" } }
+            .isSuccess
+        if (written && temp.renameTo(file)) return
+        if (written) AppLog.w(TAG) { "rename to $file refused; writing it in place" }
+        temp.delete()
+        file.writeText(text)
     }
 
     private fun readText(file: File): String? =
