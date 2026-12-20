@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Settings save again when AynRamScript has locked its folder.
+
 ## [1.14.1] - 2026-12-20
 
 ### Fixed
