@@ -2,8 +2,10 @@ package jr.brian.thorsm.data.install
 
 import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.ShellSafe
+import jr.brian.thorsm.core.StoragePaths
 import jr.brian.thorsm.data.profile.LockSpec
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
+import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.root.RootCommands
 import jr.brian.thorsm.data.script.CommandLines
 import kotlinx.coroutines.CoroutineDispatcher
@@ -20,29 +22,15 @@ import java.io.IOException
 object LockState {
     private val FIELDS = Regex("""\s+""")
     private const val FIELD_COUNT = 3
-    private const val SDCARD = "/sdcard/"
     private const val SEPARATOR = '/'
 
-    /** The same internal storage under the other names a shell may use for it. */
-    private val STORAGE_ALIASES = listOf("/storage/emulated/0/", "/data/media/0/")
-
-    /** The locked folder as `/sdcard/...`, or null when [text] names none (no file, or an empty one). */
+    /** The locked folder as `/sdcard/...` ([StoragePaths.normalize]), or null when [text] names none (no file, or an empty one). */
     fun lockedPath(text: String?): String? {
         val first = text?.lineSequence()?.firstOrNull()?.trim().orEmpty()
         val fields = first.split(FIELDS, limit = FIELD_COUNT)
         if (fields.size < FIELD_COUNT) return null
-        return normalize(fields[2]).takeIf { it.startsWith(SEPARATOR) }
+        return StoragePaths.normalize(fields[2]).takeIf { it.startsWith(SEPARATOR) }
     }
-
-    /** [path] under `/sdcard/` when it is on the internal storage, without a trailing `/`. */
-    fun normalize(path: String): String {
-        val trimmed = path.trim().trimEnd(SEPARATOR)
-        val alias = STORAGE_ALIASES.firstOrNull { trimmed.startsWith(it) } ?: return trimmed
-        return SDCARD + trimmed.removePrefix(alias)
-    }
-
-    /** Shared storage ignores case, so Download/AYNRAMSCRIPT and Download/AynRamScript are one folder. */
-    fun sameFolder(a: String, b: String): Boolean = normalize(a).equals(normalize(b), ignoreCase = true)
 }
 
 /** A folder ThorSM has to change is locked by the script ([LockSpec]), and unlocking it didn't work. */
@@ -54,9 +42,12 @@ class FolderLockedException(folder: String, cause: Throwable? = null) : IOExcept
  * folder) blocks every version in it, so that counts too. The folder stays unlocked afterwards; the next start with the
  * lock argument locks it again.
  *
- * `unlock` runs from the locked folder's own control script. That version wrote the lock, so it knows the command, and
- * its files have been root's and read-only since, so no app changed them. The command is global: it unlocks whatever
- * the state file names, so it doesn't matter which folder ThorSM is about to change.
+ * `unlock` runs only from the installed copy of the control script in the runtime folder (/data/local/tmp), never from
+ * a file in a version folder. Any app can rewrite a folder's files before the script locks it (9.4 locks a folder even
+ * when it refused that folder's files), so a locked folder's control script is not to be trusted. The installed copy is
+ * where only root and the shell can write, and the script already runs it as root on every start and notification tap.
+ * The command is global: it unlocks whatever the state file names. The [LockSpec.since] line in the installed copy
+ * only tells a version that knows `unlock` from an older one; it is not a trust check.
  */
 class FolderLock(
     private val spec: LockSpec,
@@ -98,14 +89,12 @@ class FolderLock(
             return Result.success(Unit)
         }
         if (path == null || !covers(path, folder)) return Result.success(Unit)
-        val locked = folderOf(path)
-        if (locked == null || !folders.knows(locked, spec.since)) {
-            AppLog.w(TAG) { "$path is locked, but its version has no ${spec.unlock.args} command" }
+        if (!installedKnowsUnlock()) {
+            AppLog.w(TAG) { "$path is locked, but the installed ${folders.profile.entry} has no ${spec.unlock.args} command" }
             return Result.failure(FolderLockedException(folder))
         }
         AppLog.i(TAG) { "unlocking $path before changing $folder" }
-        val line = withContext(io) { CommandLines.shellLine(folders.profile, spec.unlock, folders.shellPath(locked)) }
-        root.exec(line).onFailure { e ->
+        root.exec(unlockLine(folders.profile, spec)).onFailure { e ->
             AppLog.w(TAG, e) { "${spec.unlock.args} failed for $path" }
             return Result.failure(FolderLockedException(folder, e))
         }
@@ -121,22 +110,36 @@ class FolderLock(
     suspend fun <T> withUnlocked(folder: String, block: suspend () -> Result<T>): Result<T> =
         unlockFor(folder).fold(onSuccess = { block() }, onFailure = { Result.failure(it) })
 
+    /** The installed control script has the [LockSpec.since] line, read as root: it is a version that knows `unlock`. */
+    private suspend fun installedKnowsUnlock(): Boolean =
+        root.exec(knowsUnlockLine(folders.profile, spec)).getOrNull()?.trim() == KNOWS
+
     /** [path] is [folder] or the install root that holds it. */
     private suspend fun covers(path: String, folder: String): Boolean = withContext(io) {
-        LockState.sameFolder(path, folders.shellRoot) || LockState.sameFolder(path, folders.shellPath(folder))
+        StoragePaths.sameFolder(path, folders.shellRoot) || StoragePaths.sameFolder(path, folders.shellPath(folder))
     }
 
     /** The version folder [path] is, by its name on disk; null when it isn't one of this profile's. */
     private suspend fun folderOf(path: String): String? = withContext(io) {
         val shellRoot = folders.shellRoot
-        if (LockState.sameFolder(path, shellRoot)) return@withContext folders.profile.legacyFolder
-        val rest = LockState.normalize(path).takeIf { it.startsWith("$shellRoot/", ignoreCase = true) }
+        if (StoragePaths.sameFolder(path, shellRoot)) return@withContext folders.profile.legacyFolder
+        val rest = StoragePaths.normalize(path).takeIf { it.startsWith("$shellRoot/", ignoreCase = true) }
             ?.substring(shellRoot.length + 1) ?: return@withContext null
         folders.root.listFiles()?.firstOrNull { it.isDirectory && it.name.equals(rest, ignoreCase = true) }
             ?.name?.takeIf(ShellSafe::isSafeName)
     }
 
-    private companion object {
-        const val TAG = "FolderLock"
+    companion object {
+        private const val TAG = "FolderLock"
+        private const val KNOWS = "yes"
+
+        /** `sh '/data/local/tmp/dropcache_ctl.sh' unlock`: the installed copy in the profile's runtime folder. */
+        fun unlockLine(profile: ScriptProfile, spec: LockSpec): String =
+            CommandLines.shellLine(profile, spec.unlock, profile.runtime.dir)
+
+        /** Prints [KNOWS] when the installed copy of the entry script, the one [unlockLine] runs, has [LockSpec.since]'s line. */
+        fun knowsUnlockLine(profile: ScriptProfile, spec: LockSpec): String =
+            "grep -q ${ShellSafe.quote("^${spec.since.key}=")} ${ShellSafe.quote(profile.runtime.path(profile.entry))}" +
+                " 2>/dev/null && echo $KNOWS"
     }
 }

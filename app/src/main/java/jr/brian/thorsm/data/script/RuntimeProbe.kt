@@ -18,6 +18,8 @@ data class RuntimeProbe(
     val autostart: Boolean,
     /** MD5s of the runtime copies of [RuntimeSpec.fingerprintFiles], in their order; null for a missing file. */
     val fingerprints: List<String?>,
+    /** The version folder the installed copy came from ([RuntimeSpec.folderFile]), as the script wrote it. */
+    val folder: String? = null,
 ) {
     companion object {
         /**
@@ -26,6 +28,7 @@ data class RuntimeProbe(
          */
         private val LEGACY_FINGERPRINT_KEYS = listOf("body_md5", "tuning_md5")
         private const val FINGERPRINT_KEY_PREFIX = "md5_"
+        private const val FOLDER_KEY = "folder"
 
         /** The probe for AynRamScript. */
         val COMMAND: String = command(AynRamScriptProfile.runtime)
@@ -46,6 +49,7 @@ data class RuntimeProbe(
             append("mode=${runtime.modeFile?.let { "$(cat ${runtime.path(it)} 2>/dev/null)" }.orEmpty()}|")
             append("autostart=${bootCount(runtime)}")
             runtime.fingerprintFiles.forEachIndexed { index, file -> append("|${fingerprintKey(index)}=${md5(runtime, file)}") }
+            runtime.folderFile?.let { append("|$FOLDER_KEY=$(head -n 1 ${runtime.path(it)} 2>/dev/null)") }
             append("\"")
         }
 
@@ -88,6 +92,7 @@ data class RuntimeProbe(
                 mode = value("mode"),
                 autostart = (value("autostart")?.toIntOrNull() ?: 0) > 0,
                 fingerprints = List(fingerprintCount) { value(fingerprintKey(it)) },
+                folder = value(FOLDER_KEY),
             )
         }
     }

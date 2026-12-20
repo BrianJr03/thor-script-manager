@@ -62,7 +62,7 @@ class SelfUpdateCheckTest {
 
             root.unlockWorks = true
             assertEquals(SelfUpdateResult.Accepted("9.4", "9.5"), check(lock).check(AUTO_94))
-            assertEquals(List(2) { "sh '/sdcard/Download/AynRamScript/$AUTO_94/dropcache_ctl.sh' unlock" }, root.commands)
+            assertEquals(List(2) { LockingFakeRoot.UNLOCK_LINE }, root.unlocks)
             val runPlus = File(dir(AUTO_94), "dropcache_run_plus.sh").readText()
             assertTrue(runPlus, runPlus.contains("'/sdcard/Download/AynRamScript/$AUTO_94/dropcache_ctl.sh' start plus"))
             assertEquals(FolderCheck.Match, hashes.check(AUTO_94))
