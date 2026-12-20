@@ -373,8 +373,12 @@ class ScriptRepository(
             return commandLock.withLock {
                 val gateResult = gate.check(folder, interactive = false)
                 if (gateResult is GateResult.Closed) return notRun(folder, command, gateResult, banner = false)
-                root.exec(CommandLines.shellLine(profile, command, folders.shellPath(folder))).fold(
-                    onSuccess = { StatusOutcome.of(folder, command, folders.statusOf(folder)) },
+                val lockArgs = lockArgs(folder, command)
+                root.exec(CommandLines.shellLine(profile, command, folders.shellPath(folder), lockArgs)).fold(
+                    onSuccess = {
+                        if (lockArgs.isNotEmpty()) folderLock?.refresh()
+                        StatusOutcome.of(folder, command, folders.statusOf(folder))
+                    },
                     onFailure = { e ->
                         AppLog.w(TAG, e) { "${command.args} failed for $folder (in the background)" }
                         CommandOutcome.Failed(folder, command, UiText.Res(R.string.error_root_failed, listOf(e.message.orEmpty())))
@@ -398,7 +402,7 @@ class ScriptRepository(
             val gateResult = gate.check(folder, interactive)
             if (gateResult is GateResult.Closed) return notRun(folder, command, gateResult, banner = false)
             if (!root.isAvailable()) return CommandOutcome.Failed(folder, command, UiText.Res(R.string.error_root_needed))
-            root.exec(CommandLines.detachedShellLine(profile, command, folders.shellPath(folder))).fold(
+            root.exec(CommandLines.detachedShellLine(profile, command, folders.shellPath(folder), lockArgs(folder, command))).fold(
                 onSuccess = {
                     AppLog.i(TAG) { "${command.args} for $folder runs in the background" }
                     history.add(RunRecord(folder, command, System.currentTimeMillis(), viaRoot = true))
@@ -432,7 +436,7 @@ class ScriptRepository(
         _state.update { it.copy(busy = Busy(folder, command, estimateOf(command)), lastOutcome = null) }
         val shell = folders.shellPath(folder)
         val startedNs = System.nanoTime()
-        val outcome = root.exec(CommandLines.shellLine(profile, command, shell, extraArgs)).fold(
+        val outcome = root.exec(CommandLines.shellLine(profile, command, shell, extraArgs + lockArgs(folder, command))).fold(
             onSuccess = {
                 history.add(RunRecord(folder, command, System.currentTimeMillis(), viaRoot = true))
                 val status = folders.statusOf(folder)
@@ -482,6 +486,10 @@ class ScriptRepository(
         if (args.isEmpty()) AppLog.i(TAG) { "$folder doesn't take ${skip.arg}; its start opens the menu" }
         return args
     }
+
+    /** `lock` for a start whose version knows it ([FolderLock.startArgs]); the next [refresh] reads the lock. */
+    private suspend fun lockArgs(folder: String, command: ScriptCommandSpec): List<String> =
+        folderLock?.startArgs(folder, command).orEmpty()
 
     /**
      * A start in [folder] whose settings file turns the window off (`WINDOW=off`) doesn't wait for the window. Only a
@@ -555,7 +563,7 @@ class ScriptRepository(
      */
     private suspend fun startWindowRun(folder: String, command: ScriptCommandSpec, notice: UiText?) {
         val baseline = folders.statusOf(folder)
-        root.exec(CommandLines.detachedShellLine(profile, command, folders.shellPath(folder))).onFailure { e ->
+        root.exec(CommandLines.detachedShellLine(profile, command, folders.shellPath(folder), lockArgs(folder, command))).onFailure { e ->
             AppLog.w(TAG, e) { "${command.args} failed for $folder" }
             val failed = CommandOutcome.Failed(folder, command, UiText.Res(R.string.error_root_failed, listOf(e.message.orEmpty())))
             _state.update { it.copy(windowRun = null, lastOutcome = failed) }

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- With AynRamScript 9.4 or later, starting the script from ThorSM locks its folder, so no other app can change the files that run as root.
+
 ### Fixed
 - Settings save again when AynRamScript has locked its folder.
 - Deleting, reinstalling or updating a version works again when AynRamScript 9.4 has locked its folder. ThorSM unlocks the folder first, and says so if it can't.

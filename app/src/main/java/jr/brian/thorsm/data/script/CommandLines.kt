@@ -12,7 +12,7 @@ object CommandLines {
 
     /**
      * Runs [command] with the profile's entry script in [shellFolder]: `sh '<folder>/<entry>' <args> <extraArgs>`.
-     * [extraArgs] come from the profile (like `nowindow`), never from the user, and each must be one safe word
+     * [extraArgs] come from the profile (like `nowindow` or `lock`), never from the user, and each must be one safe word
      * ([ShellSafe.isSafeName]). A start gets the profile's `startEnv` in front (`AYNRAM_NEWEST=1 sh ...`).
      */
     fun shellLine(
@@ -30,6 +30,10 @@ object CommandLines {
     }
 
     /** [shellLine] in the background, so the root shell answers at once instead of waiting for the script. */
-    fun detachedShellLine(profile: ScriptProfile, command: ScriptCommandSpec, shellFolder: String): String =
-        shellLine(profile, command, shellFolder) + DETACHED_SUFFIX
+    fun detachedShellLine(
+        profile: ScriptProfile,
+        command: ScriptCommandSpec,
+        shellFolder: String,
+        extraArgs: List<String> = emptyList(),
+    ): String = shellLine(profile, command, shellFolder, extraArgs) + DETACHED_SUFFIX
 }

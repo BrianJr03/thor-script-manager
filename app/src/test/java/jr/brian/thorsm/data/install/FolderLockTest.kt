@@ -1,5 +1,6 @@
 package jr.brian.thorsm.data.install
 
+import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.root.LockingFakeRoot
 import kotlinx.coroutines.Dispatchers
@@ -128,6 +129,20 @@ class FolderLockTest {
         lockOrSkip(tmp.newFolder("Other"), "/sdcard/Download/Other")
         lock.refresh()
         assertNull("a folder outside the install root isn't one of its versions", lock.lockedFolder.value)
+    }
+
+    @Test
+    fun `only a start of a version that knows the lock gets its argument`() = runBlocking<Unit> {
+        version("AynRamScript", V94)
+        version("AynRamScript", V93, ninePointFour = false)
+
+        assertEquals(listOf("lock"), lock.startArgs(V94, AynRamScriptCommands.START_PLUS))
+        assertEquals(listOf("lock"), lock.startArgs(V94, AynRamScriptCommands.START))
+        assertEquals(emptyList<String>(), lock.startArgs(V93, AynRamScriptCommands.START_PLUS))
+        AynRamScriptProfile.commands.filterNot { it.isStart }.forEach { command ->
+            assertEquals(command.id, emptyList<String>(), lock.startArgs(V94, command))
+        }
+        assertEquals(emptyList<String>(), root.calls)
     }
 
     /** A version folder [name] in [rootName] with a 9.4 control script, or an older one. */
