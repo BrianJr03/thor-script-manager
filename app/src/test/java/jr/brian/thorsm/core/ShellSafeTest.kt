@@ -23,6 +23,15 @@ class ShellSafeTest {
     }
 
     @Test
+    fun `plain NAME=value words are safe assignments`() {
+        listOf("AYNRAM_NEWEST=1", "_X=a.b-c", "A1=v").forEach { assertTrue(it, ShellSafe.isSafeAssignment(it)) }
+        listOf(
+            "", "AYNRAM_NEWEST", "AYNRAM_NEWEST=", "=1", "1A=1", "lower=1", "A=1 B=2", "A=1;reboot", "A=\$(id)",
+            "A='1'", "A=1\n", "A=`id`",
+        ).forEach { assertFalse(it, ShellSafe.isSafeAssignment(it)) }
+    }
+
+    @Test
     fun `quote wraps in single quotes and escapes them`() {
         assertEquals("'abc'", ShellSafe.quote("abc"))
         assertEquals("''", ShellSafe.quote(""))

@@ -3,6 +3,7 @@ package jr.brian.thorsm.data.script
 import jr.brian.thorsm.data.profile.AynRamScriptCommands
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.CommandKind
+import jr.brian.thorsm.data.profile.SaveScriptProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,7 +27,7 @@ class CommandLinesTest {
     @Test
     fun `detached line runs the same command in the background with no output`() {
         assertEquals(
-            "sh '$folder/dropcache_ctl.sh' start plus > /dev/null 2>&1 &",
+            "AYNRAM_NEWEST=1 sh '$folder/dropcache_ctl.sh' start plus > /dev/null 2>&1 &",
             CommandLines.detachedShellLine(profile, AynRamScriptCommands.START_PLUS, folder),
         )
         assertEquals(
@@ -51,13 +52,36 @@ class CommandLinesTest {
     @Test
     fun `extra arguments go after the command's own, unquoted`() {
         assertEquals(
-            "sh '$folder/dropcache_ctl.sh' start plus nowindow",
+            "AYNRAM_NEWEST=1 sh '$folder/dropcache_ctl.sh' start plus nowindow",
             CommandLines.shellLine(profile, AynRamScriptCommands.START_PLUS, folder, listOf("nowindow")),
         )
         assertEquals(
-            "sh '$folder/dropcache_ctl.sh' start nowindow",
+            "AYNRAM_NEWEST=1 sh '$folder/dropcache_ctl.sh' start nowindow",
             CommandLines.shellLine(profile, AynRamScriptCommands.START, folder, listOf("nowindow")),
         )
+    }
+
+    @Test
+    fun `only starts get the start settings`() {
+        profile.commands.forEach { command ->
+            val line = CommandLines.shellLine(profile, command, folder)
+            assertEquals(command.id, command.isStart, line.startsWith("AYNRAM_NEWEST=1 sh "))
+            if (!command.isStart) assertTrue(command.id, line.startsWith("sh "))
+        }
+    }
+
+    @Test
+    fun `SaveScript lines get no settings`() {
+        SaveScriptProfile.commands.forEach { command ->
+            assertTrue(command.id, CommandLines.shellLine(SaveScriptProfile, command, folder).startsWith("sh "))
+        }
+    }
+
+    @Test
+    fun `an unsafe start setting is refused`() {
+        val bad = profile.copy(startEnv = listOf("AYNRAM_NEWEST=1; reboot"))
+        assertTrue(runCatching { CommandLines.shellLine(bad, AynRamScriptCommands.START, folder) }.isFailure)
+        assertEquals("sh '$folder/dropcache_ctl.sh' stop", CommandLines.shellLine(bad, AynRamScriptCommands.STOP, folder))
     }
 
     @Test

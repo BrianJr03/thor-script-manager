@@ -65,6 +65,9 @@ object ProfileValidator {
             word("window skip value", it.confOff)
             if (profile.windowFile == null) add("${profile.id}: window skip without a window file")
         }
+        profile.startEnv.forEach {
+            if (!ShellSafe.isSafeAssignment(it)) add("${profile.id}: start setting '$it' is not a NAME=value word")
+        }
         profile.notification?.let {
             word("notification key", it.key, CONFIG_KEY)
             word("notification off value", it.off)

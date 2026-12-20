@@ -52,7 +52,14 @@ class ZipInstallTest {
         return dir
     }
 
-    /** Every launcher is its comment line, then `sh '<ctl>' <args> > /dev/null 2>&1 &`, byte for byte. */
+    private val startLaunchers = setOf(ScriptFiles.RUN_PLUS, ScriptFiles.RUN, ScriptFiles.RUN_BASIC)
+
+    private fun prefix(name: String): String = if (name in startLaunchers) "$NEWEST " else ""
+
+    /**
+     * Every launcher is its comment line, then `sh '<ctl>' <args> > /dev/null 2>&1 &`, byte for byte, with
+     * `AYNRAM_NEWEST=1` in front for the starts.
+     */
     private fun assertLaunchersRewritten(version: String, shipped: Set<String>) {
         val dir = install(version)
         assertTrue(File(dir, ScriptFiles.CTL).isFile)
@@ -63,7 +70,7 @@ class ZipInstallTest {
                 val original = zip.getInputStream(zip.getEntry(ScriptFiles.ZIP_ROOT + name)).readBytes().decodeToString()
                 val comment = original.lineSequence().first().trimEnd('\r')
                 assertTrue("$version $name comment", comment.startsWith("# AYNRAMSCRIPT:"))
-                val expected = "$comment\nsh '$ctl' ${launcherArgs.getValue(name)} > /dev/null 2>&1 &\n"
+                val expected = "$comment\n${prefix(name)}sh '$ctl' ${launcherArgs.getValue(name)} > /dev/null 2>&1 &\n"
                 assertArrayEquals("$version $name", expected.toByteArray(), File(dir, name).readBytes())
             }
         }
@@ -99,13 +106,14 @@ class ZipInstallTest {
             val dir = install(version, stub.absolutePath)
             shipped.forEach { name ->
                 val out = File(folder, "args.txt").apply { delete() }
-                stub.writeText("echo \"$@\" > '${out.absolutePath}'\n")
+                stub.writeText("echo \"\$AYNRAM_NEWEST|$@\" > '${out.absolutePath}'\n")
                 val process = ProcessBuilder(SH, File(dir, name).absolutePath).redirectErrorStream(true).start()
                 assertEquals("$version $name exit", 0, process.waitFor())
                 // The launcher backgrounds the script, so wait for it to write.
                 val deadline = System.currentTimeMillis() + RUN_WAIT_MS
                 while (!(out.isFile && out.readText().isNotEmpty()) && System.currentTimeMillis() < deadline) Thread.sleep(POLL_MS)
-                assertEquals("$version $name", launcherArgs.getValue(name), out.readText().trim())
+                val newest = if (name in startLaunchers) NEWEST.substringAfter('=') else ""
+                assertEquals("$version $name", "$newest|${launcherArgs.getValue(name)}", out.readText().trim())
             }
         }
     }
@@ -154,6 +162,7 @@ class ZipInstallTest {
 
     private companion object {
         const val SH = "/bin/sh"
+        const val NEWEST = "AYNRAM_NEWEST=1"
         const val RUN_WAIT_MS = 5_000L
         const val POLL_MS = 20L
     }

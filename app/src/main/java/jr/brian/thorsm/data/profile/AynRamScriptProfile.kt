@@ -95,6 +95,9 @@ val AynRamScriptProfile = ScriptProfile(
     ),
     // 8.8 and later: `start [plus] nowindow`, or WINDOW=off in dropcache.conf.
     windowSkip = WindowSkip(arg = "nowindow", confKey = "WINDOW", confOff = "off"),
+    // 9.1 and later: without it a start looks for a newer dropcache_ctl.sh elsewhere on storage and runs that one,
+    // unchecked. Older versions ignore it.
+    startEnv = listOf("AYNRAM_NEWEST=1"),
     // 8.8 and later: NOTIFY=off in dropcache.conf; dropcache_body.sh sets the default (NOTIFY=on).
     notification = ConfSwitch(key = "NOTIFY", off = "off", since = KeyedValue("dropcache_body.sh", "NOTIFY")),
     // 8.9 and later ask every user to send dropcache_report.txt with this template.
