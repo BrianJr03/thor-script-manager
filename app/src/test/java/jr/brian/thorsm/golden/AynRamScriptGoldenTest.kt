@@ -197,7 +197,8 @@ class AynRamScriptGoldenTest {
                 "mode=\$(cat /data/local/tmp/dropcache.mode 2>/dev/null)|" +
                 "autostart=\$(grep -c dropcache_body /data/boot_start.sh 2>/dev/null)|" +
                 "body_md5=\$(md5sum /data/local/tmp/dropcache_body.sh 2>/dev/null | cut -c1-32)|" +
-                "tuning_md5=\$(md5sum /data/local/tmp/dropcache_tuning.sh 2>/dev/null | cut -c1-32)\"",
+                "tuning_md5=\$(md5sum /data/local/tmp/dropcache_tuning.sh 2>/dev/null | cut -c1-32)|" +
+                "folder=\$(head -n 1 /data/local/tmp/dropcache.folder 2>/dev/null)\"",
             RuntimeProbe.COMMAND,
         )
     }

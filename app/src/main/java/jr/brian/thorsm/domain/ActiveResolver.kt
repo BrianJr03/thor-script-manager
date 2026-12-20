@@ -1,5 +1,6 @@
 package jr.brian.thorsm.domain
 
+import jr.brian.thorsm.core.StoragePaths
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
 import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.data.profile.ScriptProfile
@@ -131,6 +132,10 @@ class ActiveResolver(private val zone: ZoneId = ZoneId.systemDefault()) {
         return listOfNotNull(fromStatus, fromHistory).maxOrNull()
     }
 
+    /**
+     * The folder the installed copy came from ([RuntimeProbe.folder]) when it holds the installed version; otherwise,
+     * of the folders whose files match it (or else of its version), the one started last.
+     */
     private fun matchRunningCopy(
         versions: List<InstalledVersion>,
         probe: RuntimeProbe,
@@ -142,11 +147,16 @@ class ActiveResolver(private val zone: ZoneId = ZoneId.systemDefault()) {
         } else {
             emptyList()
         }
-        val candidates = byHash.ifEmpty {
-            val version = probe.version ?: return null
-            // SaveScript tags its releases `v0.1.0` for VERSION=0.1.0; AynRamScript's tags are the VERSION itself.
+        val version = probe.version
+        // SaveScript tags its releases `v0.1.0` for VERSION=0.1.0; AynRamScript's tags are the VERSION itself.
+        val byVersion = if (version == null) {
+            emptyList()
+        } else {
             versions.filter { (it.tag == version || it.tag == "$TAG_PREFIX$version") && (probe.tuning == null || it.pkg?.key == probe.tuning) }
         }
+        val named = probe.folder?.let { folder -> versions.firstOrNull { StoragePaths.sameFolder(it.shellPath, folder) } }
+        if (named != null && (named in byHash || named in byVersion)) return named.folderName
+        val candidates = byHash.ifEmpty { if (version == null) return null else byVersion }
         return candidates.maxByOrNull { lastStarts[it.folderName] ?: LocalDateTime.MIN }?.folderName
     }
 
