@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Versions: a Locked label shows when AynRamScript has locked a version's folder.
+
 ### Changed
 - With AynRamScript 9.4 or later, starting the script from ThorSM locks its folder, so no other app can change the files that run as root.
 
