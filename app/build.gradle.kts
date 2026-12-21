@@ -25,8 +25,8 @@ android {
         applicationId = "jr.brian.thorsm"
         minSdk = 33
         targetSdk = 37
-        versionCode = 18
-        versionName = "1.14.1"
+        versionCode = 19
+        versionName = "1.15.0"
     }
 
     signingConfigs {

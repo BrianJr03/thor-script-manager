@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-20
+
 ### Added
 - Versions: a Locked label shows when AynRamScript has locked a version's folder.
 
