@@ -12,7 +12,7 @@ Global rules in `~/.claude/CLAUDE.md` apply.
 
 ## AynRamScript upstream check
 
-- **Last checked: 9.3** (2026-12-20, compatible; `AYNRAM_NEWEST=1` on starts requested by upstream).
+- **Last checked: 9.4** (2026-12-20, folder lock; ThorSM unlocks before changes and locks on start, #211 #213 #214).
 - At the start of every session (and every stand-up), run `gh release view -R asa07-salihg/AynRamScript --json tagName,publishedAt` and compare it with the last checked version. If it's the same tag with the same asset dates, say nothing.
 - If it's newer (or its assets were re-uploaded), do a quick read-only code check: download the `auto` zip of the new release and of the last checked one into separate new folders in the scratchpad and diff them. Look at what ThorSM depends on (`AynRamScriptProfile.kt`, `DropcacheLogParser.kt`, `LogModels.kt`, `integrity/`): file names in the zip and `dropcache_files.txt`, `dropcache_ctl.sh` commands, `dropcache.conf` keys, status and log line formats.
 - Tell the user the new version, what changed and whether ThorSM needs changes (with the files to touch). Don't change code or install anything without asking. Then update the "Last checked" line here.

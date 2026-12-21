@@ -4,6 +4,7 @@ import jr.brian.thorsm.core.AppLog
 import jr.brian.thorsm.core.ShellSafe
 import jr.brian.thorsm.core.StoragePaths
 import jr.brian.thorsm.data.profile.LockSpec
+import jr.brian.thorsm.data.profile.ScriptCommandSpec
 import jr.brian.thorsm.data.profile.ScriptProfile
 import jr.brian.thorsm.data.root.RootCommands
 import jr.brian.thorsm.data.script.CommandLines
@@ -68,6 +69,13 @@ class FolderLock(
         _lockedFolder.value = path?.let { folderOf(it) }
         return Result.success(path)
     }
+
+    /**
+     * The lock argument for a start of [command] in [folder] when its version knows the lock, so ThorSM's own start
+     * locks the folder like the script's launchers do; none for any other command or an older version.
+     */
+    suspend fun startArgs(folder: String, command: ScriptCommandSpec): List<String> =
+        if (command.isStart && folders.knows(folder, spec.since)) listOf(spec.arg) else emptyList()
 
     /**
      * Unlocks [folder] when the script has locked it or the install root. Succeeds when nothing needed unlocking, or
