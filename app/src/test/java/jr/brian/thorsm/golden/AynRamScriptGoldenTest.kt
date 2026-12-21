@@ -1,6 +1,7 @@
 package jr.brian.thorsm.golden
 
 import jr.brian.thorsm.data.github.ReleaseJsonParser
+import jr.brian.thorsm.data.install.FolderLock
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.install.ZipInstall
 import jr.brian.thorsm.data.log.DropcacheLogParser
@@ -12,6 +13,7 @@ import jr.brian.thorsm.data.script.ScriptFiles
 import jr.brian.thorsm.data.script.ScriptPackage
 import jr.brian.thorsm.domain.InstalledVersion
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -232,6 +234,28 @@ class AynRamScriptGoldenTest {
             }
             Golden.check("aynramscript/launchers-$version.txt", snapshot)
         }
+    }
+
+    @Test
+    fun `rewritten launchers, 9_4 keeps the lock argument`() {
+        val dir = tmp.newFolder("9.4")
+        val fixtures = File(requireNotNull(javaClass.classLoader?.getResource("launchers/9.4")).toURI())
+        fixtures.listFiles().orEmpty().forEach { it.copyTo(File(dir, it.name)) }
+        ZipInstall.rewriteLaunchers(dir, "/sdcard/Download/AynRamScript/9.4-auto/dropcache_ctl.sh")
+        val snapshot = dir.listFiles().orEmpty().sortedBy { it.name }.joinToString("") { "== ${it.name}\n${it.readText()}" }
+        Golden.check("aynramscript/launchers-9.4.txt", snapshot)
+        assertTrue(File(dir, "dropcache_run_plus.sh").readText().contains("/9.4-auto/dropcache_ctl.sh' start plus lock > "))
+        assertTrue(File(dir, "dropcache_run_basic.sh").readText().contains("/9.4-auto/dropcache_ctl.sh' start lock > "))
+    }
+
+    @Test
+    fun `the unlock line`() {
+        val spec = requireNotNull(AynRamScriptProfile.lock)
+        assertEquals("sh '/data/local/tmp/dropcache_ctl.sh' unlock", FolderLock.unlockLine(AynRamScriptProfile, spec))
+        assertEquals(
+            "grep -q '^LOCKF=' '/data/local/tmp/dropcache_ctl.sh' 2>/dev/null && echo yes",
+            FolderLock.knowsUnlockLine(AynRamScriptProfile, spec),
+        )
     }
 
     @Test

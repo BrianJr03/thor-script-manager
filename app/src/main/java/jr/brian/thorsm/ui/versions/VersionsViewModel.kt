@@ -12,6 +12,7 @@ import jr.brian.thorsm.data.ReleasesState
 import jr.brian.thorsm.data.ScriptRepositories
 import jr.brian.thorsm.data.ScriptSnapshot
 import jr.brian.thorsm.data.github.Release
+import jr.brian.thorsm.data.install.FolderLockedException
 import jr.brian.thorsm.data.integrity.DownloadMismatchException
 import jr.brian.thorsm.data.meminfo.MemInfoReader
 import jr.brian.thorsm.data.script.ReleasePackage
@@ -171,10 +172,10 @@ class VersionsViewModel @AssistedInject constructor(
                     if (copyOffer == null && startOffer == null) cleanup.open(folder, startedNew = false)
                 }
                 .onFailure { e ->
-                    val message = if (e is DownloadMismatchException) {
-                        UiText.Res(R.string.versions_install_mismatch, listOf(e.assetName))
-                    } else {
-                        UiText.Res(R.string.versions_install_failed, listOf(e.message.orEmpty()))
+                    val message = when (e) {
+                        is DownloadMismatchException -> UiText.Res(R.string.versions_install_mismatch, listOf(e.assetName))
+                        is FolderLockedException -> lockedMessage()
+                        else -> UiText.Res(R.string.versions_install_failed, listOf(e.message.orEmpty()))
                     }
                     local.update { it.copy(install = null, message = message) }
                 }
@@ -196,6 +197,8 @@ class VersionsViewModel @AssistedInject constructor(
             if (startNext == null) cleanup.open(offer.to, startedNew = false)
         }
     }
+
+    private fun lockedMessage(): UiText = UiText.Res(R.string.error_folder_locked, listOf(folders.profile.name))
 
     private fun declineCopyConf() {
         val offer = local.value.copyConf ?: return
@@ -228,13 +231,15 @@ class VersionsViewModel @AssistedInject constructor(
                 local.update { it.copy(message = UiText.Res(R.string.versions_delete_active, listOf(folder))) }
                 return@launch
             }
-            val message = folders.delete(folder).fold(
+            val message = scripts.withUnlocked(folder) { folders.delete(folder) }.fold(
                 onSuccess = {
                     // A folder copied in later under this name is then asked about, not blocked as changed.
                     services.hashes.forget(folder)
                     UiText.Res(R.string.versions_deleted, listOf(folder))
                 },
-                onFailure = { UiText.Res(R.string.versions_delete_failed, listOf(it.message.orEmpty())) },
+                onFailure = {
+                    if (it is FolderLockedException) lockedMessage() else UiText.Res(R.string.versions_delete_failed, listOf(it.message.orEmpty()))
+                },
             )
             local.update { it.copy(message = message) }
             scripts.refresh()
@@ -246,7 +251,7 @@ class VersionsViewModel @AssistedInject constructor(
         override val scripts get() = this@VersionsViewModel.scripts.state
         override val legacyFolder get() = folders.profile.legacyFolder
         override suspend fun sizeOf(folder: String) = folders.sizeOf(folder)
-        override suspend fun delete(folder: String) = folders.delete(folder)
+        override suspend fun delete(folder: String) = this@VersionsViewModel.scripts.withUnlocked(folder) { folders.delete(folder) }
         override suspend fun forget(folder: String) = services.hashes.forget(folder)
         override suspend fun refresh() {
             this@VersionsViewModel.scripts.refresh()

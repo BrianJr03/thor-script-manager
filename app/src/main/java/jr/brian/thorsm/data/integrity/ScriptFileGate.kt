@@ -81,6 +81,11 @@ class ScriptFileGate(
                 banner = true,
                 why = "${blocked.why}; $WHY_UNREACHABLE: ${result.why}",
             )
+            is SelfUpdateResult.Locked -> GateResult.Closed(
+                UiText.Res(R.string.error_folder_locked, listOf(profile.name)),
+                banner = true,
+                why = "${blocked.why}; $WHY_LOCKED: ${result.why}",
+            )
         }
     }
 
@@ -93,5 +98,6 @@ class ScriptFileGate(
         const val WHY_RECORD_FAILED = "could not record its files"
         const val WHY_NOT_AN_UPDATE = "not an official update"
         const val WHY_UNREACHABLE = "could not check it against the release"
+        const val WHY_LOCKED = "an official update, but its folder stays locked"
     }
 }

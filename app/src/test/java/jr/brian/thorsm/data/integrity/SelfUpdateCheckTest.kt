@@ -2,15 +2,18 @@ package jr.brian.thorsm.data.integrity
 
 import jr.brian.thorsm.R
 import jr.brian.thorsm.core.UiText
+import jr.brian.thorsm.data.install.FolderLock
 import jr.brian.thorsm.data.install.VersionFolders
 import jr.brian.thorsm.data.install.ZipInstall
 import jr.brian.thorsm.data.profile.AynRamScriptProfile
+import jr.brian.thorsm.data.root.LockingFakeRoot
 import jr.brian.thorsm.data.script.ReleasePackage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -38,7 +41,35 @@ class SelfUpdateCheckTest {
         hashes = VersionHashes(folders, records, Dispatchers.Unconfined)
     }
 
-    private fun check() = SelfUpdateCheck(folders, hashes, unpacker, staging, Dispatchers.Unconfined)
+    private fun check(lock: FolderLock? = null) = SelfUpdateCheck(folders, hashes, unpacker, staging, Dispatchers.Unconfined, lock)
+
+    /** 9.4's update relocks a locked folder; the launchers ThorSM points at it again can't be written until it unlocks. */
+    @Test
+    fun `an accepted update in a locked folder unlocks it before the launchers are written`() = runBlocking<Unit> {
+        val root = LockingFakeRoot()
+        try {
+            install(AUTO_94, release("9.4"))
+            selfUpdate(AUTO_94, release("9.5"))
+            root.lock(dir(AUTO_94), "/sdcard/Download/AynRamScript/$AUTO_94")
+            assumeFalse(runCatching { File(dir(AUTO_94), "probe").createNewFile() }.getOrDefault(false))
+            val lock = FolderLock(requireNotNull(AynRamScriptProfile.lock), root, folders, Dispatchers.Unconfined)
+
+            root.unlockWorks = false
+            val gate = ScriptFileGate(AynRamScriptProfile, hashes, { TrustAnswer.CANCEL }, check(lock)) { it }
+            val closed = gate.check(AUTO_94, interactive = true) as GateResult.Closed
+            assertEquals(UiText.Res(R.string.error_folder_locked, listOf("AynRamScript")), closed.message)
+            assertNull("not remembered as rejected, so the next command tries again", hashes.rejectedList(AUTO_94))
+
+            root.unlockWorks = true
+            assertEquals(SelfUpdateResult.Accepted("9.4", "9.5"), check(lock).check(AUTO_94))
+            assertEquals(List(2) { LockingFakeRoot.UNLOCK_LINE }, root.unlocks)
+            val runPlus = File(dir(AUTO_94), "dropcache_run_plus.sh").readText()
+            assertTrue(runPlus, runPlus.contains("'/sdcard/Download/AynRamScript/$AUTO_94/dropcache_ctl.sh' start plus"))
+            assertEquals(FolderCheck.Match, hashes.check(AUTO_94))
+        } finally {
+            root.release()
+        }
+    }
 
     private fun dir(folder: String) = File(download, "AynRamScript/$folder")
 
@@ -261,7 +292,7 @@ class SelfUpdateCheckTest {
         val files = sortedMapOf(
             "README.txt" to "AynRamScript $version\n",
             "dropcache_body.sh" to "VERSION=$version\nNOTIFY=on\n",
-            "dropcache_ctl.sh" to "# ctl $version\n",
+            "dropcache_ctl.sh" to "# ctl $version\n" + if (version.toDouble() >= LOCK_SINCE) "LOCKF=\$DIR/dropcache.locked\n" else "",
             "dropcache_tuning.sh" to "TUNING=$pkg\n",
             "dropcache_run_plus.sh" to launcher("start plus"),
             "dropcache_update.sh" to launcher("update"),
@@ -296,6 +327,8 @@ class SelfUpdateCheckTest {
 
     private companion object {
         const val AUTO_91 = "9.1-auto"
+        const val AUTO_94 = "9.4-auto"
+        const val LOCK_SINCE = 9.4
         const val GB16_91 = "9.1-16gb"
         const val LIST = "dropcache_files.txt"
     }
