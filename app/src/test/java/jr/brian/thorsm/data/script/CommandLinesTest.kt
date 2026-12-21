@@ -37,6 +37,14 @@ class CommandLinesTest {
     }
 
     @Test
+    fun `detached line takes extra arguments too`() {
+        assertEquals(
+            "AYNRAM_NEWEST=1 sh '$folder/dropcache_ctl.sh' start plus lock > /dev/null 2>&1 &",
+            CommandLines.detachedShellLine(profile, AynRamScriptCommands.START_PLUS, folder, listOf("lock")),
+        )
+    }
+
+    @Test
     fun `the script path is quoted, the arguments are not`() {
         assertEquals(
             "sh '/sdcard/it'\\''s here/dropcache_ctl.sh' autostart off",
@@ -58,6 +66,10 @@ class CommandLinesTest {
         assertEquals(
             "AYNRAM_NEWEST=1 sh '$folder/dropcache_ctl.sh' start nowindow",
             CommandLines.shellLine(profile, AynRamScriptCommands.START, folder, listOf("nowindow")),
+        )
+        assertEquals(
+            "AYNRAM_NEWEST=1 sh '$folder/dropcache_ctl.sh' start plus nowindow lock",
+            CommandLines.shellLine(profile, AynRamScriptCommands.START_PLUS, folder, listOf("nowindow", "lock")),
         )
     }
 
